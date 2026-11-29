@@ -77,7 +77,7 @@ export function AppShell() {
   const copy = useCopy()
   const { lang } = useLang()
   const { isPlayableMock } = useCatalog()
-  const { user, username, openPasswordModal } = useAuth()
+  const { user, username, preferredExam, openPasswordModal } = useAuth()
   const setupDone = usePrepSetupComplete(username)
   const [menuOpen, setMenuOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage(
@@ -123,9 +123,14 @@ export function AppShell() {
             inExamHall && 'hidden',
           )}
         >
-          <div className="flex h-14 items-center gap-2.5 px-4 lg:h-16 lg:gap-3 lg:px-6">
+          <div className="flex h-14 items-center gap-2 px-4 lg:h-16 lg:gap-3 lg:px-6">
             {inSetupMode ? (
-              <Logo size="sm" to="/app/onboarding" />
+              <div className="flex min-w-0 items-center gap-2">
+                <Logo size="sm" to="/app/onboarding" className="shrink-0" />
+                <span className="shrink-0 rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-brand-ink">
+                  {preferredExam}
+                </span>
+              </div>
             ) : (
               <>
                 {showSidebar ? (
@@ -140,7 +145,12 @@ export function AppShell() {
                   </button>
                 ) : null}
 
-                <Logo size="sm" to="/app" className="lg:hidden" />
+                <div className="flex min-w-0 items-center gap-2 lg:hidden">
+                  <Logo size="sm" to="/app" className="shrink-0" />
+                  <span className="shrink-0 rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-brand-ink">
+                    {preferredExam}
+                  </span>
+                </div>
 
                 <div className="hidden items-center gap-2 text-[14px] lg:flex">
                   {sidebarCollapsed ? (

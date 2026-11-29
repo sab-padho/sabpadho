@@ -18,9 +18,6 @@ const LOCAL_SESSIONS_KEY = 'sabpadho-active-sessions-v1'
 const OAUTH_INTENT_KEY = 'sabpadho-oauth-intent-v1'
 const SYNC_CHANNEL_NAME = 'sabpadho-session-sync-v1'
 
-export const PREVIEW_USERNAME = 'test'
-export const PREVIEW_EMAIL = 'test@gmail.com'
-
 export type LearnerProfile = {
   id: string
   username: string
@@ -299,36 +296,16 @@ function readLocalDirectory(): Record<string, LocalDirectoryEntry> {
   try {
     const raw = localStorage.getItem(LOCAL_DIRECTORY_KEY)
     const parsed = raw ? (JSON.parse(raw) as Record<string, LocalDirectoryEntry>) : {}
-    if (!parsed[PREVIEW_USERNAME]) {
-      parsed[PREVIEW_USERNAME] = {
-        id: 'L-1040',
-        username: PREVIEW_USERNAME,
-        name: 'Aarav Deshmukh',
-        email: PREVIEW_EMAIL,
-        passwordHash: 'plain:test@123',
-        passwordSet: true,
-        preferredExam: 'SSC CGL',
-        plan: 'Free plan',
-        joined: 'August 2026',
-        updatedAt: new Date().toISOString(),
-      }
+    if (
+      parsed.test &&
+      (parsed.test.id === 'L-1040' || parsed.test.email?.toLowerCase() === 'test@gmail.com')
+    ) {
+      delete parsed.test
+      localStorage.setItem(LOCAL_DIRECTORY_KEY, JSON.stringify(parsed))
     }
     return parsed
   } catch {
-    return {
-      [PREVIEW_USERNAME]: {
-        id: 'L-1040',
-        username: PREVIEW_USERNAME,
-        name: 'Aarav Deshmukh',
-        email: PREVIEW_EMAIL,
-        passwordHash: 'plain:test@123',
-        passwordSet: true,
-        preferredExam: 'SSC CGL',
-        plan: 'Free plan',
-        joined: 'August 2026',
-        updatedAt: new Date().toISOString(),
-      },
-    }
+    return {}
   }
 }
 
@@ -372,6 +349,13 @@ function readStoredSession(): LearnerProfile | null {
     const raw = storage.getItem(key)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<LearnerProfile>
+    if (
+      parsed &&
+      (parsed.id === 'L-1040' || parsed.email?.toLowerCase() === 'test@gmail.com')
+    ) {
+      storage.removeItem(key)
+      return null
+    }
     if (
       parsed &&
       typeof parsed.email === 'string' &&

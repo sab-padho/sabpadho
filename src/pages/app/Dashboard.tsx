@@ -78,7 +78,7 @@ export function Dashboard() {
     resumeSprint.subjectTitle
   const resumePct = Math.round((resumeSprint.answered / resumeSprint.total) * 100)
 
-  const firstName = user?.firstName ?? (lang === 'hi' ? 'आरव' : learner.firstName)
+  const firstName = user?.firstName ?? (lang === 'hi' ? 'शिक्षार्थी' : learner.firstName)
   const otherExamOptions = EXAM_OPTIONS.filter((item) => item.id !== preferredExam)
 
   async function switchExam(next: ExamId) {

@@ -22,23 +22,8 @@ function verifyPassword(plain, storedHash) {
 }
 
 function defaultState() {
-  const now = new Date().toISOString()
   return {
-    directory: {
-      test: {
-        id: 'L-1040',
-        username: 'test',
-        name: 'Aarav Deshmukh',
-        email: 'test@gmail.com',
-        passwordHash: hashPassword('test@123'),
-        passwordSet: true,
-        preferredExam: 'SSC CGL',
-        plan: 'Free plan',
-        joined: 'August 2026',
-        createdAt: now,
-        updatedAt: now,
-      },
-    },
+    directory: {},
     sessions: {},
   }
 }
@@ -48,6 +33,15 @@ function loadState() {
     if (fs.existsSync(STORE_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8'))
       if (parsed && typeof parsed === 'object' && parsed.directory && parsed.sessions) {
+        if (
+          parsed.directory.test &&
+          (parsed.directory.test.id === 'L-1040' ||
+            String(parsed.directory.test.email || '').toLowerCase() === 'test@gmail.com')
+        ) {
+          delete parsed.directory.test
+          if (parsed.sessions.test) delete parsed.sessions.test
+          saveState(parsed)
+        }
         return parsed
       }
     }

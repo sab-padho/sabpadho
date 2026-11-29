@@ -2,16 +2,16 @@
 export const communitySize = 241
 
 export const learner = {
-  name: 'Aarav Deshmukh',
-  firstName: 'Aarav',
-  email: 'aarav.deshmukh@example.com',
-  city: 'Mumbai, Maharashtra',
-  initials: 'AD',
+  name: 'Learner',
+  firstName: 'Learner',
+  email: '',
+  city: 'India',
+  initials: 'SP',
   target: 'SSC CGL 2027 · Tier I',
   targetDate: '11 March 2027',
   daysToExam: 112,
   plan: 'Free plan',
-  joined: 'August 2026',
+  joined: 'November 2026',
   streak: 0,
   weeklyGoal: 300,
   questionsThisWeek: 0,

@@ -10,7 +10,8 @@ From the repository root:
 
 ```sh
 npm ci
-npm run admin:dev
+npm run dev        # starts both Learner Portal (:5173) and Admin Console (:5174)
+npm run admin:dev  # starts only Admin Console (:5174)
 ```
 
 The dev server uses port `5174`. `npm run admin:build` emits `admin/dist` for a separate admin host; the public site's `npm run build` still writes `dist` at the repo root.

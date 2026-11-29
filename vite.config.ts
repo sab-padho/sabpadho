@@ -5,6 +5,7 @@ import { authDirectoryPlugin } from './server/authDirectoryPlugin.mjs'
 import { platformApiPlugin } from './server/platformApiPlugin.mjs'
 
 export default defineConfig({
+  clearScreen: false,
   plugins: [react(), tailwindcss(), authDirectoryPlugin(), platformApiPlugin()],
   server: {
     host: '0.0.0.0',

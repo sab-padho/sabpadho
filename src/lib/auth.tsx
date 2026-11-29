@@ -17,6 +17,28 @@ const LOCAL_DIRECTORY_KEY = 'sabpadho-password-directory-v1'
 const LOCAL_SESSIONS_KEY = 'sabpadho-active-sessions-v1'
 const OAUTH_INTENT_KEY = 'sabpadho-oauth-intent-v1'
 const SYNC_CHANNEL_NAME = 'sabpadho-session-sync-v1'
+const GOOGLE_GSI_SCRIPT_ID = 'sabpadho-google-gsi-client'
+
+const googleClientId =
+  (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || ''
+
+type GoogleTokenResponse = {
+  access_token?: string
+  error?: string
+  error_description?: string
+}
+
+type GoogleAccountsOAuth2 = {
+  initTokenClient: (config: {
+    client_id: string
+    scope: string
+    prompt?: string
+    callback: (response: GoogleTokenResponse) => void
+    error_callback?: (error: { type?: string; message?: string }) => void
+  }) => {
+    requestAccessToken: (overrideConfig?: { prompt?: string }) => void
+  }
+}
 
 export type LearnerProfile = {
   id: string
@@ -53,12 +75,6 @@ type LocalActiveSession = {
   startedAt: string
 }
 
-export type GoogleKnownAccount = {
-  username: string
-  name: string
-  email: string
-}
-
 export type PendingSessionConflict =
   | {
       kind: 'username'
@@ -83,12 +99,6 @@ export type PendingSessionConflict =
 export type DisplacedSessionNotice = {
   username: string
   activeDeviceLabel: string
-}
-
-export type GoogleChooserRequest = {
-  mode: 'signin' | 'signup'
-  preferredExam: ExamId
-  from?: string
 }
 
 export type AuthResult = {
@@ -126,6 +136,9 @@ type AuthValue = {
     from?: string
     forceTakeover?: boolean
   }) => Promise<AuthResult>
+  oauthError: string | null
+  oauthNotFound: boolean
+  clearOAuthError: () => void
   // Single-device conflict & displacement controls
   pendingConflict: PendingSessionConflict | null
   confirmForceTakeover: () => Promise<AuthResult>
@@ -138,10 +151,6 @@ type AuthValue = {
   openPasswordModal: (mode?: 'setup' | 'change') => void
   snoozePasswordModal: () => void
   setAccountPassword: (newPassword: string) => Promise<{ ok: boolean; error?: string }>
-  // Preview Google account chooser state
-  googleChooser: GoogleChooserRequest | null
-  closeGoogleChooser: () => void
-  fetchKnownGoogleAccounts: () => Promise<GoogleKnownAccount[]>
   // Exam & Sign out
   setPreferredExam: (exam: ExamId) => Promise<void>
   signOut: () => void
@@ -432,13 +441,73 @@ function broadcastSessionEvent(message: {
   }
 }
 
+function getGoogleOAuth2(): GoogleAccountsOAuth2 | undefined {
+  if (typeof window === 'undefined') return undefined
+  return (
+    window as Window & {
+      google?: { accounts?: { oauth2?: GoogleAccountsOAuth2 } }
+    }
+  ).google?.accounts?.oauth2
+}
+
+function redirectToGoogleAccountPicker(clientId: string) {
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: `${window.location.origin}/signin`,
+    response_type: 'token',
+    scope: 'openid email profile',
+    prompt: 'select_account',
+    include_granted_scopes: 'true',
+    state: 'sabpadho_google_oauth',
+  })
+  window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`)
+}
+
+async function fetchGoogleUserInfo(
+  accessToken: string,
+): Promise<{ email: string; name: string } | null> {
+  try {
+    const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+    if (!res.ok) return null
+    const info = (await res.json()) as {
+      email?: string
+      name?: string
+      given_name?: string
+      family_name?: string
+    }
+    if (!info.email) return null
+    const fullName =
+      info.name ||
+      [info.given_name, info.family_name].filter(Boolean).join(' ') ||
+      extractGmailUsername(info.email)
+    return { email: info.email, name: fullName }
+  } catch {
+    return null
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [deviceId] = useState<string>(getOrCreateDeviceId)
   const [deviceLabel] = useState<string>(detectDeviceLabel)
   const [user, setUser] = useState<LearnerProfile | null>(readStoredSession)
   const [pendingConflict, setPendingConflict] = useState<PendingSessionConflict | null>(null)
   const [displacedSession, setDisplacedSession] = useState<DisplacedSessionNotice | null>(null)
-  const [googleChooser, setGoogleChooser] = useState<GoogleChooserRequest | null>(null)
+  const [oauthError, setOAuthError] = useState<string | null>(null)
+  const [oauthNotFound, setOAuthNotFound] = useState(false)
+
+  // Preload Google Identity Services script so the native Google Account Picker opens synchronously on click
+  useEffect(() => {
+    if (!googleClientId || typeof document === 'undefined') return
+    if (document.getElementById(GOOGLE_GSI_SCRIPT_ID)) return
+    const script = document.createElement('script')
+    script.id = GOOGLE_GSI_SCRIPT_ID
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    document.head.appendChild(script)
+  }, [])
 
   // Password modal state:
   // If user.passwordSet === false, prompt opens automatically on mount / login / reload!
@@ -761,7 +830,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               return { ok: false, error: 'This account has been suspended.' }
             }
             if (row?.outcome === 'session_conflict') {
-              setGoogleChooser(null)
               setPendingConflict({
                 kind: 'google',
                 username: row.username || derivedUsername,
@@ -776,7 +844,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               return { ok: false, conflict: true }
             }
             if (row?.outcome === 'ok' && row.session_token) {
-              setGoogleChooser(null)
               const profile = buildProfile({
                 id: row.id,
                 username: row.username || derivedUsername,
@@ -834,7 +901,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
         if (serverRes.outcome === 'session_conflict') {
-          setGoogleChooser(null)
           setPendingConflict({
             kind: 'google',
             username: serverRes.username || derivedUsername,
@@ -849,7 +915,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { ok: false, conflict: true }
         }
         if (serverRes.outcome === 'ok' && serverRes.sessionToken) {
-          setGoogleChooser(null)
           const profile = buildProfile({
             id: serverRes.id,
             username: serverRes.username || derivedUsername,
@@ -899,7 +964,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const sessions = readLocalSessions()
       const existing = sessions[derivedUsername]
       if (existing && existing.deviceId !== deviceId && !forceTakeover) {
-        setGoogleChooser(null)
         setPendingConflict({
           kind: 'google',
           username: entry.username,
@@ -923,7 +987,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         startedAt: new Date().toISOString(),
       }
       writeLocalSessions(sessions)
-      setGoogleChooser(null)
 
       const profile = buildProfile({
         id: entry.id,
@@ -942,7 +1005,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyAuthenticatedProfile, deviceId, deviceLabel],
   )
 
-  // Start Google Auth (uses Supabase Google OAuth when configured, otherwise opens Google Account Chooser)
+  // Launch Google's official Account Picker directly (via Google Identity Services / OAuth 2.0 or Supabase Google OAuth)
   const startGoogleAuth = useCallback(
     async ({
       mode,
@@ -953,6 +1016,73 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       preferredExam?: ExamId
       from?: string
     }) => {
+      setOAuthError(null)
+      setOAuthNotFound(false)
+
+      // 1. Direct Google OAuth 2.0 Account Picker (when VITE_GOOGLE_CLIENT_ID is set)
+      if (googleClientId) {
+        try {
+          sessionStorage.setItem(
+            OAUTH_INTENT_KEY,
+            JSON.stringify({ mode, preferredExam, from }),
+          )
+        } catch {
+          /* ignore */
+        }
+
+        const googleOAuth2 = getGoogleOAuth2()
+        if (googleOAuth2) {
+          const tokenClient = googleOAuth2.initTokenClient({
+            client_id: googleClientId,
+            scope: 'openid email profile',
+            prompt: 'select_account',
+            callback: async (response) => {
+              if (response.error || !response.access_token) {
+                if (response.error && response.error !== 'access_denied') {
+                  setOAuthError(
+                    response.error_description || 'Could not complete Google sign-in.',
+                  )
+                }
+                return
+              }
+              const info = await fetchGoogleUserInfo(response.access_token)
+              if (!info) {
+                setOAuthError('Could not retrieve your Google account profile.')
+                return
+              }
+              try {
+                sessionStorage.removeItem(OAUTH_INTENT_KEY)
+              } catch {
+                /* ignore */
+              }
+              const res = await completeGoogleIdentity({
+                name: info.name,
+                email: info.email,
+                mode,
+                preferredExam,
+                from,
+              })
+              if (!res.ok && !res.conflict) {
+                setOAuthNotFound(Boolean(res.notFound))
+                setOAuthError(res.error || 'Could not sign in with Google.')
+              }
+            },
+            error_callback: (err) => {
+              if (err?.type === 'popup_failed_to_open') {
+                redirectToGoogleAccountPicker(googleClientId)
+              }
+            },
+          })
+          tokenClient.requestAccessToken({ prompt: 'select_account' })
+          return
+        }
+
+        // If the GIS script hasn't finished loading yet, redirect straight to Google's Account Picker URL
+        redirectToGoogleAccountPicker(googleClientId)
+        return
+      }
+
+      // 2. Supabase Google OAuth Account Picker (when VITE_SUPABASE_URL + key are set)
       if (isSupabaseConfigured && supabase) {
         try {
           sessionStorage.setItem(
@@ -967,57 +1097,124 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               queryParams: { prompt: 'select_account' },
             },
           })
-          if (!error) return
+          if (error) {
+            setOAuthError(error.message || 'Could not open Google Account Picker.')
+          }
+          return
         } catch {
-          /* Fall back to chooser if OAuth redirect fails */
+          setOAuthError('Could not connect to Google sign-in right now. Please try again.')
+          return
         }
       }
-      setGoogleChooser({ mode, preferredExam, from })
+
+      // 3. Neither VITE_GOOGLE_CLIENT_ID nor Supabase Google OAuth is configured in .env yet
+      setOAuthError(
+        'Google OAuth is not configured in this environment yet. Set VITE_GOOGLE_CLIENT_ID (or VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY) in your environment variables.',
+      )
     },
-    [],
+    [completeGoogleIdentity],
   )
 
-  // Handle return from Supabase Google OAuth redirect
+  // Handle return from direct Google OAuth 2.0 redirect (#state=sabpadho_google_oauth&access_token=...)
+  // OR Supabase Google OAuth redirect (/signin?oauth=callback)
+  const handledOAuthCallbackRef = useRef(false)
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return
+    if (typeof window === 'undefined') return
     let cancelled = false
 
-    async function checkOAuthCallback() {
-      if (!supabase) return
-      let rawIntent: string | null = null
+    function consumeIntent(): {
+      mode?: 'signin' | 'signup'
+      preferredExam?: ExamId
+      from?: string
+    } {
       try {
-        rawIntent = sessionStorage.getItem(OAUTH_INTENT_KEY)
-      } catch {
-        rawIntent = null
-      }
-      const hasOAuthQuery =
-        typeof window !== 'undefined' &&
-        (window.location.search.includes('oauth=callback') ||
-          window.location.hash.includes('access_token='))
-
-      if (!rawIntent && !hasOAuthQuery) return
-
-      const { data } = await supabase.auth.getSession()
-      const supaUser = data.session?.user
-      if (!supaUser?.email || cancelled) return
-
-      let parsedIntent: { mode?: 'signin' | 'signup'; preferredExam?: ExamId; from?: string } = {}
-      try {
+        const rawIntent = sessionStorage.getItem(OAUTH_INTENT_KEY)
         if (rawIntent) {
-          parsedIntent = JSON.parse(rawIntent)
           sessionStorage.removeItem(OAUTH_INTENT_KEY)
+          return JSON.parse(rawIntent)
         }
       } catch {
         /* ignore */
       }
+      return {}
+    }
 
+    // 1. Direct Google OAuth hash token return
+    if (window.location.hash.includes('state=sabpadho_google_oauth')) {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+      const accessToken = hashParams.get('access_token')
+      const oauthErr = hashParams.get('error')
+      window.history.replaceState(
+        null,
+        document.title,
+        window.location.pathname + window.location.search,
+      )
+
+      if (oauthErr && oauthErr !== 'access_denied') {
+        setOAuthError(hashParams.get('error_description') || 'Google sign-in failed.')
+        return
+      }
+      if (accessToken && !handledOAuthCallbackRef.current) {
+        handledOAuthCallbackRef.current = true
+        const parsedIntent = consumeIntent()
+        void fetchGoogleUserInfo(accessToken).then(async (info) => {
+          if (cancelled || !info) return
+          const res = await completeGoogleIdentity({
+            name: info.name,
+            email: info.email,
+            mode: parsedIntent.mode === 'signin' ? 'signin' : 'signup',
+            preferredExam: isValidExam(parsedIntent.preferredExam)
+              ? parsedIntent.preferredExam
+              : 'SSC CGL',
+            from: parsedIntent.from,
+          })
+          if (!cancelled && !res.ok && !res.conflict) {
+            setOAuthNotFound(Boolean(res.notFound))
+            setOAuthError(res.error || 'Could not sign in with Google.')
+          }
+        })
+      }
+      return
+    }
+
+    // 2. Supabase Google OAuth return
+    if (!isSupabaseConfigured || !supabase) return
+
+    const hasOAuthCallback =
+      window.location.search.includes('oauth=callback') ||
+      window.location.hash.includes('access_token=') ||
+      (() => {
+        try {
+          return Boolean(sessionStorage.getItem(OAUTH_INTENT_KEY))
+        } catch {
+          return false
+        }
+      })()
+
+    if (!hasOAuthCallback) return
+
+    async function completeFromSupabaseUser(supaUser: {
+      email?: string
+      user_metadata?: Record<string, unknown>
+    }) {
+      if (!supaUser.email || cancelled || handledOAuthCallbackRef.current) return
+      handledOAuthCallbackRef.current = true
+
+      if (window.location.search.includes('oauth=callback')) {
+        const cleanUrl = new URL(window.location.href)
+        cleanUrl.searchParams.delete('oauth')
+        cleanUrl.hash = ''
+        window.history.replaceState(null, document.title, cleanUrl.pathname + cleanUrl.search)
+      }
+
+      const parsedIntent = consumeIntent()
       const meta = supaUser.user_metadata ?? {}
       const fullName =
         (typeof meta.full_name === 'string' && meta.full_name) ||
         (typeof meta.name === 'string' && meta.name) ||
         extractGmailUsername(supaUser.email)
 
-      await completeGoogleIdentity({
+      const res = await completeGoogleIdentity({
         name: fullName,
         email: supaUser.email,
         mode: parsedIntent.mode === 'signin' ? 'signin' : 'signup',
@@ -1026,11 +1223,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           : 'SSC CGL',
         from: parsedIntent.from,
       })
+      if (!cancelled && !res.ok && !res.conflict) {
+        setOAuthNotFound(Boolean(res.notFound))
+        setOAuthError(res.error || 'Could not sign in with Google.')
+      }
     }
 
-    void checkOAuthCallback()
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) {
+        void completeFromSupabaseUser(data.session.user)
+      }
+    })
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        void completeFromSupabaseUser(session.user)
+      }
+    })
+
     return () => {
       cancelled = true
+      listener.subscription.unsubscribe()
     }
   }, [completeGoogleIdentity])
 
@@ -1247,27 +1460,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [handleDisplacedLocally, user, verifyCurrentSession])
 
-  const fetchKnownGoogleAccounts = useCallback(async (): Promise<GoogleKnownAccount[]> => {
-    try {
-      const res = await fetch('/api/auth/google-accounts')
-      const contentType = res.headers.get('content-type') || ''
-      if (res.ok && contentType.includes('application/json')) {
-        const json = (await res.json()) as { accounts?: GoogleKnownAccount[] }
-        if (Array.isArray(json.accounts) && json.accounts.length > 0) {
-          return json.accounts
-        }
-      }
-    } catch {
-      /* fall back to local directory */
-    }
-    const dir = readLocalDirectory()
-    return Object.values(dir).map((item) => ({
-      username: item.username,
-      name: item.name,
-      email: item.email,
-    }))
-  }, [])
-
   const setPreferredExam = useCallback(
     async (exam: ExamId) => {
       const current = userRef.current
@@ -1349,8 +1541,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPasswordSnoozed(true)
   }, [])
 
-  const closeGoogleChooser = useCallback(() => {
-    setGoogleChooser(null)
+  const clearOAuthError = useCallback(() => {
+    setOAuthError(null)
+    setOAuthNotFound(false)
   }, [])
 
   const clearDisplacedSession = useCallback(() => {
@@ -1374,6 +1567,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInWithUsername,
         startGoogleAuth,
         completeGoogleIdentity,
+        oauthError,
+        oauthNotFound,
+        clearOAuthError,
         pendingConflict,
         confirmForceTakeover,
         cancelPendingLogin,
@@ -1384,9 +1580,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         openPasswordModal,
         snoozePasswordModal,
         setAccountPassword,
-        googleChooser,
-        closeGoogleChooser,
-        fetchKnownGoogleAccounts,
         setPreferredExam,
         signOut,
       }}

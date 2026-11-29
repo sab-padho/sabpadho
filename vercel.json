@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/((?!api/|assets/|brand/|sw\\.js|site\\.webmanifest|robots\\.txt|sitemap\\.xml|offline\\.html).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,17 +1,14 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
-  ChevronDown,
   ClipboardList,
   Clock,
-  FolderArchive,
   RotateCcw,
   TrendingUp,
 } from 'lucide-react'
-import { Badge, Button, ButtonLink, SectionLabel } from '../../components/ui'
+import { Badge, ButtonLink, SectionLabel } from '../../components/ui'
 import { WeeklyActivityChart, AccuracyRing } from '../../components/charts'
 import {
   accuracyTrend,
@@ -21,10 +18,9 @@ import {
   revisionQueue,
   weeklyActivity,
 } from '../../data/learner'
-import { EXAM_OPTIONS, getExamConfig, type ExamId } from '../../data/exams'
+import { getExamConfig } from '../../data/exams'
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
-import { useToast } from '../../lib/toast'
 import { tintDot, tintTile } from '../../components/subject-tint'
 import { cn } from '../../lib/utils'
 import { usePageTitle } from '../../lib/hooks'
@@ -43,8 +39,7 @@ export function Dashboard() {
   const copy = useCopy()
   usePageTitle(copy.nav.desk)
 
-  const { user, preferredExam, setPreferredExam } = useAuth()
-  const { notify } = useToast()
+  const { user, preferredExam } = useAuth()
   const {
     subjects,
     allChapters,
@@ -56,13 +51,9 @@ export function Dashboard() {
     liveFromSupabase,
   } = useCatalog()
 
-  const [othersOpen, setOthersOpen] = useState(false)
-
   const examInfo = getExamConfig(preferredExam)
-  const { preferred: preferredSubjects, others: otherSubjects } =
-    partitionSubjectsByExam(preferredExam)
-  const { preferred: preferredMocks, others: otherMocks } =
-    partitionMocksByExam(preferredExam)
+  const { preferred: preferredSubjects } = partitionSubjectsByExam(preferredExam)
+  const { preferred: preferredMocks } = partitionMocksByExam(preferredExam)
 
   const nextPaper = preferredMocks.find((paper) => paper.status === 'scheduled')
   const availablePaper =
@@ -79,17 +70,6 @@ export function Dashboard() {
   const resumePct = Math.round((resumeSprint.answered / resumeSprint.total) * 100)
 
   const firstName = user?.firstName ?? (lang === 'hi' ? 'शिक्षार्थी' : learner.firstName)
-  const otherExamOptions = EXAM_OPTIONS.filter((item) => item.id !== preferredExam)
-
-  async function switchExam(next: ExamId) {
-    await setPreferredExam(next)
-    notify(
-      lang === 'hi'
-        ? `आपका डेस्क अब ${next} पर केंद्रित है।`
-        : `Switched your workspace to ${next}.`,
-      'success',
-    )
-  }
 
   return (
     <div className="space-y-5">
@@ -205,7 +185,7 @@ export function Dashboard() {
         <StatCell
           label={`${preferredExam} Mocks`}
           value={String(preferredMocks.length)}
-          hint={`${otherMocks.length} zipped in Others`}
+          hint={lang === 'hi' ? 'पूर्ण और मिनी मॉक पेपर' : 'Full-length & mini papers'}
           foot={
             <Link
               to="/app/mocks"
@@ -382,67 +362,6 @@ export function Dashboard() {
                 </li>
               ))}
             </ul>
-
-            {/* Zipped "Others" section right below preferred exam subjects */}
-            <div className="mt-4 border-t border-line pt-3">
-              <button
-                type="button"
-                onClick={() => setOthersOpen((v) => !v)}
-                aria-expanded={othersOpen}
-                className="flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-line bg-surface-2/50 px-2.5 py-2 text-left transition hover:border-line-strong"
-              >
-                <span className="flex items-center gap-2 text-[12px] font-medium text-ink-soft">
-                  <FolderArchive size={13} className="text-brand" />
-                  <span>{lang === 'hi' ? 'अन्य परीक्षाएँ (Others)' : 'Others (Zipped exams)'}</span>
-                </span>
-                <span className="flex items-center gap-1 text-[10.5px] text-muted">
-                  {otherExamOptions.length} {lang === 'hi' ? 'परीक्षाएँ' : 'exams'}
-                  <ChevronDown
-                    size={13}
-                    className={cn('transition-transform', othersOpen && 'rotate-180')}
-                  />
-                </span>
-              </button>
-
-              {othersOpen ? (
-                <div className="mt-2.5 space-y-2.5 rounded-xl border border-line bg-surface-2/35 p-3">
-                  <p className="text-[11px] leading-relaxed text-muted">
-                    {lang === 'hi'
-                      ? `केवल ${preferredExam} का सिलेबस मुख्य डेस्क पर खुला है। दूसरी परीक्षा चुनने के लिए नीचे क्लिक करें:`
-                      : `Your desk only shows ${preferredExam} content. Select another exam below to switch:`}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {otherExamOptions.map((exam) => (
-                      <Button
-                        key={exam.id}
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => switchExam(exam.id)}
-                      >
-                        {exam.shortLabel}
-                      </Button>
-                    ))}
-                  </div>
-                  {otherSubjects.length > 0 ? (
-                    <div className="border-t border-line pt-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">
-                        {lang === 'hi' ? 'अन्य विषय (इस परीक्षा में नहीं)' : 'Subjects outside this exam'}
-                      </p>
-                      <ul className="mt-1.5 space-y-1">
-                        {otherSubjects.map((sub) => (
-                          <li key={`zipped-${sub.id}`} className="flex items-center justify-between text-[11.5px]">
-                            <Link to={`/subjects/${sub.slug}`} className="text-ink-soft hover:underline">
-                              {subjectLabel(lang, sub)}
-                            </Link>
-                            <span className="text-[10px] text-muted">{sub.chapters.length} ch</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
           </section>
 
           <section className="card p-4">

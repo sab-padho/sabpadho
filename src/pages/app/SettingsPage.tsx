@@ -253,7 +253,7 @@ export function SettingsPage() {
           <section className="card p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="label">{copy.settings.planCard}</p>
-              <Badge tone="brand">{planLabel(lang, learner.plan)}</Badge>
+              <Badge tone="brand">{planLabel(lang, user?.plan ?? learner.plan)}</Badge>
             </div>
 
             <div className="mt-3 flex items-baseline justify-between gap-2">
@@ -292,15 +292,19 @@ export function SettingsPage() {
               <Avatar initials={user?.initials ?? learner.initials} size={44} />
               <div className="min-w-0">
                 <p className="truncate text-[14px] font-semibold">{user?.name ?? learner.name}</p>
-                <p className="truncate text-[11.5px] font-medium text-brand-ink">
-                  @{user?.username ?? 'test'}
-                </p>
-                <p className="truncate text-[11px] text-muted">{user?.email ?? learner.email}</p>
+                {user?.username ? (
+                  <p className="truncate text-[11.5px] font-medium text-brand-ink">
+                    @{user.username}
+                  </p>
+                ) : null}
+                {user?.email ? (
+                  <p className="truncate text-[11px] text-muted">{user.email}</p>
+                ) : null}
               </div>
             </div>
             <dl className="mt-3 space-y-2 border-t border-line pt-3 text-[11.5px]">
               {[
-                [lang === 'hi' ? 'यूज़रनेम' : 'Username', user?.username ?? 'test'],
+                [lang === 'hi' ? 'यूज़रनेम' : 'Username', user?.username ?? '—'],
                 [copy.settings.target, examInfo.targetDisplay],
                 [copy.settings.examDate, `${localDate(lang, examInfo.targetDate)} · ${copy.settings.daysN(examInfo.daysToExam)}`],
                 [copy.settings.joined, localDate(lang, user?.joined ?? learner.joined)],

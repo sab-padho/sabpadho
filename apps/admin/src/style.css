@@ -1,4 +1,6 @@
-/* Minimal utility bridge for legacy drawer/table helpers while relying on SabPadho design tokens in src/index.css */
+@import '../../../packages/shared/styles/theme.css';
+@source './';
+
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);

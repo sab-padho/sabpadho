@@ -1,0 +1,10 @@
+{
+  "name": "@sabpadho/shared",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./server/*": "./server/*",
+    "./styles/*": "./styles/*"
+  }
+}

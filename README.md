@@ -6,14 +6,30 @@ SabPadho is a bilingual SSC CGL & CHSL preparation workspace: public chapter pri
 
 This repository is the preview build — it runs entirely on sample data in the browser. There is no backend, account system or database in this phase.
 
+## Repository structure
+
+```text
+sabpadho/
+├── apps/
+│   ├── web/               # SabPadho Learner Portal (:5173)
+│   └── admin/             # SabPadho Admin Console (:5174)
+├── packages/
+│   └── shared/            # Shared design tokens & server API middleware
+├── database/
+│   └── migrations/        # Additive SQL migrations
+└── scripts/
+    └── dev-all.mjs        # Concurrent launcher for all workspace apps
+```
+
 ## Run it
 
 ```bash
 npm install
-npm run dev        # starts BOTH SabPadho Learner Portal (:5173) & Admin Console (:5174)
-npm run web:dev    # starts only Learner Portal (http://localhost:5173)
-npm run admin:dev  # starts only Admin Console  (http://localhost:5174)
-npm run build:all  # type-checks & builds both apps
+npm run dev        # starts ALL apps: apps/web (:5173) & apps/admin (:5174)
+npm run web:dev    # starts only apps/web   (http://localhost:5173)
+npm run admin:dev  # starts only apps/admin (http://localhost:5174)
+npm run build      # type-checks & builds both apps/web/dist and apps/admin/dist
+npm run typecheck  # runs TypeScript checks across both workspace apps
 ```
 
 Requires Node 20+.
@@ -60,7 +76,7 @@ SabPadho is an independent study aid and is not affiliated with the Staff Select
 
 ## Admin portal
 
-See [admin/README.md](admin/README.md).
+See [apps/admin/README.md](apps/admin/README.md).
 
 ## Database migrations
 

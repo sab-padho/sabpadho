@@ -1,6 +1,5 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '../../src/index.css'
 import './style.css'
 import { AdminPortalApp } from './AdminPortalApp'
 

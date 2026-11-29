@@ -1,4 +1,6 @@
 {
+  "buildCommand": "npm run web:build",
+  "outputDirectory": "apps/web/dist",
   "rewrites": [
     {
       "source": "/((?!api/|assets/|brand/|sw\\.js|site\\.webmanifest|robots\\.txt|sitemap\\.xml|offline\\.html).*)",

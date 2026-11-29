@@ -22,32 +22,39 @@ const APPS = isPreview
       {
         name: 'web',
         color: ANSI.cyan,
-        label: 'SabPadho Learner Portal (preview)',
+        label: 'SabPadho Learner Portal (apps/web preview)',
         url: 'http://localhost:5173',
-        args: ['preview', '--host', '0.0.0.0'],
+        args: ['preview', 'apps/web', '--config', 'apps/web/vite.config.ts', '--host', '0.0.0.0'],
       },
       {
         name: 'admin',
         color: ANSI.magenta,
-        label: 'SabPadho Admin Console (preview)',
+        label: 'SabPadho Admin Console (apps/admin preview)',
         url: 'http://localhost:4174',
-        args: ['preview', 'admin', '--config', 'admin/vite.config.ts', '--host', '0.0.0.0'],
+        args: [
+          'preview',
+          'apps/admin',
+          '--config',
+          'apps/admin/vite.config.ts',
+          '--host',
+          '0.0.0.0',
+        ],
       },
     ]
   : [
       {
         name: 'web',
         color: ANSI.cyan,
-        label: 'SabPadho Learner Portal',
+        label: 'SabPadho Learner Portal (apps/web)',
         url: 'http://localhost:5173',
-        args: ['--host', '0.0.0.0'],
+        args: ['apps/web', '--config', 'apps/web/vite.config.ts', '--host', '0.0.0.0'],
       },
       {
         name: 'admin',
         color: ANSI.magenta,
-        label: 'SabPadho Admin Console',
+        label: 'SabPadho Admin Console (apps/admin)',
         url: 'http://localhost:5174',
-        args: ['admin', '--config', 'admin/vite.config.ts', '--host', '0.0.0.0'],
+        args: ['apps/admin', '--config', 'apps/admin/vite.config.ts', '--host', '0.0.0.0'],
       },
     ]
 
@@ -72,7 +79,7 @@ function pipePrefixed(stream, prefix, target) {
 }
 
 console.log(
-  `\n${ANSI.bold}Starting all SabPadho apps:${ANSI.reset}\n` +
+  `\n${ANSI.bold}Starting all SabPadho workspace apps:${ANSI.reset}\n` +
     APPS.map(
       (app) =>
         `  ${app.color}[${app.name.padEnd(5)}]${ANSI.reset} ${app.label} ${ANSI.dim}→${ANSI.reset} ${app.url}`,

@@ -1,11 +1,8 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ChevronDown, Clock, FolderArchive, ListChecks, Lock, Sparkles } from 'lucide-react'
-import { SectionLabel, Badge, Button, ButtonLink } from '../components/ui'
-import { EXAM_OPTIONS, type ExamId } from '../data/exams'
+import { ArrowRight, Clock, ListChecks, Lock, Sparkles } from 'lucide-react'
+import { SectionLabel, Badge, ButtonLink } from '../components/ui'
 import { useCatalog } from '../lib/catalog'
 import { useAuth } from '../lib/auth'
-import { useToast } from '../lib/toast'
 import { tintTile } from '../components/subject-tint'
 import { cn } from '../lib/utils'
 import { usePageTitle } from '../lib/hooks'
@@ -21,9 +18,7 @@ export function SubjectsPage() {
     'Explore Quantitative Aptitude, Reasoning, English, General Awareness, and Hindi chapters with worked examples and bilingual practice sprints for SSC, Railways, and Banking exams.',
   )
   const { subjects, questionsForSubject, isChapterFree, partitionSubjectsByExam } = useCatalog()
-  const { email, preferredExam, setPreferredExam } = useAuth()
-  const { notify } = useToast()
-  const [othersOpen, setOthersOpen] = useState(false)
+  const { email, preferredExam } = useAuth()
 
   const isSignedIn = Boolean(email)
   const totalChapters = subjects.reduce((sum, subject) => sum + subject.chapters.length, 0)
@@ -32,21 +27,9 @@ export function SubjectsPage() {
     0,
   )
 
-  const { preferred: preferredSubjects, others: otherSubjects } = isSignedIn
+  const { preferred: preferredSubjects } = isSignedIn
     ? partitionSubjectsByExam(preferredExam)
-    : { preferred: subjects, others: [] }
-
-  const otherExamOptions = EXAM_OPTIONS.filter((exam) => exam.id !== preferredExam)
-
-  async function handleSwitchExam(nextExam: ExamId) {
-    await setPreferredExam(nextExam)
-    notify(
-      lang === 'hi'
-        ? `मुख्य परीक्षा बदलकर ${nextExam} कर दी गई है।`
-        : `Switched your preferred exam to ${nextExam}.`,
-      'success',
-    )
-  }
+    : { preferred: subjects }
 
   return (
     <div className="container-page pb-16 pt-10 md:pt-14">
@@ -129,91 +112,6 @@ export function SubjectsPage() {
           />
         ))}
       </div>
-
-      {isSignedIn ? (
-        <section className="mt-12 overflow-hidden rounded-2xl border border-line bg-surface">
-          <button
-            type="button"
-            onClick={() => setOthersOpen((v) => !v)}
-            aria-expanded={othersOpen}
-            className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-surface-2/50"
-          >
-            <div className="flex items-center gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted">
-                <FolderArchive size={17} />
-              </span>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-[15.5px] font-semibold text-ink">
-                    {lang === 'hi' ? 'अन्य परीक्षाएँ (Others)' : 'Others · Other exams & archived tracks'}
-                  </h2>
-                  <Badge tone="outline">
-                    {otherExamOptions.length} {lang === 'hi' ? 'अन्य परीक्षाएँ' : 'other exams'}
-                  </Badge>
-                </div>
-                <p className="mt-0.5 text-[12px] text-muted">
-                  {lang === 'hi'
-                    ? `${otherExamOptions.map((e) => e.shortLabel).join(', ')} का डेटा यहाँ ज़िप किया गया है — खोलने या परीक्षा बदलने के लिए क्लिक करें।`
-                    : `Content for ${otherExamOptions.map((e) => e.shortLabel).join(', ')} is zipped here so your ${preferredExam} syllabus stays focused.`}
-                </p>
-              </div>
-            </div>
-            <ChevronDown
-              size={18}
-              className={cn('shrink-0 text-muted transition-transform', othersOpen && 'rotate-180')}
-            />
-          </button>
-
-          {othersOpen ? (
-            <div className="space-y-6 border-t border-line bg-surface-2/30 p-5">
-              <div>
-                <p className="label">
-                  {lang === 'hi'
-                    ? 'अन्य परीक्षा पर स्विच करें'
-                    : 'Switch your active exam preference'}
-                </p>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {otherExamOptions.map((exam) => (
-                    <Button
-                      key={exam.id}
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleSwitchExam(exam.id)}
-                    >
-                      {lang === 'hi' ? `${exam.shortLabel} चुनें` : `Switch to ${exam.shortLabel}`}
-                      <ArrowRight size={13} />
-                    </Button>
-                  ))}
-                </div>
-              </div>
-
-              {otherSubjects.length > 0 ? (
-                <div className="space-y-6 border-t border-line pt-5">
-                  <p className="label">
-                    {lang === 'hi'
-                      ? `${preferredExam} के बाहर के विषय और अध्याय`
-                      : `Chapters outside ${preferredExam} (zipped)`}
-                  </p>
-                  {otherSubjects.map((subject) => (
-                    <SubjectBlock
-                      key={`other-${subject.id}`}
-                      subject={subject}
-                      isSignedIn={isSignedIn}
-                      isChapterFree={isChapterFree}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[12px] text-muted">
-                  {lang === 'hi'
-                    ? `${preferredExam} में सभी उपलब्ध विषय पहले से शामिल हैं। किसी अन्य परीक्षा के विशेष मॉक देखने के लिए ऊपर से परीक्षा बदलें।`
-                    : `${preferredExam} already includes all 5 core subjects. Switch to another exam above to tailor your mocks and study desk to that exam pattern.`}
-                </p>
-              )}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
 
       <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-6 sm:flex-row sm:items-center">
         <div>

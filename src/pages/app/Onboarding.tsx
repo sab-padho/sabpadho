@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, Clock, GraduationCap, Languages, Sparkles, Target } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Clock, Languages, Sparkles, Target } from 'lucide-react'
 import { Badge, Button, SectionLabel } from '../../components/ui'
-import { EXAM_OPTIONS, type ExamId } from '../../data/exams'
 import { useAuth } from '../../lib/auth'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
@@ -58,24 +57,22 @@ const LANG_OPTIONS = [
 export function Onboarding() {
   const navigate = useNavigate()
   const { notify } = useToast()
-  const { user, preferredExam, setPreferredExam } = useAuth()
+  const { user, preferredExam } = useAuth()
   const { lang, setLang } = useLang()
 
   usePageTitle(lang === 'hi' ? 'अपना अध्ययन डेस्क सेटअप करें' : 'Personalize your study desk')
 
   const [step, setStep] = useState(0)
-  const [selectedExam, setSelectedExam] = useState<ExamId>(preferredExam)
   const [stage, setStage] = useState<string>('practicing')
   const [dailyTime, setDailyTime] = useState<string>('1-2h')
   const [studyLang, setStudyLang] = useState<string>(lang === 'hi' ? 'hi' : 'bilingual')
   const [saving, setSaving] = useState(false)
 
-  const totalSteps = 4
+  const totalSteps = 3
 
   async function finishOnboarding() {
     setSaving(true)
     try {
-      await setPreferredExam(selectedExam)
       if (studyLang === 'en' || studyLang === 'hi') {
         setLang(studyLang)
       }
@@ -83,7 +80,7 @@ export function Onboarding() {
         localStorage.setItem(
           ONBOARDING_KEY,
           JSON.stringify({
-            exam: selectedExam,
+            exam: preferredExam,
             stage,
             dailyTime,
             studyLang,
@@ -95,8 +92,8 @@ export function Onboarding() {
       }
       notify(
         lang === 'hi'
-          ? `आपका ${selectedExam} अध्ययन डेस्क तैयार है!`
-          : `Your ${selectedExam} study desk is ready!`,
+          ? `आपका ${preferredExam} अध्ययन डेस्क तैयार है!`
+          : `Your ${preferredExam} study desk is ready!`,
         'success',
       )
       navigate('/app', { replace: true })
@@ -109,9 +106,12 @@ export function Onboarding() {
     <div className="mx-auto max-w-[680px] px-4 py-8 sm:py-12">
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <SectionLabel>
-            {lang === 'hi' ? 'ऑनबोर्डिंग' : 'Onboarding'} · {step + 1}/{totalSteps}
-          </SectionLabel>
+          <div className="flex items-center gap-2">
+            <SectionLabel>
+              {lang === 'hi' ? 'सेटअप' : 'Setup'} · {step + 1}/{totalSteps}
+            </SectionLabel>
+            <Badge tone="brand">{preferredExam}</Badge>
+          </div>
           <h1 className="mt-1 font-display text-[22px] font-semibold tracking-[-0.02em] text-ink sm:text-[26px]">
             {lang === 'hi'
               ? `नमस्ते ${user?.firstName ?? ''}, आइए आपकी तैयारी सेट करें`
@@ -136,63 +136,12 @@ export function Onboarding() {
       <div className="rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-7">
         {step === 0 ? (
           <div>
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[14px] font-semibold text-ink">
-                <GraduationCap size={18} className="text-brand" />
-                <span>
-                  {lang === 'hi'
-                    ? '1. आप किस परीक्षा की तैयारी कर रहे हैं?'
-                    : '1. Which exam are you preparing for?'}
-                </span>
-              </div>
-              <Badge tone="brand">{selectedExam}</Badge>
-            </div>
-            <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Target exam">
-              {EXAM_OPTIONS.map((option) => {
-                const active = option.id === selectedExam
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setSelectedExam(option.id)}
-                    className={cn(
-                      'flex items-start gap-2.5 rounded-xl border p-3.5 text-left transition',
-                      active
-                        ? 'border-brand bg-brand-soft/70 shadow-[0_0_0_1px_var(--brand)]'
-                        : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2/50',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border',
-                        active ? 'border-brand bg-brand text-white' : 'border-line-strong bg-surface',
-                      )}
-                    >
-                      {active ? <Check size={10} /> : null}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-semibold text-ink">{option.shortLabel}</span>
-                      <span className="mt-0.5 block text-[11px] leading-snug text-muted">
-                        {lang === 'hi' ? option.taglineHi : option.tagline}
-                      </span>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        ) : null}
-
-        {step === 1 ? (
-          <div>
             <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-ink">
               <Target size={18} className="text-brand" />
               <span>
                 {lang === 'hi'
-                  ? '2. आपकी तैयारी का वर्तमान स्तर क्या है?'
-                  : '2. What is your current preparation stage?'}
+                  ? '1. आपकी तैयारी का वर्तमान स्तर क्या है?'
+                  : '1. What is your current preparation stage?'}
               </span>
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Preparation stage">
@@ -235,14 +184,14 @@ export function Onboarding() {
           </div>
         ) : null}
 
-        {step === 2 ? (
+        {step === 1 ? (
           <div>
             <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-ink">
               <Clock size={18} className="text-brand" />
               <span>
                 {lang === 'hi'
-                  ? '3. आप प्रतिदिन कितना समय अध्ययन कर सकते हैं?'
-                  : '3. How much time can you study daily?'}
+                  ? '2. आप प्रतिदिन कितना समय अध्ययन कर सकते हैं?'
+                  : '2. How much time can you study daily?'}
               </span>
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Daily study time">
@@ -283,14 +232,14 @@ export function Onboarding() {
           </div>
         ) : null}
 
-        {step === 3 ? (
+        {step === 2 ? (
           <div>
             <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-ink">
               <Languages size={18} className="text-brand" />
               <span>
                 {lang === 'hi'
-                  ? '4. आपकी पसंदीदा अध्ययन भाषा क्या है?'
-                  : '4. What is your preferred study language?'}
+                  ? '3. आपकी पसंदीदा अध्ययन भाषा क्या है?'
+                  : '3. What is your preferred study language?'}
               </span>
             </div>
             <div className="grid gap-2.5" role="radiogroup" aria-label="Preferred study language">

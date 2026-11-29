@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, BookOpen, Check, ChevronDown, Clock, FolderArchive, Info, Languages, Lock } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, Clock, Info, Languages, Lock } from 'lucide-react'
 import { Badge, Button, SectionLabel, Segmented } from '../../components/ui'
 import type { SubjectId } from '../../data/subjects'
-import { EXAM_OPTIONS, type ExamId } from '../../data/exams'
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
-import { useToast } from '../../lib/toast'
 import { tintTile } from '../../components/subject-tint'
 import { cn } from '../../lib/utils'
 import { usePageTitle } from '../../lib/hooks'
@@ -18,17 +16,14 @@ export function PracticeSetup() {
   const copy = useCopy()
   usePageTitle(copy.nav.practice)
   const navigate = useNavigate()
-  const { preferredExam, setPreferredExam } = useAuth()
-  const { notify } = useToast()
+  const { preferredExam } = useAuth()
   const { subjectById, partitionSubjectsByExam, questionsForChapter } = useCatalog()
 
-  const { preferred: preferredSubjects, others: otherSubjects } =
-    partitionSubjectsByExam(preferredExam)
+  const { preferred: preferredSubjects } = partitionSubjectsByExam(preferredExam)
 
   const [subjectId, setSubjectId] = useState<SubjectId>(
     preferredSubjects[0]?.id ?? 'maths',
   )
-  const [othersOpen, setOthersOpen] = useState(false)
 
   useEffect(() => {
     if (!preferredSubjects.some((s) => s.id === subjectId) && preferredSubjects[0]) {
@@ -37,9 +32,7 @@ export function PracticeSetup() {
   }, [preferredExam, preferredSubjects, subjectId])
 
   const activeSubject =
-    preferredSubjects.find((s) => s.id === subjectId) ??
-    otherSubjects.find((s) => s.id === subjectId) ??
-    subjectById[subjectId]
+    preferredSubjects.find((s) => s.id === subjectId) ?? subjectById[subjectId]
 
   const [chapterSlug, setChapterSlug] = useState('percentages')
   const [length, setLength] = useState(5)
@@ -57,20 +50,10 @@ export function PracticeSetup() {
   function chooseSubject(id: SubjectId) {
     setSubjectId(id)
     const targetSubj =
-      preferredSubjects.find((s) => s.id === id) ??
-      otherSubjects.find((s) => s.id === id) ??
-      subjectById[id]
+      preferredSubjects.find((s) => s.id === id) ?? subjectById[id]
     const first = targetSubj.chapters.find((item) => questionsForChapter(item.id).length > 0)
     setChapterSlug(first?.slug ?? targetSubj.chapters[0]?.slug ?? 'percentages')
     setLength(5)
-  }
-
-  const otherExamOptions = EXAM_OPTIONS.filter((item) => item.id !== preferredExam)
-
-  async function switchExam(next: ExamId) {
-    await setPreferredExam(next)
-    setOthersOpen(false)
-    notify(`Switched exam to ${next}`, 'success')
   }
 
   return (
@@ -142,69 +125,6 @@ export function PracticeSetup() {
                   </button>
                 )
               })}
-            </div>
-
-            <div className="mt-3 border-t border-line pt-3">
-              <button
-                type="button"
-                onClick={() => setOthersOpen((v) => !v)}
-                aria-expanded={othersOpen}
-                className="flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-line bg-surface-2/40 px-3 py-2 text-left text-[12px] text-muted transition hover:border-line-strong hover:text-ink"
-              >
-                <span className="flex items-center gap-2 font-medium text-ink-soft">
-                  <FolderArchive size={13} className="text-brand" />
-                  {lang === 'hi' ? 'अन्य परीक्षाएँ (Others · Zipped)' : 'Others · Other exams & subjects (zipped)'}
-                </span>
-                <ChevronDown size={14} className={cn('transition-transform', othersOpen && 'rotate-180')} />
-              </button>
-
-              {othersOpen ? (
-                <div className="mt-2.5 space-y-3 rounded-xl border border-line bg-surface-2/35 p-3">
-                  <div>
-                    <p className="text-[11px] text-muted">
-                      {lang === 'hi'
-                        ? 'दूसरी परीक्षा का अभ्यास करने के लिए परीक्षा बदलें:'
-                        : 'Switch your exam track to unlock its full subject list:'}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {otherExamOptions.map((exam) => (
-                        <Button
-                          key={exam.id}
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => switchExam(exam.id)}
-                        >
-                          Switch to {exam.shortLabel}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                  {otherSubjects.length > 0 ? (
-                    <div className="border-t border-line pt-2.5">
-                      <p className="text-[10.5px] font-semibold uppercase tracking-wider text-muted">
-                        Subjects outside {preferredExam}
-                      </p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {otherSubjects.map((other) => (
-                          <button
-                            key={`other-subj-${other.id}`}
-                            type="button"
-                            onClick={() => chooseSubject(other.id)}
-                            className={cn(
-                              'rounded-lg border px-2.5 py-1 text-[11.5px] font-medium transition',
-                              subjectId === other.id
-                                ? 'border-brand bg-brand-soft text-brand-ink'
-                                : 'border-line bg-surface text-ink-soft hover:border-line-strong',
-                            )}
-                          >
-                            {lang === 'hi' ? subjectShortHindi(other.id) : other.short} ({other.chapters.length} ch)
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
             </div>
           </section>
 

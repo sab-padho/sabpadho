@@ -70,7 +70,7 @@ function SessionConflictDialog() {
             : `Logged out on the other device. Continuing here as ${res.profile.username}.`,
           'success',
         )
-        navigate(res.isNewUser ? '/app/onboarding' : targetRoute, { replace: true })
+        navigate(targetRoute, { replace: true })
       }
     } finally {
       setBusy(false)

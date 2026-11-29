@@ -70,8 +70,8 @@ export function SettingsPage() {
                 </h2>
                 <p className="mt-0.5 text-[11.5px] text-muted">
                   {lang === 'hi'
-                    ? 'केवल चुनी हुई परीक्षा के विषय और मॉक मुख्य डेस्क पर दिखेंगे; बाकी Others में ज़िप रहेंगे।'
-                    : 'Only content for your selected exam appears on your main desk; other exams stay zipped under Others.'}
+                    ? 'आपका अध्ययन डेस्क, अभ्यास और मॉक टेस्ट इसी चुनी हुई परीक्षा पर केंद्रित रहेंगे।'
+                    : 'Your study desk, practice sprints, and mock tests stay focused on this exam until you switch it here.'}
                 </p>
               </div>
               <Badge tone="brand">{preferredExam}</Badge>

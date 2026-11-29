@@ -5,10 +5,8 @@ import {
   Bell,
   CalendarDays,
   Check,
-  ChevronDown,
   Clock,
   ClipboardList,
-  FolderArchive,
   Info,
   Lock,
   Timer,
@@ -16,7 +14,6 @@ import {
 } from 'lucide-react'
 import { Badge, Button, ButtonLink, SectionLabel } from '../../components/ui'
 import { paperMarks, paperQuestionCount, type MockKind, type MockPaper } from '../../data/mocks'
-import { EXAM_OPTIONS, type ExamId } from '../../data/exams'
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
 import { loadResult } from '../../lib/attempt'
@@ -27,11 +24,10 @@ import { useCopy, localDate, mockKindLabel } from '../../lib/ui-copy'
 import { cn } from '../../lib/utils'
 
 export function MockList() {
-  const { lang } = useLang()
   const copy = useCopy()
   usePageTitle(copy.mock.label)
   const { partitionMocksByExam } = useCatalog()
-  const { preferredExam, setPreferredExam } = useAuth()
+  const { preferredExam } = useAuth()
   const { notify } = useToast()
 
   const filterOptions: Array<{ value: 'All' | MockKind; label: string }> = [
@@ -41,10 +37,8 @@ export function MockList() {
     { value: 'Sectional', label: copy.mock.sectional },
   ]
   const [filter, setFilter] = useState<'All' | MockKind>('All')
-  const [othersOpen, setOthersOpen] = useState(false)
 
-  const { preferred: preferredPapers, others: otherPapers } =
-    partitionMocksByExam(preferredExam)
+  const { preferred: preferredPapers } = partitionMocksByExam(preferredExam)
 
   const visible =
     filter === 'All'
@@ -53,13 +47,6 @@ export function MockList() {
 
   const completed = preferredPapers.filter((paper) => paper.status === 'completed').length
   const liveResults = preferredPapers.filter((paper) => loadResult(paper.id)).length
-  const otherExamOptions = EXAM_OPTIONS.filter((item) => item.id !== preferredExam)
-
-  async function switchExam(next: ExamId) {
-    await setPreferredExam(next)
-    setOthersOpen(false)
-    notify(`Switched active mock series to ${next}`, 'success')
-  }
 
   return (
     <div className="space-y-5">
@@ -124,71 +111,10 @@ export function MockList() {
                 No {filter.toLowerCase()} papers yet for {preferredExam}.
               </p>
               <p className="mt-1 text-[12px] text-muted">
-                Try the “All” filter or open Others below to browse papers from other exams.
+                Try selecting the “All” filter above.
               </p>
             </div>
           ) : null}
-
-          {/* Zipped Others section for other exams */}
-          <section className="overflow-hidden rounded-2xl border border-line bg-surface">
-            <button
-              type="button"
-              onClick={() => setOthersOpen((v) => !v)}
-              aria-expanded={othersOpen}
-              className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-surface-2/50 sm:px-5"
-            >
-              <div className="flex items-center gap-3">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-surface-2 text-muted">
-                  <FolderArchive size={15} />
-                </span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-[13.5px] font-semibold text-ink">
-                      {lang === 'hi'
-                        ? 'अन्य परीक्षाओं के मॉक टेस्ट (Others)'
-                        : 'Others · Zipped mocks for other exams'}
-                    </p>
-                    <Badge tone="outline">{otherPapers.length} papers</Badge>
-                  </div>
-                  <p className="mt-0.5 text-[11.5px] text-muted">
-                    {otherExamOptions.map((e) => e.shortLabel).join(', ')}
-                  </p>
-                </div>
-              </div>
-              <ChevronDown
-                size={16}
-                className={cn('shrink-0 text-muted transition-transform', othersOpen && 'rotate-180')}
-              />
-            </button>
-
-            {othersOpen ? (
-              <div className="space-y-4 border-t border-line bg-surface-2/30 p-4 sm:p-5">
-                <div>
-                  <p className="label">
-                    {lang === 'hi' ? 'मुख्य परीक्षा बदलें' : 'Switch preferred exam'}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {otherExamOptions.map((exam) => (
-                      <Button
-                        key={exam.id}
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => switchExam(exam.id)}
-                      >
-                        Switch to {exam.shortLabel}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-
-                <ul className="space-y-2.5 border-t border-line pt-4">
-                  {otherPapers.map((paper) => (
-                    <MockCard key={`other-${paper.id}`} paper={paper} notify={notify} showExamBadge />
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </section>
         </div>
 
         <aside className="space-y-3">

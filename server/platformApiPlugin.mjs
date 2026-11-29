@@ -1,9 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 
-const PLATFORM_FILE = path.resolve(process.cwd(), '.cache', 'sabpadho-platform.json')
-const LEARNER_AUTH_FILE = path.resolve(process.cwd(), '.cache', 'sabpadho-auth-directory.json')
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const PLATFORM_FILE = path.resolve(REPO_ROOT, '.cache', 'sabpadho-platform.json')
+const LEARNER_AUTH_FILE = path.resolve(REPO_ROOT, '.cache', 'sabpadho-auth-directory.json')
 
 const ROLE_PRESETS = {
   super_admin: {

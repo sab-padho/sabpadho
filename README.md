@@ -10,9 +10,10 @@ This repository is the preview build — it runs entirely on sample data in the 
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # type-check + production bundle
-npm run preview  # serve the production bundle
+npm run dev        # starts BOTH SabPadho Learner Portal (:5173) & Admin Console (:5174)
+npm run web:dev    # starts only Learner Portal (http://localhost:5173)
+npm run admin:dev  # starts only Admin Console  (http://localhost:5174)
+npm run build:all  # type-checks & builds both apps
 ```
 
 Requires Node 20+.

@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Check, Crown, GraduationCap, KeyRound, LogOut, Trash2 } from 'lucide-react'
 import { Avatar, Badge, Button, SectionLabel, Segmented, Switch } from '../../components/ui'
 import { learner } from '../../data/learner'
-import { EXAM_OPTIONS, getExamConfig } from '../../data/exams'
+import { useCatalog } from '../../lib/catalog'
 import { useTheme } from '../../lib/theme'
 import { useLang } from '../../lib/lang'
 import { localDate, planLabel, useCopy } from '../../lib/ui-copy'
@@ -19,7 +19,8 @@ export function SettingsPage() {
   const { resolved, setMode } = useTheme()
   const { notify } = useToast()
   const { user, preferredExam, setPreferredExam, signOut, openPasswordModal } = useAuth()
-  const examInfo = getExamConfig(preferredExam)
+  const { exams, getExam } = useCatalog()
+  const examInfo = getExam(preferredExam)
   const [defaultLength, setDefaultLength] = useLocalStorage('sabpadho-default-length', 5)
   const [showExplanation, setShowExplanation] = useLocalStorage('sabpadho-auto-explain', true)
   const [reminders, setReminders] = useLocalStorage('sabpadho-reminders', true)
@@ -78,7 +79,7 @@ export function SettingsPage() {
             </div>
 
             <div className="mt-3 grid gap-2 border-t border-line pt-3 sm:grid-cols-2">
-              {EXAM_OPTIONS.map((exam) => {
+              {exams.map((exam) => {
                 const active = exam.id === preferredExam
                 return (
                   <button

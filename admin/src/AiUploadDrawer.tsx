@@ -1,5 +1,14 @@
 import { useState, type ChangeEvent } from 'react'
-import { Check, FileText, Image as ImageIcon, KeyRound, Loader2, Sparkles, Trash2, Upload } from 'lucide-react'
+import {
+  Check,
+  FileText,
+  Image as ImageIcon,
+  KeyRound,
+  Loader2,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import {
   convertFileWithOpenAI,
   getOpenAIApiKey,
@@ -7,7 +16,7 @@ import {
   type ExtractedNotes,
   type ExtractedQuestion,
 } from './aiImport'
-import { EXAM_TARGETS, type Difficulty, type ExamTarget } from './data'
+import { DEFAULT_EXAM_TARGETS, type Difficulty, type ExamTarget } from './data'
 import { useAdmin } from './store'
 import { Badge, Drawer, useToast } from './ui'
 
@@ -15,16 +24,19 @@ export function AiUploadDrawer({
   defaultMode = 'both',
   defaultSubjectId,
   defaultChapterId,
+  defaultExamId,
   onClose,
 }: {
   defaultMode?: 'questions' | 'notes' | 'both'
   defaultSubjectId?: string
   defaultChapterId?: string
+  defaultExamId?: string
   onClose: () => void
 }) {
   const { data, importQuestions, importChapterNote, source } = useAdmin()
   const notify = useToast()
 
+  const examIds = data.exams.length > 0 ? data.exams.map((e) => e.id) : DEFAULT_EXAM_TARGETS
   const initialSubject =
     data.subjects.find((s) => s.id === defaultSubjectId) ?? data.subjects[0]
   const [subjectId, setSubjectId] = useState(initialSubject?.id ?? 'maths')
@@ -33,10 +45,9 @@ export function AiUploadDrawer({
     defaultChapterId ?? activeSubject?.chapters[0]?.id ?? '',
   )
   const [mode, setMode] = useState<'questions' | 'notes' | 'both'>(defaultMode)
-  const [selectedExams, setSelectedExams] = useState<ExamTarget[]>([
-    'SSC CGL',
-    'SSC CHSL',
-  ])
+  const [selectedExams, setSelectedExams] = useState<ExamTarget[]>(
+    defaultExamId ? [defaultExamId] : examIds.slice(0, 2),
+  )
   const [markNoteFree, setMarkNoteFree] = useState(true)
   const [apiKey, setApiKey] = useState(getOpenAIApiKey)
   const [showKeyField, setShowKeyField] = useState(() => !getOpenAIApiKey())
@@ -122,7 +133,7 @@ export function AiUploadDrawer({
     setQuestions((prev) => prev.filter((_, idx) => idx !== index))
   }
 
-  async function saveAllToSupabase() {
+  async function saveAllToCatalog() {
     if (!activeSubject || !activeChapter) return
     if (!questions.length && !notes) return
 
@@ -171,11 +182,11 @@ export function AiUploadDrawer({
       }
 
       notify(
-        `Saved ${savedCount ? `${savedCount} questions` : ''}${savedCount && notes ? ' and ' : ''}${notes ? 'chapter notes' : ''} to ${source === 'supabase' ? 'Supabase' : 'catalogue'}`,
+        `Saved ${savedCount ? `${savedCount} questions` : ''}${savedCount && notes ? ' and ' : ''}${notes ? 'chapter notes' : ''} & synced live`,
       )
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save to Supabase.')
+      setError(err instanceof Error ? err.message : 'Could not save extracted items.')
     } finally {
       setSaving(false)
     }
@@ -183,37 +194,27 @@ export function AiUploadDrawer({
 
   return (
     <Drawer
-      title="Upload PDF or Image → OpenAI Importer"
-      subtitle="Convert question papers, textbook scans, or handwritten sheets into bilingual MCQs & structured notes stored in Supabase."
+      title="AI PDF & Image Curriculum Importer"
+      subtitle="Convert question papers, textbook scans, or coaching sheets into bilingual MCQs & structured chapter notes."
       onClose={onClose}
     >
-      <div className="drawer-row">
-        <Badge tone="brand">OpenAI GPT-4o Vision + JSON</Badge>
-        <Badge tone={source === 'supabase' ? 'positive' : 'neutral'}>
-          {source === 'supabase' ? 'Connected to Supabase' : 'Supabase + Local Sync'}
-        </Badge>
-      </div>
+      <div className="space-y-5">
+        <div className="flex flex-wrap gap-2">
+          <Badge tone="brand">OpenAI GPT-4o Vision + JSON</Badge>
+          <Badge tone="positive">
+            {source === 'supabase' ? 'Supabase + SabPadho Live Sync' : 'SabPadho Live Sync'}
+          </Badge>
+        </div>
 
-      {/* Step 1: Destination & Mode */}
-      <div className="drawer-block">
-        <h3>1. Target chapter &amp; exams</h3>
-        <div style={{ display: 'grid', gap: '10px', marginTop: '8px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-            <div className="field-group" style={{ margin: 0 }}>
-              <label htmlFor="ai-subject">Subject</label>
+        <section className="space-y-3 rounded-xl border border-line bg-surface-2/40 p-4">
+          <h3 className="text-[14.5px] font-semibold text-ink">1. Target Chapter &amp; Exams</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[12.5px] font-semibold">Subject</label>
               <select
-                id="ai-subject"
                 value={subjectId}
                 onChange={(e) => onSubjectChange(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '8px 10px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--line)',
-                  background: 'var(--surface)',
-                  color: 'var(--ink)',
-                  fontSize: '13px',
-                }}
+                className="field"
               >
                 {data.subjects.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -222,22 +223,12 @@ export function AiUploadDrawer({
                 ))}
               </select>
             </div>
-
-            <div className="field-group" style={{ margin: 0 }}>
-              <label htmlFor="ai-chapter">Chapter</label>
+            <div>
+              <label className="mb-1 block text-[12.5px] font-semibold">Chapter</label>
               <select
-                id="ai-chapter"
                 value={activeChapter?.id ?? ''}
                 onChange={(e) => setChapterId(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '8px 10px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--line)',
-                  background: 'var(--surface)',
-                  color: 'var(--ink)',
-                  fontSize: '13px',
-                }}
+                className="field"
               >
                 {(activeSubject?.chapters ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -248,21 +239,21 @@ export function AiUploadDrawer({
             </div>
           </div>
 
-          <div className="field-group" style={{ margin: 0 }}>
-            <label>Convert into</label>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+          <div>
+            <label className="mb-1 block text-[12.5px] font-semibold">Extraction Mode</label>
+            <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  { id: 'both', label: 'Questions + Chapter Notes' },
-                  { id: 'questions', label: 'Structured Questions only' },
-                  { id: 'notes', label: 'Chapter Notes only' },
+                  { id: 'both', label: 'Questions + Study Notes' },
+                  { id: 'questions', label: 'Questions Only' },
+                  { id: 'notes', label: 'Study Notes Only' },
                 ] as const
               ).map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
-                  className={`button small ${mode === opt.id ? 'primary' : 'secondary'}`}
                   onClick={() => setMode(opt.id)}
+                  className={`btn btn-sm ${mode === opt.id ? 'btn-primary' : 'btn-secondary'}`}
                 >
                   {opt.label}
                 </button>
@@ -270,17 +261,17 @@ export function AiUploadDrawer({
             </div>
           </div>
 
-          <div className="field-group" style={{ margin: 0 }}>
-            <label>Tag for target exams</label>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              {EXAM_TARGETS.map((exam) => {
+          <div>
+            <label className="mb-1 block text-[12.5px] font-semibold">Tag Target Exams</label>
+            <div className="flex flex-wrap gap-1.5">
+              {examIds.map((exam) => {
                 const active = selectedExams.includes(exam)
                 return (
                   <button
                     key={exam}
                     type="button"
                     onClick={() => toggleExam(exam)}
-                    className={`button small ${active ? 'primary' : 'secondary'}`}
+                    className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
                   >
                     {active ? <Check size={13} /> : null}
                     {exam}
@@ -291,287 +282,177 @@ export function AiUploadDrawer({
           </div>
 
           {mode !== 'questions' ? (
-            <label
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                fontSize: '12.5px',
-                cursor: 'pointer',
-              }}
-            >
+            <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-ink-soft">
               <input
                 type="checkbox"
                 checked={markNoteFree}
                 onChange={(e) => setMarkNoteFree(e.target.checked)}
               />
-              Allow unauthenticated visitors to view these notes on free starter chapters
+              Allow free preview on SabPadho chapter primer
             </label>
           ) : null}
-        </div>
-      </div>
+        </section>
 
-      {/* Step 2: OpenAI API Key & File */}
-      <div className="drawer-block">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3>2. Upload PDF or Image</h3>
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => setShowKeyField((v) => !v)}
-            style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-          >
-            <KeyRound size={13} />
-            {apiKey ? 'OpenAI key configured' : 'Set OpenAI API key'}
-          </button>
-        </div>
-
-        {showKeyField ? (
-          <div className="field-group" style={{ marginTop: '8px' }}>
-            <label htmlFor="openai-key">OpenAI API Key (used directly with api.openai.com)</label>
-            <input
-              id="openai-key"
-              type="password"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder="sk-..."
-              autoComplete="off"
-            />
-            <small className="field-note">
-              Reads <code>VITE_OPENAI_API_KEY</code> automatically if set in <code>.env</code>, or saves locally in this browser.
-            </small>
+        <section className="space-y-3 rounded-xl border border-line bg-surface-2/40 p-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[14.5px] font-semibold text-ink">2. Upload PDF or Image</h3>
+            <button
+              type="button"
+              onClick={() => setShowKeyField((v) => !v)}
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline"
+            >
+              <KeyRound size={13} />
+              {apiKey ? 'OpenAI Key Configured' : 'Set OpenAI API Key'}
+            </button>
           </div>
-        ) : null}
 
-        <label
-          htmlFor="ai-file-upload"
-          style={{
-            marginTop: '10px',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            padding: '18px',
-            border: '1.5px dashed var(--line-strong, var(--line))',
-            borderRadius: '12px',
-            cursor: 'pointer',
-            textAlign: 'center',
-          }}
-        >
-          {file ? (
-            <>
-              {file.type.includes('pdf') ? <FileText size={22} /> : <ImageIcon size={22} />}
-              <strong style={{ fontSize: '13px' }}>{file.name}</strong>
-              <small style={{ color: 'var(--muted)', fontSize: '11.5px' }}>
-                {(file.size / 1024).toFixed(1)} KB · Click to replace file
-              </small>
-            </>
-          ) : (
-            <>
-              <Upload size={22} />
-              <strong style={{ fontSize: '13px' }}>Choose a PDF or Image (PNG, JPG, WEBP)</strong>
-              <small style={{ color: 'var(--muted)', fontSize: '11.5px' }}>
-                Supports digital PDFs, scanned question papers, and coaching notes photos
-              </small>
-            </>
-          )}
-          <input
-            id="ai-file-upload"
-            type="file"
-            accept=".pdf,image/png,image/jpeg,image/webp"
-            onChange={handleFilePick}
-            style={{ display: 'none' }}
-          />
-        </label>
+          {showKeyField ? (
+            <div>
+              <input
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="sk-..."
+                autoComplete="off"
+                className="field font-mono text-[13px]"
+              />
+              <p className="mt-1 text-[11.5px] text-muted">
+                Stored locally in this browser or read from <code>VITE_OPENAI_API_KEY</code>.
+              </p>
+            </div>
+          ) : null}
 
-        {error ? (
-          <p className="notice" role="alert" style={{ marginTop: '10px' }}>
-            {error}
-          </p>
-        ) : null}
-
-        <div style={{ marginTop: '12px', display: 'flex', gap: '8px' }}>
-          <button
-            type="button"
-            className="button primary"
-            disabled={!file || extracting}
-            onClick={runExtraction}
+          <label
+            htmlFor="ai-file-upload"
+            className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface p-5 text-center transition hover:border-brand"
           >
-            {extracting ? (
+            {file ? (
               <>
-                <Loader2 size={16} className="animate-spin" />
-                Converting with OpenAI…
+                {file.type.includes('pdf') ? (
+                  <FileText size={22} className="text-brand" />
+                ) : (
+                  <ImageIcon size={22} className="text-brand" />
+                )}
+                <strong className="text-[13.5px] text-ink">{file.name}</strong>
+                <span className="text-[12px] text-muted">
+                  {(file.size / 1024).toFixed(1)} KB · Click to replace
+                </span>
               </>
             ) : (
               <>
-                <Sparkles size={16} />
-                Convert with OpenAI
+                <Upload size={22} className="text-muted" />
+                <strong className="text-[13.5px] text-ink">
+                  Choose a PDF or Image (PNG, JPG, WEBP)
+                </strong>
+                <span className="text-[12px] text-muted">
+                  Supports digital PDFs, scanned question papers &amp; handwritten notes
+                </span>
+              </>
+            )}
+            <input
+              id="ai-file-upload"
+              type="file"
+              accept=".pdf,image/png,image/jpeg,image/webp"
+              onChange={handleFilePick}
+              className="hidden"
+            />
+          </label>
+
+          {error ? (
+            <div className="rounded-xl border border-negative/30 bg-negative-soft px-3.5 py-2.5 text-[13px] text-negative">
+              {error}
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            disabled={!file || extracting}
+            onClick={() => void runExtraction()}
+            className="btn btn-primary w-full"
+          >
+            {extracting ? (
+              <>
+                <Loader2 size={15} className="animate-spin" /> Converting with OpenAI…
+              </>
+            ) : (
+              <>
+                <Sparkles size={15} /> Convert with OpenAI
               </>
             )}
           </button>
-        </div>
-      </div>
+        </section>
 
-      {/* Step 3: Preview & Edit Structured Output */}
-      {(questions.length > 0 || notes) && (
-        <div className="drawer-block">
-          <h3>
-            3. Review &amp; Save to Supabase ({questions.length} MCQs
-            {notes ? ' + 1 Note set' : ''})
-          </h3>
+        {(questions.length > 0 || notes) && (
+          <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
+            <h3 className="text-[14.5px] font-semibold text-ink">
+              3. Review &amp; Publish ({questions.length} MCQs{notes ? ' + 1 Note' : ''})
+            </h3>
 
-          {notes ? (
-            <div
-              style={{
-                marginTop: '10px',
-                padding: '12px',
-                borderRadius: '10px',
-                border: '1px solid var(--line)',
-                display: 'grid',
-                gap: '8px',
-              }}
-            >
-              <Badge tone="brand">Structured Chapter Notes</Badge>
-              <div className="field-group" style={{ margin: 0 }}>
-                <label>Title (EN)</label>
+            {notes ? (
+              <div className="space-y-2 rounded-xl border border-line bg-surface-2/40 p-3">
+                <Badge tone="brand">Extracted Chapter Notes</Badge>
                 <input
                   value={notes.titleEn}
                   onChange={(e) => setNotes({ ...notes, titleEn: e.target.value })}
+                  className="field"
                 />
-              </div>
-              <div className="field-group" style={{ margin: 0 }}>
-                <label>Summary (EN)</label>
                 <textarea
                   rows={3}
                   value={notes.contentEn}
                   onChange={(e) => setNotes({ ...notes, contentEn: e.target.value })}
+                  className="field"
                 />
               </div>
-              <div className="field-group" style={{ margin: 0 }}>
-                <label>सारांश (HI)</label>
-                <textarea
-                  rows={2}
-                  value={notes.contentHi}
-                  onChange={(e) => setNotes({ ...notes, contentHi: e.target.value })}
-                />
-              </div>
-              {notes.keyPointsEn.length > 0 ? (
-                <small style={{ color: 'var(--muted)', fontSize: '11.5px' }}>
-                  {notes.keyPointsEn.length} key points · {notes.formulas.length} formulas extracted
-                </small>
-              ) : null}
-            </div>
-          ) : null}
+            ) : null}
 
-          {questions.length > 0 ? (
-            <div style={{ marginTop: '10px', display: 'grid', gap: '10px' }}>
-              {questions.map((q, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    padding: '12px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--line)',
-                    display: 'grid',
-                    gap: '8px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ fontSize: '12.5px' }}>Question #{idx + 1}</strong>
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                      <select
-                        value={q.difficulty}
-                        onChange={(e) =>
-                          updateQuestion(idx, { difficulty: e.target.value as Difficulty })
-                        }
-                        style={{
-                          padding: '3px 6px',
-                          borderRadius: '6px',
-                          border: '1px solid var(--line)',
-                          background: 'var(--surface)',
-                          color: 'var(--ink)',
-                          fontSize: '11.5px',
-                        }}
-                      >
-                        <option value="Easy">Easy</option>
-                        <option value="Medium">Medium</option>
-                        <option value="Hard">Hard</option>
-                      </select>
-                      <button
-                        type="button"
-                        className="icon-button"
-                        onClick={() => removeQuestion(idx)}
-                        aria-label="Remove question"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <textarea
-                    rows={2}
-                    value={q.promptEn}
-                    onChange={(e) => updateQuestion(idx, { promptEn: e.target.value })}
-                    placeholder="English prompt"
-                    style={{ fontSize: '12.5px' }}
-                  />
-                  <textarea
-                    rows={2}
-                    value={q.promptHi}
-                    onChange={(e) => updateQuestion(idx, { promptHi: e.target.value })}
-                    placeholder="हिंदी प्रश्न"
-                    style={{ fontSize: '12.5px' }}
-                  />
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                    {q.optionsEn.map((opt, optIdx) => (
-                      <label
-                        key={optIdx}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          fontSize: '12px',
-                        }}
-                      >
-                        <input
-                          type="radio"
-                          name={`correct-${idx}`}
-                          checked={q.correct === optIdx}
-                          onChange={() =>
-                            updateQuestion(idx, { correct: optIdx as 0 | 1 | 2 | 3 })
-                          }
-                        />
-                        <input
-                          value={opt}
-                          onChange={(e) => {
-                            const next = [...q.optionsEn] as [string, string, string, string]
-                            next[optIdx] = e.target.value
-                            updateQuestion(idx, { optionsEn: next })
-                          }}
-                          style={{ width: '100%', fontSize: '12px', padding: '4px 6px' }}
-                        />
-                      </label>
-                    ))}
+            {questions.map((q, idx) => (
+              <div
+                key={idx}
+                className="space-y-2 rounded-xl border border-line bg-surface-2/40 p-3"
+              >
+                <div className="flex items-center justify-between">
+                  <strong className="text-[13px]">Question #{idx + 1}</strong>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={q.difficulty}
+                      onChange={(e) =>
+                        updateQuestion(idx, { difficulty: e.target.value as Difficulty })
+                      }
+                      className="rounded-md border border-line bg-surface px-2 py-1 text-[12px]"
+                    >
+                      <option value="Easy">Easy</option>
+                      <option value="Medium">Medium</option>
+                      <option value="Hard">Hard</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => removeQuestion(idx)}
+                      className="text-negative"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
-              ))}
-            </div>
-          ) : null}
+                <textarea
+                  rows={2}
+                  value={q.promptEn}
+                  onChange={(e) => updateQuestion(idx, { promptEn: e.target.value })}
+                  className="field text-[13px]"
+                />
+              </div>
+            ))}
 
-          <div className="drawer-actions" style={{ marginTop: '14px' }}>
             <button
               type="button"
-              className="button primary"
               disabled={saving}
-              onClick={saveAllToSupabase}
+              onClick={() => void saveAllToCatalog()}
+              className="btn btn-primary w-full"
             >
-              {saving ? 'Saving to Supabase…' : 'Save & Publish to Supabase'}
+              {saving ? 'Publishing…' : 'Save & Publish to SabPadho'}
             </button>
-          </div>
-        </div>
-      )}
+          </section>
+        )}
+      </div>
     </Drawer>
   )
 }

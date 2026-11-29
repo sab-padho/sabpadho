@@ -17,7 +17,15 @@ import {
 import { questionBank as seedQuestions } from '../data/questions'
 import type { Question, Difficulty } from '../data/question-types'
 import { mockPapers as seedMocks, type MockPaper, type MockKind, type MockStatus } from '../data/mocks'
-import { isValidExam, type ExamId } from '../data/exams'
+import {
+  EXAM_OPTIONS,
+  SHARED_EXAMS_KEY,
+  getExamConfig,
+  isValidExam,
+  readRuntimeExams,
+  type ExamConfig,
+  type ExamId,
+} from '../data/exams'
 
 export type ChapterNote = {
   id: string
@@ -25,20 +33,22 @@ export type ChapterNote = {
   chapterId: string
   exams: ExamId[]
   title: string
+  titleHi?: string
   summary: string
+  summaryHi?: string
   keyPoints: string[]
+  keyPointsHi?: string[]
+  formulas?: Array<{ label: string; expr: string }>
+  isFree?: boolean
   sourceFile?: string
 }
 
-/**
- * Shared localStorage bridge so questions/notes added in the Admin Portal on the
- * same browser immediately appear in the Learner App even when Supabase env vars
- * are not configured. When Supabase IS configured, real Supabase rows take priority.
- */
 export const SHARED_QUESTIONS_KEY = 'sabpadho-shared-questions-v1'
 export const SHARED_NOTES_KEY = 'sabpadho-shared-notes-v1'
 
 type CatalogValue = {
+  exams: ExamConfig[]
+  getExam: (examId?: string | null) => ExamConfig
   subjects: Subject[]
   allChapters: Chapter[]
   questions: Question[]
@@ -75,25 +85,56 @@ function readSharedQuestions(): Question[] {
   }
 }
 
+function coerceString(val: unknown, fallback = ''): string {
+  if (typeof val === 'string') return val
+  if (val && typeof val === 'object' && 'en' in val && typeof (val as { en: unknown }).en === 'string') {
+    return (val as { en: string }).en
+  }
+  return fallback
+}
+
+function coerceStringHi(val: unknown, fallback = ''): string {
+  if (typeof val === 'string') return val
+  if (val && typeof val === 'object' && 'hi' in val && typeof (val as { hi: unknown }).hi === 'string') {
+    return (val as { hi: string }).hi
+  }
+  return fallback
+}
+
 function readSharedNotes(): ChapterNote[] {
   try {
     const raw = localStorage.getItem(SHARED_NOTES_KEY)
     if (!raw) return []
-    const parsed = JSON.parse(raw) as ChapterNote[]
-    return Array.isArray(parsed) ? parsed : []
+    const parsed = JSON.parse(raw) as Array<Record<string, unknown>>
+    if (!Array.isArray(parsed)) return []
+    return parsed.map((n, idx) => ({
+      id: String(n.id || `note-${idx}`),
+      subjectId: String(n.subjectId || 'maths'),
+      chapterId: String(n.chapterId || ''),
+      exams: Array.isArray(n.exams) ? n.exams.filter(isValidExam) : ['SSC CGL'],
+      title: coerceString(n.title ?? n.titleEn, 'Study Notes'),
+      titleHi: coerceStringHi(n.title ?? n.titleHi, coerceString(n.titleHi)),
+      summary: coerceString(n.summary ?? n.content ?? n.contentEn),
+      summaryHi: coerceStringHi(n.content ?? n.summaryHi, coerceString(n.contentHi)),
+      keyPoints: Array.isArray(n.keyPoints)
+        ? n.keyPoints.map(String)
+        : Array.isArray(n.keyPointsEn)
+          ? n.keyPointsEn.map(String)
+          : [],
+      keyPointsHi: Array.isArray(n.keyPointsHi) ? n.keyPointsHi.map(String) : undefined,
+      formulas: Array.isArray(n.formulas)
+        ? (n.formulas as Array<{ label: string; expr: string }>)
+        : undefined,
+      isFree: typeof n.isFree === 'boolean' ? n.isFree : true,
+      sourceFile: typeof n.sourceFile === 'string' ? n.sourceFile : undefined,
+    }))
   } catch {
     return []
   }
 }
 
-function normalizeSubjectId(id: string): SubjectId {
-  if (id === 'maths' || id === 'reasoning' || id === 'english' || id === 'gk' || id === 'hindi') {
-    return id
-  }
-  return 'maths'
-}
-
 export function CatalogProvider({ children }: { children: ReactNode }) {
+  const [exams, setExams] = useState<ExamConfig[]>(readRuntimeExams)
   const [subjects, setSubjects] = useState<Subject[]>(seedSubjects)
   const [questions, setQuestions] = useState<Question[]>(() => {
     const shared = readSharedQuestions()
@@ -108,18 +149,216 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const sharedQs = readSharedQuestions()
     const sharedNotes = readSharedNotes()
+    let platformSynced = false
+
+    // 1. Live sync from Platform Backend API (/api/platform/catalog shared with Admin Portal)
+    try {
+      const res = await fetch('/api/platform/catalog', { cache: 'no-store' })
+      if (res.ok) {
+        const payload = await res.json()
+        if (payload && payload.hydrated) {
+          platformSynced = true
+
+          if (Array.isArray(payload.exams) && payload.exams.length > 0) {
+            const mappedExams: ExamConfig[] = payload.exams.map((e: Record<string, unknown>) => ({
+              id: String(e.id),
+              label: String(e.label || e.id),
+              shortLabel: String(e.shortLabel || e.id),
+              tagline: String(e.tagline || ''),
+              taglineHi: String(e.taglineHi || e.tagline || ''),
+              targetDisplay: String(e.targetDisplay || e.id),
+              targetDate: String(e.targetDate || '2027'),
+              daysToExam: Number(e.daysToExam) || 90,
+              subjects: Array.isArray(e.subjects) ? e.subjects.map(String) : ['maths', 'reasoning'],
+              questionsCount: Number(e.questionsCount) || 100,
+              durationMinutes: Number(e.durationMinutes) || 60,
+              sectionsCount: Number(e.sectionsCount) || 4,
+              positiveMarks: Number(e.positiveMarks ?? 2),
+              negativeMarks: Number(e.negativeMarks ?? 0.5),
+              status: 'Published',
+            }))
+            setExams(mappedExams)
+            try {
+              localStorage.setItem(SHARED_EXAMS_KEY, JSON.stringify(mappedExams))
+            } catch {
+              /* ignore */
+            }
+          }
+
+          if (Array.isArray(payload.subjects) && payload.subjects.length > 0) {
+            const mappedSubjects: Subject[] = payload.subjects.map((s: Record<string, unknown>) => {
+              const id = String(s.id)
+              const fallback = seedSubjects.find((item) => item.id === id)
+              const rawChapters = Array.isArray(s.chapters) ? s.chapters : []
+              const chapters: Chapter[] = rawChapters.map((c: Record<string, unknown>) => {
+                const cid = String(c.id)
+                const fallbackCh = fallback?.chapters.find((fc) => fc.id === cid)
+                return {
+                  id: cid,
+                  subjectId: id,
+                  slug: String(c.slug || cid.replace(`${id}-`, '')),
+                  title: {
+                    en: String(c.titleEn || c.title || fallbackCh?.title.en || cid),
+                    hi: String(c.titleHi || c.titleEn || c.title || fallbackCh?.title.hi || cid),
+                  },
+                  blurb: String(c.blurb || fallbackCh?.blurb || 'Structured concepts, shortcuts, and exam-pattern questions.'),
+                  outline:
+                    Array.isArray(c.outline) && c.outline.length > 0
+                      ? c.outline.map(String)
+                      : fallbackCh?.outline ?? ['Core fundamentals & definitions', 'Standard exam traps & speed shortcuts', 'Worked previous-year archetypes'],
+                  attempts: typeof c.attempts === 'number' ? c.attempts : (fallbackCh?.attempts ?? null),
+                  accuracy: typeof c.accuracy === 'number' ? c.accuracy : (fallbackCh?.accuracy ?? null),
+                  minutes: Number(c.minutes) || fallbackCh?.minutes || 12,
+                  isFree: typeof c.isFree === 'boolean' ? c.isFree : Boolean(fallbackCh?.isFree),
+                  exams: Array.isArray(c.exams) ? c.exams.filter(isValidExam) : fallbackCh?.exams,
+                  notesMarkdown: typeof c.notesMarkdown === 'string' ? c.notesMarkdown : fallbackCh?.notesMarkdown,
+                }
+              })
+              return {
+                id,
+                slug: String(s.slug || fallback?.slug || id),
+                name: {
+                  en: String(s.name || s.nameEn || fallback?.name.en || id),
+                  hi: String(s.nameHi || s.name || fallback?.name.hi || id),
+                },
+                short: String(s.short || fallback?.short || s.name || id),
+                code: String(s.code || fallback?.code || id.slice(0, 2).toUpperCase()),
+                tint: ((s.tint as Subject['tint']) || fallback?.tint || 'violet'),
+                tagline: String(s.tagline || fallback?.tagline || `${s.name} preparation`),
+                description: String(s.description || fallback?.description || ''),
+                chapters,
+                accuracy: Number(s.accuracy) || fallback?.accuracy || 72,
+                paperSection: String(s.section || s.paperSection || fallback?.paperSection || s.name),
+                exams: Array.isArray(s.exams) ? s.exams.filter(isValidExam) : fallback?.exams,
+              }
+            })
+            setSubjects(mappedSubjects)
+          }
+
+          if (Array.isArray(payload.questions)) {
+            const apiQuestions: Question[] = payload.questions
+              .filter((q: Record<string, unknown>) => Array.isArray(q.optionsEn) && q.optionsEn.length >= 2)
+              .map((q: Record<string, unknown>) => {
+                const optsEn = (q.optionsEn as unknown[]).map(String)
+                const optsHi =
+                  Array.isArray(q.optionsHi) && q.optionsHi.length === optsEn.length
+                    ? q.optionsHi.map(String)
+                    : optsEn
+                return {
+                  id: String(q.id),
+                  subjectId: String(q.subjectId || 'maths'),
+                  chapterId: String(q.chapterId || 'maths-percentages'),
+                  difficulty: ((q.difficulty as Difficulty) || 'Medium'),
+                  prompt: {
+                    en: String(q.prompt || q.promptEn || ''),
+                    hi: String(q.promptHi || q.prompt || q.promptEn || ''),
+                  },
+                  options: { en: optsEn, hi: optsHi },
+                  correct: Number(q.correct ?? 0),
+                  explanation: {
+                    en: String(q.explanationEn || 'Verified solution.'),
+                    hi: String(q.explanationHi || q.explanationEn || 'सत्यापित समाधान।'),
+                  },
+                  exams: Array.isArray(q.exams) ? q.exams.filter(isValidExam) : undefined,
+                }
+              })
+            const apiIds = new Set(apiQuestions.map((q) => q.id))
+            setQuestions([...apiQuestions, ...seedQuestions.filter((q) => !apiIds.has(q.id))])
+          }
+
+          if (Array.isArray(payload.notes)) {
+            const apiNotes: ChapterNote[] = payload.notes.map((n: Record<string, unknown>) => ({
+              id: String(n.id),
+              subjectId: String(n.subjectId || 'maths'),
+              chapterId: String(n.chapterId || ''),
+              exams: Array.isArray(n.exams) ? n.exams.filter(isValidExam) : ['SSC CGL'],
+              title: String(n.titleEn || n.title || 'Chapter Notes'),
+              titleHi: String(n.titleHi || n.titleEn || n.title || ''),
+              summary: String(n.contentEn || n.summary || ''),
+              summaryHi: String(n.contentHi || n.contentEn || n.summary || ''),
+              keyPoints: Array.isArray(n.keyPointsEn)
+                ? n.keyPointsEn.map(String)
+                : Array.isArray(n.keyPoints)
+                  ? n.keyPoints.map(String)
+                  : [],
+              keyPointsHi: Array.isArray(n.keyPointsHi) ? n.keyPointsHi.map(String) : undefined,
+              formulas: Array.isArray(n.formulas)
+                ? (n.formulas as Array<{ label: string; expr: string }>)
+                : undefined,
+              isFree: typeof n.isFree === 'boolean' ? n.isFree : true,
+              sourceFile: typeof n.sourceFilename === 'string' ? n.sourceFilename : undefined,
+            }))
+            setChapterNotes(apiNotes)
+          }
+
+          if (Array.isArray(payload.mocks) && payload.mocks.length > 0) {
+            const apiMocks: MockPaper[] = payload.mocks.map((m: Record<string, unknown>) => {
+              const id = String(m.id)
+              const fallbackMock = seedMocks.find((sm) => sm.id === id)
+              const rawSections = Array.isArray(m.sectionDetails) ? m.sectionDetails : fallbackMock?.sections
+              return {
+                id,
+                title: String(m.title),
+                exam: isValidExam(m.exam) ? m.exam : (fallbackMock?.exam ?? 'SSC CGL'),
+                kind: ((m.kind as MockKind) || fallbackMock?.kind || 'Full length'),
+                status: ((m.learnerStatus as MockStatus) || fallbackMock?.status || 'available'),
+                durationMinutes: Number(m.minutes || m.durationMinutes || fallbackMock?.durationMinutes || 60),
+                sections:
+                  rawSections && rawSections.length > 0
+                    ? rawSections
+                    : [
+                        {
+                          id: 'general',
+                          name: 'Combined Paper',
+                          subjectIds: ['maths', 'reasoning'],
+                          questionIds: [],
+                          patternQuestions: Number(m.questions || 100),
+                        },
+                      ],
+                description: String(
+                  m.descriptionEn ||
+                    fallbackMock?.description ||
+                    `${m.questions || 100} questions · ${m.minutes || 60} minutes timed paper.`,
+                ),
+                descriptionHi: String(
+                  m.descriptionHi ||
+                    fallbackMock?.descriptionHi ||
+                    `${m.questions || 100} प्रश्न · ${m.minutes || 60} मिनट समयबद्ध प्रश्नपत्र।`,
+                ),
+                opensOn: typeof m.opensOn === 'string' && m.opensOn ? m.opensOn : fallbackMock?.opensOn,
+                submittedOn: fallbackMock?.submittedOn,
+                scoreLabel: fallbackMock?.scoreLabel,
+                pattern:
+                  fallbackMock?.pattern ?? {
+                    questions: Number(m.questions || 100),
+                    marks: Number(m.totalMarks || Number(m.questions || 100) * 2),
+                  },
+              }
+            })
+            const apiMockIds = new Set(apiMocks.map((m) => m.id))
+            setMockPapers([...apiMocks, ...seedMocks.filter((sm) => !apiMockIds.has(sm.id))])
+          }
+        }
+      }
+    } catch {
+      /* Platform API not reachable (e.g. static hosting) — fall through to Supabase / localStorage */
+    }
 
     if (!supabase) {
-      const existingIds = new Set(sharedQs.map((item) => item.id))
-      setQuestions([...sharedQs, ...seedQuestions.filter((item) => !existingIds.has(item.id))])
-      setChapterNotes(sharedNotes)
+      if (!platformSynced) {
+        setExams(readRuntimeExams())
+        const existingIds = new Set(sharedQs.map((item) => item.id))
+        setQuestions([...sharedQs, ...seedQuestions.filter((item) => !existingIds.has(item.id))])
+        setChapterNotes(sharedNotes)
+      }
       setLoading(false)
       return
     }
 
     setLoading(true)
     try {
-      const [subRes, chRes, qRes, mockRes, noteRes] = await Promise.all([
+      const [examsRes, subRes, chRes, qRes, mockRes, noteRes] = await Promise.all([
+        supabase.from('exams').select('*').eq('status', 'Published').order('sort_order', { ascending: true }),
         supabase.from('subjects').select('*').eq('status', 'Published').order('sort_order', { ascending: true }),
         supabase.from('chapters').select('*').eq('status', 'Published').order('sort_order', { ascending: true }),
         supabase.from('questions').select('*').eq('status', 'Published').order('created_at', { ascending: false }),
@@ -127,10 +366,32 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         supabase.from('chapter_notes').select('*').eq('status', 'Published').order('created_at', { ascending: false }),
       ])
 
+      if (!examsRes.error && examsRes.data && examsRes.data.length > 0) {
+        const dbExams: ExamConfig[] = examsRes.data.map((row) => ({
+          id: row.id,
+          label: row.label,
+          shortLabel: row.short_label || row.id,
+          tagline: row.tagline_en || '',
+          taglineHi: row.tagline_hi || row.tagline_en || '',
+          targetDisplay: row.target_display || row.id,
+          targetDate: row.target_date || '2027',
+          daysToExam: row.days_to_exam ?? 90,
+          subjects: Array.isArray(row.subjects) ? row.subjects.map(String) : ['maths', 'reasoning'],
+          questionsCount: row.questions_count ?? 100,
+          durationMinutes: row.duration_minutes ?? 60,
+          sectionsCount: row.sections_count ?? 4,
+          positiveMarks: Number(row.positive_marks ?? 2),
+          negativeMarks: Number(row.negative_marks ?? 0.5),
+          status: 'Published',
+        }))
+        setExams(dbExams)
+        setLiveFromSupabase(true)
+      }
+
       if (!subRes.error && subRes.data && subRes.data.length > 0 && !chRes.error && chRes.data) {
         const chaptersBySub = new Map<string, Chapter[]>()
         for (const row of chRes.data) {
-          const subjectId = normalizeSubjectId(row.subject_id)
+          const subjectId = String(row.subject_id)
           const ch: Chapter = {
             id: row.id,
             subjectId,
@@ -151,7 +412,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         }
 
         const mappedSubjects: Subject[] = subRes.data.map((row) => {
-          const id = normalizeSubjectId(row.id)
+          const id = String(row.id)
           const fallback = seedSubjects.find((s) => s.id === id)
           return {
             id,
@@ -175,12 +436,13 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       if (!qRes.error && qRes.data && qRes.data.length > 0) {
         const dbQuestions: Question[] = qRes.data.map((row) => {
           const optsEn = Array.isArray(row.options_en) ? row.options_en.map(String) : []
-          const optsHi = Array.isArray(row.options_hi) && row.options_hi.length === optsEn.length
-            ? row.options_hi.map(String)
-            : optsEn
+          const optsHi =
+            Array.isArray(row.options_hi) && row.options_hi.length === optsEn.length
+              ? row.options_hi.map(String)
+              : optsEn
           return {
             id: row.id,
-            subjectId: normalizeSubjectId(row.subject_id),
+            subjectId: String(row.subject_id),
             chapterId: row.chapter_id,
             difficulty: (row.difficulty as Difficulty) || 'Medium',
             prompt: { en: row.prompt_en, hi: row.prompt_hi || row.prompt_en },
@@ -194,10 +456,9 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
           }
         })
         const dbIds = new Set(dbQuestions.map((q) => q.id))
-        // Merge DB questions with remaining built-in chapter questions so no chapter is empty
         setQuestions([...dbQuestions, ...seedQuestions.filter((q) => !dbIds.has(q.id))])
         setLiveFromSupabase(true)
-      } else if (sharedQs.length > 0) {
+      } else if (!platformSynced && sharedQs.length > 0) {
         const existingIds = new Set(sharedQs.map((item) => item.id))
         setQuestions([...sharedQs, ...seedQuestions.filter((item) => !existingIds.has(item.id))])
       }
@@ -217,8 +478,13 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
           submittedOn: row.submitted_on ?? undefined,
           scoreLabel: row.score_label ?? undefined,
           pattern:
-            row.total_questions && (!Array.isArray(row.sections) || row.sections.every((s: { questionIds?: string[] }) => !s.questionIds?.length))
-              ? { questions: row.total_questions, marks: row.total_marks || row.total_questions * 2 }
+            row.total_questions &&
+            (!Array.isArray(row.sections) ||
+              row.sections.every((s: { questionIds?: string[] }) => !s.questionIds?.length))
+              ? {
+                  questions: row.total_questions,
+                  marks: row.total_marks || row.total_questions * 2,
+                }
               : undefined,
         }))
         const dbIds = new Set(dbMocks.map((m) => m.id))
@@ -226,10 +492,10 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         setLiveFromSupabase(true)
       }
 
-      if (!noteRes.error && noteRes.data) {
+      if (!noteRes.error && noteRes.data && noteRes.data.length > 0) {
         const dbNotes: ChapterNote[] = noteRes.data.map((row) => ({
           id: row.id,
-          subjectId: normalizeSubjectId(row.subject_id),
+          subjectId: String(row.subject_id),
           chapterId: row.chapter_id,
           exams: Array.isArray(row.exams) ? row.exams.filter(isValidExam) : ['SSC CGL'],
           title: row.title,
@@ -238,11 +504,11 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
           sourceFile: row.source_file ?? undefined,
         }))
         setChapterNotes([...dbNotes, ...sharedNotes])
-      } else {
+      } else if (!platformSynced) {
         setChapterNotes(sharedNotes)
       }
     } catch {
-      /* Graceful fallback to local/seed data if tables aren't migrated yet */
+      /* Graceful fallback */
     } finally {
       setLoading(false)
     }
@@ -251,13 +517,29 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh()
     const onStorage = (event: StorageEvent) => {
-      if (event.key === SHARED_QUESTIONS_KEY || event.key === SHARED_NOTES_KEY) {
+      if (
+        event.key === SHARED_QUESTIONS_KEY ||
+        event.key === SHARED_NOTES_KEY ||
+        event.key === SHARED_EXAMS_KEY
+      ) {
         void refresh()
       }
     }
+    const onFocus = () => {
+      void refresh()
+    }
     window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('focus', onFocus)
+    }
   }, [refresh])
+
+  const getExam = useCallback(
+    (examId?: string | null) => getExamConfig(examId, exams.length > 0 ? exams : EXAM_OPTIONS),
+    [exams],
+  )
 
   const allChapters = useMemo(() => subjects.flatMap((s) => s.chapters), [subjects])
 
@@ -323,11 +605,14 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     [mockPapers],
   )
 
-  const isChapterFree = useCallback((chapter: Chapter) => {
-    if (typeof chapter.isFree === 'boolean') return chapter.isFree
-    const subj = subjects.find((s) => s.id === chapter.subjectId)
-    return subj?.chapters[0]?.id === chapter.id
-  }, [subjects])
+  const isChapterFree = useCallback(
+    (chapter: Chapter) => {
+      if (typeof chapter.isFree === 'boolean') return chapter.isFree
+      const subj = subjects.find((s) => s.id === chapter.subjectId)
+      return subj?.chapters[0]?.id === chapter.id
+    },
+    [subjects],
+  )
 
   const partitionSubjectsByExam = useCallback(
     (exam: ExamId) => {
@@ -368,6 +653,8 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<CatalogValue>(
     () => ({
+      exams,
+      getExam,
       subjects,
       allChapters,
       questions,
@@ -391,6 +678,8 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       partitionMocksByExam,
     }),
     [
+      exams,
+      getExam,
       subjects,
       allChapters,
       questions,

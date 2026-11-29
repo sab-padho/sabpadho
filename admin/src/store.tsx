@@ -9,8 +9,9 @@ import {
 } from 'react'
 import { isSupabaseConfigured, supabase } from '../../src/lib/supabase'
 import { SHARED_NOTES_KEY, SHARED_QUESTIONS_KEY } from '../../src/lib/catalog'
+import { SHARED_EXAMS_KEY } from '../../src/data/exams'
 import {
-  seed,
+  buildCanonicalSeed,
   type AdminData,
   type Announcement,
   type Chapter,
@@ -18,51 +19,25 @@ import {
   type Coupon,
   type CouponStatus,
   type Difficulty,
-  type ExamTarget,
-  type Learner,
+  type ExamRecord,
   type LearnerStatus,
   type MockTest,
   type Plan,
   type PublishStatus,
   type Question,
+  type RazorpayAdminConfig,
   type Subject,
 } from './data'
+import type { StaffAccount } from './rbac'
 
-const KEY = 'sabpadho-admin-demo-v1'
-
-/** Map admin chapter IDs/titles to learner catalog chapter IDs so imported content appears directly in learner sprints/primers */
-const ADMIN_TO_LEARNER_CHAPTER_ID: Record<string, string> = {
-  'maths-percentages': 'percentages',
-  'maths-ratio': 'ratio-proportion',
-  'maths-profit-loss': 'profit-loss',
-  'maths-time-work': 'time-work',
-  'maths-averages': 'si-ci',
-  'maths-geometry': 'percentages',
-  'reasoning-series': 'number-series',
-  'reasoning-syllogisms': 'syllogisms',
-  'reasoning-blood': 'blood-relations',
-  'reasoning-direction': 'direction-sense',
-  'reasoning-coding': 'coding-decoding',
-  'english-synonyms': 'synonyms',
-  'english-errors': 'error-spotting',
-  'english-blanks': 'sentence-improvement',
-  'english-idioms': 'idioms-phrases',
-  'english-oneword': 'one-word',
-  'gk-polity': 'indian-polity',
-  'gk-history': 'modern-history',
-  'gk-geography': 'geography',
-  'gk-science': 'everyday-science',
-  'gk-static': 'economy-basics',
-  'hindi-sandhi': 'sandhi-samas',
-  'hindi-muhavare': 'muhavare',
-  'hindi-vyakaran': 'vakya-shuddhi',
-}
+const KEY = 'sabpadho-admin-state-v2'
 
 export function toLearnerChapterId(chapterId: string): string {
-  return ADMIN_TO_LEARNER_CHAPTER_ID[chapterId] ?? chapterId
+  return chapterId
 }
 
 export type NewQuestionInput = {
+  id?: string
   subjectId: string
   subjectName: string
   chapterId: string
@@ -75,12 +50,14 @@ export type NewQuestionInput = {
   explanationEn: string
   explanationHi: string
   difficulty: Difficulty
-  exams: ExamTarget[]
+  exams: string[]
+  type?: 'MCQ' | 'Numeric'
   status?: PublishStatus
   sourceFilename?: string
 }
 
 export type NewNoteInput = {
+  id?: string
   subjectId: string
   chapterId: string
   titleEn: string
@@ -91,65 +68,152 @@ export type NewNoteInput = {
   keyPointsHi: string[]
   formulas: Array<{ label: string; expr: string }>
   isFree: boolean
-  exams: ExamTarget[]
+  exams: string[]
   status?: PublishStatus
   sourceFilename?: string
 }
 
+export type RazorpayUpdateInput = {
+  enabled: boolean
+  mode: 'test' | 'live'
+  keyId: string
+  keySecret?: string
+  webhookSecret?: string
+  autoCapture: boolean
+  brandName: string
+  checkoutDescription: string
+  themeColor: string
+  supportEmail: string
+  supportPhone: string
+  allowedMethods: {
+    upi: boolean
+    card: boolean
+    netbanking: boolean
+    wallet: boolean
+  }
+  webhookEvents: string[]
+}
+
+const DEFAULT_RAZORPAY: RazorpayAdminConfig = {
+  enabled: false,
+  mode: 'test',
+  keyId: '',
+  hasKeySecret: false,
+  maskedKeySecret: '',
+  hasWebhookSecret: false,
+  maskedWebhookSecret: '',
+  currency: 'INR',
+  autoCapture: true,
+  brandName: 'SabPadho',
+  checkoutDescription: 'SabPadho Pro Exam Preparation Pass',
+  themeColor: '#5b4585',
+  supportEmail: 'support@sabpadho.in',
+  supportPhone: '+91 98765 43210',
+  allowedMethods: { upi: true, card: true, netbanking: true, wallet: true },
+  webhookEvents: [
+    'payment.captured',
+    'order.paid',
+    'subscription.activated',
+    'subscription.charged',
+    'subscription.cancelled',
+    'refund.processed',
+  ],
+  lastVerifiedAt: null,
+  updatedBy: 'superadmin',
+  updatedAt: null,
+}
+
 type AdminStore = {
   data: AdminData
-  actor: string
-  source: 'supabase' | 'local'
+  razorpay: RazorpayAdminConfig
+  admin: StaffAccount
+  token: string
+  source: 'supabase' | 'api' | 'local'
   syncing: boolean
-  refreshFromSupabase: () => Promise<void>
-  setLearnerStatus: (id: string, status: LearnerStatus) => void
+  lastSyncedAt: string | null
+  refreshState: () => Promise<void>
+  // Exams
+  upsertExam: (exam: ExamRecord) => Promise<void>
+  setExamStatus: (examId: string, status: PublishStatus) => Promise<void>
+  deleteExam: (examId: string) => Promise<void>
+  // Subjects & Chapters
+  upsertSubject: (subject: Subject) => Promise<void>
   setSubjectStatus: (id: string, status: PublishStatus) => void
   setSubjectExams: (id: string, exams: string[]) => void
+  upsertChapter: (subjectId: string, chapter: Chapter) => Promise<void>
   setChapterStatus: (subjectId: string, chapterId: string, status: PublishStatus) => void
   setChapterFree: (subjectId: string, chapterId: string, isFree: boolean) => void
+  deleteChapter: (subjectId: string, chapterId: string) => Promise<void>
+  // Study Notes
+  upsertNote: (note: NewNoteInput) => Promise<void>
+  importChapterNote: (note: NewNoteInput) => Promise<void>
+  setNoteStatus: (noteId: string, status: PublishStatus) => Promise<void>
+  deleteNote: (noteId: string) => Promise<void>
+  // Questions
+  upsertQuestion: (question: NewQuestionInput) => Promise<void>
+  importQuestions: (items: NewQuestionInput[]) => Promise<number>
+  setQuestionStatus: (ids: string[], status: PublishStatus) => void
+  deleteQuestions: (ids: string[]) => Promise<void>
+  // Mocks
+  upsertMock: (mock: MockTest) => Promise<void>
   setMockStatus: (id: string, status: PublishStatus) => void
   duplicateMock: (id: string) => void
-  setQuestionStatus: (ids: string[], status: PublishStatus) => void
-  importQuestions: (items: NewQuestionInput[]) => Promise<number>
-  importChapterNote: (note: NewNoteInput) => Promise<void>
-  addAnnouncement: (draft: Pick<Announcement, 'title' | 'body' | 'audience'>) => void
-  setPlanStatus: (id: Plan['id'], status: PublishStatus) => void
+  deleteMock: (id: string) => Promise<void>
+  // Learners
+  setLearnerStatus: (id: string, status: LearnerStatus) => void
+  // Subscriptions, Coupons & Razorpay
+  upsertPlan: (plan: Plan) => Promise<void>
+  setPlanStatus: (id: string, status: PublishStatus) => void
+  deletePlan: (id: string) => Promise<void>
+  addCoupon: (draft: Pick<Coupon, 'code' | 'discount' | 'kind' | 'plan' | 'limit' | 'expires'>) => void
   setCouponStatus: (id: string, status: CouponStatus) => void
-  addCoupon: (draft: Pick<Coupon, 'code' | 'discount' | 'kind' | 'limit' | 'expires'>) => void
-  reset: () => void
+  saveRazorpayConfig: (input: RazorpayUpdateInput) => Promise<{ ok: boolean; error?: string }>
+  testRazorpayConnection: () => Promise<{ ok: boolean; message: string }>
+  // Announcements
+  addAnnouncement: (draft: Pick<Announcement, 'title' | 'body' | 'audience'>) => void
+  deleteAnnouncement: (id: string) => void
 }
 
 const AdminContext = createContext<AdminStore | null>(null)
 
-function load(): AdminData {
+function loadLocalFallback(): AdminData {
+  const base = buildCanonicalSeed()
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AdminData>
-      if (parsed && Array.isArray(parsed.learners) && Array.isArray(parsed.subjects)) {
-        return { ...seed(), ...parsed, notes: parsed.notes ?? [] } as AdminData
+      if (parsed && Array.isArray(parsed.subjects) && Array.isArray(parsed.exams)) {
+        return {
+          ...base,
+          ...parsed,
+          exams: parsed.exams.length ? parsed.exams : base.exams,
+          notes: Array.isArray(parsed.notes) ? parsed.notes : base.notes,
+        }
       }
     }
   } catch {
-    /* fall back to seed */
+    /* ignore */
   }
-  return seed()
+  return base
 }
 
-function mirrorSharedLearnerCatalog(questions: Question[], notes: ChapterNoteRecord[]) {
+function mirrorBrowserSharedKeys(data: AdminData) {
   try {
-    const publishedQuestions = questions
+    const publishedExams = data.exams.filter((e) => e.status === 'Published')
+    localStorage.setItem(SHARED_EXAMS_KEY, JSON.stringify(publishedExams))
+
+    const publishedQuestions = data.questions
       .filter((q) => q.status === 'Published' && q.optionsEn && q.chapterId)
       .map((q) => ({
         id: q.id,
-        chapterId: toLearnerChapterId(q.chapterId ?? ''),
+        subjectId: q.subjectId,
+        chapterId: q.chapterId,
         difficulty: q.difficulty,
-        year: 'AI Import',
-        exams: q.exams ?? ['SSC CGL', 'SSC CHSL', 'SSC GD', 'Railways', 'Banking'],
+        exams: q.exams,
         prompt: { en: q.prompt, hi: q.promptHi || q.prompt },
         options: {
-          en: q.optionsEn!,
-          hi: q.optionsHi ?? q.optionsEn!,
+          en: q.optionsEn,
+          hi: q.optionsHi ?? q.optionsEn,
         },
         correct: q.correct ?? 0,
         explanation: {
@@ -159,19 +223,22 @@ function mirrorSharedLearnerCatalog(questions: Question[], notes: ChapterNoteRec
       }))
     localStorage.setItem(SHARED_QUESTIONS_KEY, JSON.stringify(publishedQuestions))
 
-    const publishedNotes = notes
+    const publishedNotes = data.notes
       .filter((n) => n.status === 'Published')
       .map((n) => ({
         id: n.id,
-        chapterId: toLearnerChapterId(n.chapterId),
         subjectId: n.subjectId,
-        title: { en: n.titleEn, hi: n.titleHi || n.titleEn },
-        content: { en: n.contentEn, hi: n.contentHi || n.contentEn },
-        keyPoints: { en: n.keyPointsEn, hi: n.keyPointsHi },
+        chapterId: n.chapterId,
+        exams: n.exams,
+        title: n.titleEn,
+        titleHi: n.titleHi || n.titleEn,
+        summary: n.contentEn,
+        summaryHi: n.contentHi || n.contentEn,
+        keyPoints: n.keyPointsEn,
+        keyPointsHi: n.keyPointsHi,
         formulas: n.formulas,
         isFree: n.isFree,
-        exams: n.exams,
-        status: n.status,
+        sourceFile: n.sourceFilename,
       }))
     localStorage.setItem(SHARED_NOTES_KEY, JSON.stringify(publishedNotes))
   } catch {
@@ -179,605 +246,503 @@ function mirrorSharedLearnerCatalog(questions: Question[], notes: ChapterNoteRec
   }
 }
 
-export function AdminProvider({ actor, children }: { actor: string; children: ReactNode }) {
-  const [data, setData] = useState<AdminData>(load)
-  const [source, setSource] = useState<'supabase' | 'local'>('local')
+export function AdminProvider({
+  admin,
+  token,
+  children,
+}: {
+  admin: StaffAccount
+  token: string
+  children: ReactNode
+}) {
+  const [data, setData] = useState<AdminData>(loadLocalFallback)
+  const [razorpay, setRazorpay] = useState<RazorpayAdminConfig>(DEFAULT_RAZORPAY)
+  const [source, setSource] = useState<'supabase' | 'api' | 'local'>('api')
   const [syncing, setSyncing] = useState(false)
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
 
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(data))
-      mirrorSharedLearnerCatalog(data.questions, data.notes)
+      mirrorBrowserSharedKeys(data)
     } catch {
       /* ignore */
     }
   }, [data])
 
-  const writeActivityToSupabase = useCallback(
-    (action: string, target: string) => {
-      if (!isSupabaseConfigured || !supabase) return
-      void supabase.from('activity_logs').insert({
-        id: `E-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        actor,
-        action,
-        target,
-        created_at: new Date().toISOString(),
-      })
-    },
-    [actor],
-  )
-
-  const log = useCallback(
-    (action: string, target: string) => {
-      writeActivityToSupabase(action, target)
-      return {
-        id: `E-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        actor,
-        action,
-        target,
+  const pushSectionToBackend = useCallback(
+    async (
+      section:
+        | 'exams'
+        | 'subjects'
+        | 'notes'
+        | 'questions'
+        | 'mocks'
+        | 'learners'
+        | 'plans'
+        | 'coupons'
+        | 'announcements',
+      value: unknown[],
+      auditAction: string,
+      auditTarget: string,
+    ) => {
+      const localEntry = {
+        id: `AUD-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        actor: admin.username,
+        actorRole: admin.role,
+        action: auditAction,
+        target: auditTarget,
         at: new Date().toISOString(),
       }
-    },
-    [actor, writeActivityToSupabase],
-  )
-
-  const refreshFromSupabase = useCallback(async () => {
-    if (!isSupabaseConfigured || !supabase) return
-    setSyncing(true)
-    try {
-      const [
-        subjectsRes,
-        chaptersRes,
-        questionsRes,
-        notesRes,
-        mocksRes,
-        learnersRes,
-        plansRes,
-        couponsRes,
-        annRes,
-        actRes,
-        dailyRes,
-      ] = await Promise.all([
-        supabase.from('subjects').select('*').order('sort_order', { ascending: true }),
-        supabase.from('chapters').select('*').order('chapter_order', { ascending: true }),
-        supabase.from('questions').select('*').order('updated_at', { ascending: false }),
-        supabase.from('chapter_notes').select('*').order('updated_at', { ascending: false }),
-        supabase.from('mock_tests').select('*').order('updated_at', { ascending: false }),
-        supabase.from('learners').select('*').order('joined_at', { ascending: false }),
-        supabase.from('plans').select('*'),
-        supabase.from('coupons').select('*'),
-        supabase.from('announcements').select('*').order('sent_at', { ascending: false }),
-        supabase.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(60),
-        supabase.from('daily_metrics').select('*').order('metric_date', { ascending: true }).limit(14),
-      ])
-
-      if (subjectsRes.error || !subjectsRes.data?.length) {
-        return
-      }
-
-      const chapterRows = chaptersRes.data ?? []
-      const questionRows = questionsRes.data ?? []
-
-      const mappedSubjects: Subject[] = subjectsRes.data.map((s) => {
-        const sChapters: Chapter[] = chapterRows
-          .filter((c) => c.subject_id === s.id)
-          .map((c) => ({
-            id: c.id as string,
-            title: c.name_en as string,
-            questions: questionRows.filter((q) => q.chapter_id === c.id).length || 12,
-            status: (c.status as PublishStatus) ?? 'Published',
-            difficulty: (c.difficulty as Difficulty) ?? 'Medium',
-            updated: (c.updated_at as string) ?? new Date().toISOString(),
-            isFree: Boolean(c.is_free),
-            exams: (c.exams as ExamTarget[] | null) ?? ['SSC CGL', 'SSC CHSL'],
-          }))
-        return {
-          id: s.id as string,
-          name: s.name_en as string,
-          code: s.code as string,
-          section: (s.section_label as string) ?? 'Section I',
-          learners: Number(s.learners_count ?? 800),
-          accuracy: Number(s.accuracy_pct ?? 70),
-          status: (s.status as PublishStatus) ?? 'Published',
-          chapters: sChapters,
-        }
-      })
-
-      const subjNameById = Object.fromEntries(mappedSubjects.map((s) => [s.id, s.name]))
-      const chapTitleById = Object.fromEntries(
-        mappedSubjects.flatMap((s) => s.chapters.map((c) => [c.id, c.title])),
-      )
-
-      const mappedQuestions: Question[] = questionRows.map((q) => ({
-        id: q.id as string,
-        subjectId: q.subject_id as string,
-        subject: subjNameById[q.subject_id as string] ?? (q.subject_id as string),
-        chapterId: q.chapter_id as string,
-        chapter: chapTitleById[q.chapter_id as string] ?? (q.chapter_id as string),
-        prompt: q.prompt_en as string,
-        promptHi: (q.prompt_hi as string) ?? '',
-        optionsEn: Array.isArray(q.options_en) && q.options_en.length === 4
-          ? (q.options_en as [string, string, string, string])
-          : undefined,
-        optionsHi: Array.isArray(q.options_hi) && q.options_hi.length === 4
-          ? (q.options_hi as [string, string, string, string])
-          : undefined,
-        correct: (Number(q.correct_index ?? 0) as 0 | 1 | 2 | 3),
-        explanationEn: (q.explanation_en as string) ?? '',
-        explanationHi: (q.explanation_hi as string) ?? '',
-        exams: (q.exams as ExamTarget[] | null) ?? ['SSC CGL'],
-        difficulty: (q.difficulty as Difficulty) ?? 'Medium',
-        type: ((q.question_type as 'MCQ' | 'Numeric') ?? 'MCQ'),
-        language: q.prompt_hi ? 'EN + HI' : 'EN',
-        status: (q.status as PublishStatus) ?? 'Published',
-        accuracy: Number(q.accuracy_pct ?? 70),
-        updated: (q.updated_at as string) ?? new Date().toISOString(),
-      }))
-
-      const mappedNotes: ChapterNoteRecord[] = (notesRes.data ?? []).map((n) => ({
-        id: n.id as string,
-        subjectId: n.subject_id as string,
-        chapterId: n.chapter_id as string,
-        titleEn: n.title_en as string,
-        titleHi: (n.title_hi as string) ?? '',
-        contentEn: n.content_en as string,
-        contentHi: (n.content_hi as string) ?? '',
-        keyPointsEn: (n.key_points_en as string[] | null) ?? [],
-        keyPointsHi: (n.key_points_hi as string[] | null) ?? [],
-        formulas: (n.formulas as Array<{ label: string; expr: string }> | null) ?? [],
-        isFree: Boolean(n.is_free),
-        exams: (n.exams as ExamTarget[] | null) ?? ['SSC CGL'],
-        status: (n.status as PublishStatus) ?? 'Published',
-        sourceFilename: (n.source_filename as string | null) ?? undefined,
-        updated: (n.updated_at as string) ?? new Date().toISOString(),
-      }))
-
-      const mappedMocks: MockTest[] = (mocksRes.data ?? []).map((m) => {
-        const secs = Array.isArray(m.sections) ? m.sections : []
-        const qCount = secs.reduce(
-          (sum: number, sec: { questionIds?: string[] }) => sum + (sec.questionIds?.length ?? 0),
-          0,
-        )
-        return {
-          id: m.id as string,
-          title: m.title as string,
-          sections: secs.length || 1,
-          questions: qCount || Number(m.total_marks ?? 50) / 2,
-          minutes: Number(m.duration_minutes ?? 60),
-          attempts: Number(m.attempts_count ?? 0),
-          avgScore: Number(m.avg_score ?? 0),
-          status: (m.publish_status as PublishStatus) ?? 'Published',
-          updated: (m.updated_at as string) ?? new Date().toISOString(),
-        }
-      })
-
-      const mappedLearners: Learner[] = (learnersRes.data ?? []).map((l) => ({
-        id: l.id as string,
-        name: l.name as string,
-        email: l.email as string,
-        status: (l.status as LearnerStatus) ?? 'Active',
-        target: ((l.preferred_exam as ExamTarget) ?? 'SSC CGL'),
-        joined: (l.joined_at as string) ?? new Date().toISOString(),
-        lastActive: (l.last_active_at as string) ?? new Date().toISOString(),
-        attempts: Number(l.attempts_count ?? 0),
-        accuracy: Number(l.accuracy_pct ?? 0),
-        streak: Number(l.streak_days ?? 0),
-        saved: Number(l.saved_count ?? 0),
-      }))
-
       setData((prev) => ({
         ...prev,
-        subjects: mappedSubjects.length ? mappedSubjects : prev.subjects,
-        questions: mappedQuestions.length ? mappedQuestions : prev.questions,
-        notes: mappedNotes,
-        mocks: mappedMocks.length ? mappedMocks : prev.mocks,
-        learners: mappedLearners.length ? mappedLearners : prev.learners,
-        plans:
-          plansRes.data && plansRes.data.length
-            ? plansRes.data.map((p) => ({
-                id: p.id as 'free' | 'pro',
-                name: p.name as string,
-                price: Number(p.price ?? 0),
-                period: (p.period as 'forever' | 'year') ?? 'year',
-                tagline: (p.tagline as string) ?? '',
-                learners: Number(p.learners_count ?? 0),
-                status: (p.status as PublishStatus) ?? 'Published',
-                featured: Boolean(p.featured),
-                features: (p.features as string[] | null) ?? [],
-              }))
-            : prev.plans,
-        coupons:
-          couponsRes.data && couponsRes.data.length
-            ? couponsRes.data.map((c) => ({
-                id: c.id as string,
-                code: c.code as string,
-                discount: Number(c.discount ?? 0),
-                kind: (c.kind as 'percent' | 'flat') ?? 'percent',
-                plan: (c.plan_name as 'Free' | 'Pro') ?? 'Pro',
-                redemptions: Number(c.redemptions ?? 0),
-                limit: Number(c.redemption_limit ?? 100),
-                expires: (c.expires_at as string) ?? new Date().toISOString(),
-                status: (c.status as CouponStatus) ?? 'Active',
-              }))
-            : prev.coupons,
-        announcements:
-          annRes.data && annRes.data.length
-            ? annRes.data.map((a) => ({
-                id: a.id as string,
-                title: a.title as string,
-                body: a.body as string,
-                audience: (a.audience as Announcement['audience']) ?? 'All learners',
-                status: (a.status as 'Sent' | 'Draft') ?? 'Sent',
-                sentAt: (a.sent_at as string) ?? new Date().toISOString(),
-              }))
-            : prev.announcements,
-        activity:
-          actRes.data && actRes.data.length
-            ? actRes.data.map((e) => ({
-                id: e.id as string,
-                actor: e.actor as string,
-                action: e.action as string,
-                target: e.target as string,
-                at: (e.created_at as string) ?? new Date().toISOString(),
-              }))
-            : prev.activity,
-        daily:
-          dailyRes.data && dailyRes.data.length
-            ? dailyRes.data.map((d) => ({
-                date: new Date(d.metric_date as string).toISOString(),
-                attempts: Number(d.attempts ?? 0),
-                learners: Number(d.learners ?? 0),
-              }))
-            : prev.daily,
+        activity: [localEntry, ...prev.activity].slice(0, 200),
       }))
-      setSource('supabase')
+
+      try {
+        setSyncing(true)
+        const res = await fetch('/api/admin/sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            section,
+            value,
+            auditAction,
+            auditTarget,
+          }),
+        })
+        if (res.ok) {
+          const json = await res.json()
+          setLastSyncedAt(json.updatedAt || new Date().toISOString())
+          setSource(isSupabaseConfigured ? 'supabase' : 'api')
+        }
+      } catch {
+        setSource('local')
+      } finally {
+        setSyncing(false)
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        void supabase.from('activity_logs').insert({
+          id: localEntry.id,
+          actor: admin.username,
+          action: auditAction,
+          target: auditTarget,
+          created_at: localEntry.at,
+        })
+      }
+    },
+    [admin.role, admin.username, token],
+  )
+
+  const refreshState = useCallback(async () => {
+    setSyncing(true)
+    try {
+      const res = await fetch('/api/admin/state', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      })
+      if (res.ok) {
+        const payload = await res.json()
+        if (payload.razorpay) {
+          setRazorpay(payload.razorpay)
+        }
+        if (!payload.hydrated) {
+          const initialSeed = buildCanonicalSeed()
+          await fetch('/api/admin/hydrate', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ catalog: initialSeed }),
+          })
+          setData((prev) => ({
+            ...initialSeed,
+            learners:
+              Array.isArray(payload.catalog?.learners) && payload.catalog.learners.length > 0
+                ? [
+                    ...payload.catalog.learners,
+                    ...initialSeed.learners.filter(
+                      (sl) =>
+                        !payload.catalog.learners.some(
+                          (rl: { email?: string }) =>
+                            String(rl.email || '').toLowerCase() === sl.email.toLowerCase(),
+                        ),
+                    ),
+                  ]
+                : prev.learners,
+          }))
+        } else if (payload.catalog) {
+          const seedBase = buildCanonicalSeed()
+          setData({
+            exams: payload.catalog.exams?.length ? payload.catalog.exams : seedBase.exams,
+            subjects: payload.catalog.subjects?.length
+              ? payload.catalog.subjects
+              : seedBase.subjects,
+            questions: payload.catalog.questions?.length
+              ? payload.catalog.questions
+              : seedBase.questions,
+            notes: Array.isArray(payload.catalog.notes) ? payload.catalog.notes : seedBase.notes,
+            mocks: payload.catalog.mocks?.length ? payload.catalog.mocks : seedBase.mocks,
+            learners: payload.catalog.learners?.length
+              ? payload.catalog.learners
+              : seedBase.learners,
+            plans: payload.catalog.plans?.length ? payload.catalog.plans : seedBase.plans,
+            coupons: Array.isArray(payload.catalog.coupons)
+              ? payload.catalog.coupons
+              : seedBase.coupons,
+            announcements: Array.isArray(payload.catalog.announcements)
+              ? payload.catalog.announcements
+              : seedBase.announcements,
+            activity: payload.catalog.activity?.length
+              ? payload.catalog.activity
+              : seedBase.activity,
+            daily: payload.catalog.daily?.length ? payload.catalog.daily : seedBase.daily,
+          })
+        }
+        setLastSyncedAt(new Date().toISOString())
+        setSource(isSupabaseConfigured ? 'supabase' : 'api')
+      }
+    } catch {
+      setSource('local')
     } finally {
       setSyncing(false)
     }
-  }, [])
+  }, [token])
 
   useEffect(() => {
-    void refreshFromSupabase()
-  }, [refreshFromSupabase])
+    void refreshState()
+  }, [refreshState])
 
-  const setLearnerStatus = useCallback(
-    (id: string, status: LearnerStatus) => {
-      if (isSupabaseConfigured && supabase) {
-        void supabase.from('learners').update({ status }).eq('id', id)
-      }
+  // ==========================================================================
+  // EXAMS CRUD
+  // ==========================================================================
+  const upsertExam = useCallback(
+    async (exam: ExamRecord) => {
+      const updatedExam: ExamRecord = { ...exam, updated: new Date().toISOString() }
+      let nextExams: ExamRecord[] = []
+      let isNew = false
       setData((prev) => {
-        const learner = prev.learners.find((item) => item.id === id)
-        if (!learner || learner.status === status) return prev
-        return {
-          ...prev,
-          learners: prev.learners.map((item) => (item.id === id ? { ...item, status } : item)),
-          activity: [
-            log(
-              `${status === 'Suspended' ? 'suspended learner' : 'reactivated learner'}`,
-              learner.name,
-            ),
-            ...prev.activity,
-          ].slice(0, 60),
+        const exists = prev.exams.some((e) => e.id === updatedExam.id)
+        isNew = !exists
+        nextExams = exists
+          ? prev.exams.map((e) => (e.id === updatedExam.id ? updatedExam : e))
+          : [...prev.exams, updatedExam]
+        // Also attach this exam ID to the selected subjects so SabPadho immediately shows them under the exam
+        const nextSubjects = prev.subjects.map((sub) => {
+          const shouldHaveExam = updatedExam.subjects.includes(sub.id)
+          const hasExam = sub.exams.includes(updatedExam.id)
+          if (shouldHaveExam && !hasExam) {
+            return {
+              ...sub,
+              exams: [...sub.exams, updatedExam.id],
+              chapters: sub.chapters.map((ch) =>
+                ch.exams.includes(updatedExam.id)
+                  ? ch
+                  : { ...ch, exams: [...ch.exams, updatedExam.id] },
+              ),
+            }
+          }
+          return sub
+        })
+        if (nextSubjects !== prev.subjects) {
+          void pushSectionToBackend(
+            'subjects',
+            nextSubjects,
+            'Synced subject mappings for exam',
+            updatedExam.label,
+          )
         }
+        return { ...prev, exams: nextExams, subjects: nextSubjects }
       })
+      await pushSectionToBackend(
+        'exams',
+        nextExams,
+        isNew ? 'Created exam track' : 'Updated exam blueprint',
+        `${updatedExam.label} (${updatedExam.id})`,
+      )
+      if (isSupabaseConfigured && supabase) {
+        void supabase.from('exams').upsert({
+          id: updatedExam.id,
+          label: updatedExam.label,
+          short_label: updatedExam.shortLabel,
+          tagline_en: updatedExam.tagline,
+          tagline_hi: updatedExam.taglineHi,
+          target_display: updatedExam.targetDisplay,
+          target_date: updatedExam.targetDate,
+          days_to_exam: updatedExam.daysToExam,
+          subjects: updatedExam.subjects,
+          questions_count: updatedExam.questionsCount,
+          duration_minutes: updatedExam.durationMinutes,
+          sections_count: updatedExam.sectionsCount,
+          positive_marks: updatedExam.positiveMarks,
+          negative_marks: updatedExam.negativeMarks,
+          status: updatedExam.status,
+          updated_at: updatedExam.updated,
+        })
+      }
     },
-    [log],
+    [pushSectionToBackend],
   )
 
-  const setSubjectExams = useCallback(
-    (id: string, exams: string[]) => {
-      if (isSupabaseConfigured && supabase) {
-        void supabase
-          .from('subjects')
-          .update({ exams, updated_at: new Date().toISOString() })
-          .eq('id', id)
-      }
+  const setExamStatus = useCallback(
+    async (examId: string, status: PublishStatus) => {
+      let nextExams: ExamRecord[] = []
       setData((prev) => {
-        const subject = prev.subjects.find((item) => item.id === id)
-        if (!subject) return prev
-        return {
-          ...prev,
-          subjects: prev.subjects.map((item) => (item.id === id ? { ...item, exams } : item)),
-          activity: [
-            log('updated exams for', `${subject.name} (${exams.join(', ') || 'None'})`),
-            ...prev.activity,
-          ],
-        }
+        nextExams = prev.exams.map((e) =>
+          e.id === examId ? { ...e, status, updated: new Date().toISOString() } : e,
+        )
+        return { ...prev, exams: nextExams }
       })
+      await pushSectionToBackend('exams', nextExams, `Set exam ${status.toLowerCase()}`, examId)
     },
-    [],
+    [pushSectionToBackend],
+  )
+
+  const deleteExam = useCallback(
+    async (examId: string) => {
+      let nextExams: ExamRecord[] = []
+      setData((prev) => {
+        nextExams = prev.exams.filter((e) => e.id !== examId)
+        return { ...prev, exams: nextExams }
+      })
+      await pushSectionToBackend('exams', nextExams, 'Removed exam track', examId)
+    },
+    [pushSectionToBackend],
+  )
+
+  // ==========================================================================
+  // SUBJECTS & CHAPTERS CRUD
+  // ==========================================================================
+  const upsertSubject = useCallback(
+    async (subject: Subject) => {
+      let nextSubjects: Subject[] = []
+      let isNew = false
+      setData((prev) => {
+        const exists = prev.subjects.some((s) => s.id === subject.id)
+        isNew = !exists
+        nextSubjects = exists
+          ? prev.subjects.map((s) => (s.id === subject.id ? subject : s))
+          : [...prev.subjects, subject]
+        return { ...prev, subjects: nextSubjects }
+      })
+      await pushSectionToBackend(
+        'subjects',
+        nextSubjects,
+        isNew ? 'Created curriculum subject' : 'Updated subject',
+        `${subject.name} (${subject.code})`,
+      )
+      if (isSupabaseConfigured && supabase) {
+        void supabase.from('subjects').upsert({
+          id: subject.id,
+          slug: subject.slug,
+          name_en: subject.name,
+          name_hi: subject.nameHi,
+          short: subject.short,
+          code: subject.code,
+          tint: subject.tint,
+          tagline: subject.tagline,
+          description: subject.description,
+          paper_section: subject.section,
+          exams: subject.exams,
+          status: subject.status,
+          learners: subject.learners,
+          accuracy: subject.accuracy,
+          updated_at: new Date().toISOString(),
+        })
+      }
+    },
+    [pushSectionToBackend],
   )
 
   const setSubjectStatus = useCallback(
     (id: string, status: PublishStatus) => {
-      if (isSupabaseConfigured && supabase) {
-        void supabase
-          .from('subjects')
-          .update({ status, updated_at: new Date().toISOString() })
-          .eq('id', id)
-      }
+      let nextSubjects: Subject[] = []
+      let subName = id
       setData((prev) => {
-        const subject = prev.subjects.find((item) => item.id === id)
-        if (!subject || subject.status === status) return prev
-        return {
-          ...prev,
-          subjects: prev.subjects.map((item) => (item.id === id ? { ...item, status } : item)),
-          activity: [
-            log(`${status === 'Published' ? 'published' : 'moved to draft'}`, subject.name),
-            ...prev.activity,
-          ].slice(0, 60),
-        }
+        nextSubjects = prev.subjects.map((s) => {
+          if (s.id === id) {
+            subName = s.name
+            return { ...s, status }
+          }
+          return s
+        })
+        return { ...prev, subjects: nextSubjects }
       })
+      void pushSectionToBackend(
+        'subjects',
+        nextSubjects,
+        `Set subject ${status.toLowerCase()}`,
+        subName,
+      )
     },
-    [log],
+    [pushSectionToBackend],
+  )
+
+  const setSubjectExams = useCallback(
+    (id: string, exams: string[]) => {
+      let nextSubjects: Subject[] = []
+      let subName = id
+      setData((prev) => {
+        nextSubjects = prev.subjects.map((s) => {
+          if (s.id === id) {
+            subName = s.name
+            return { ...s, exams }
+          }
+          return s
+        })
+        return { ...prev, subjects: nextSubjects }
+      })
+      void pushSectionToBackend(
+        'subjects',
+        nextSubjects,
+        `Updated exam mapping (${exams.join(', ')})`,
+        subName,
+      )
+    },
+    [pushSectionToBackend],
+  )
+
+  const upsertChapter = useCallback(
+    async (subjectId: string, chapter: Chapter) => {
+      let nextSubjects: Subject[] = []
+      setData((prev) => {
+        nextSubjects = prev.subjects.map((sub) => {
+          if (sub.id !== subjectId) return sub
+          const exists = sub.chapters.some((ch) => ch.id === chapter.id)
+          return {
+            ...sub,
+            chapters: exists
+              ? sub.chapters.map((ch) => (ch.id === chapter.id ? chapter : ch))
+              : [...sub.chapters, chapter],
+          }
+        })
+        return { ...prev, subjects: nextSubjects }
+      })
+      await pushSectionToBackend(
+        'subjects',
+        nextSubjects,
+        'Saved chapter & primer',
+        `${chapter.titleEn} (${subjectId})`,
+      )
+      if (isSupabaseConfigured && supabase) {
+        void supabase.from('chapters').upsert({
+          id: chapter.id,
+          subject_id: subjectId,
+          slug: chapter.slug,
+          title_en: chapter.titleEn,
+          title_hi: chapter.titleHi,
+          blurb: chapter.blurb,
+          outline: chapter.outline,
+          notes_markdown: chapter.notesMarkdown ?? '',
+          difficulty: chapter.difficulty,
+          status: chapter.status,
+          is_free: chapter.isFree,
+          exams: chapter.exams,
+          minutes: chapter.minutes,
+          updated_at: new Date().toISOString(),
+        })
+      }
+    },
+    [pushSectionToBackend],
   )
 
   const setChapterStatus = useCallback(
     (subjectId: string, chapterId: string, status: PublishStatus) => {
-      const dbChapterId = toLearnerChapterId(chapterId)
-      if (isSupabaseConfigured && supabase) {
-        void supabase
-          .from('chapters')
-          .update({ status, updated_at: new Date().toISOString() })
-          .in('id', [chapterId, dbChapterId])
-      }
+      let nextSubjects: Subject[] = []
+      let chTitle = chapterId
       setData((prev) => {
-        const subject = prev.subjects.find((item) => item.id === subjectId)
-        const chapter = subject?.chapters.find((item) => item.id === chapterId)
-        if (!subject || !chapter || chapter.status === status) return prev
-        return {
-          ...prev,
-          subjects: prev.subjects.map((item) =>
-            item.id === subjectId
-              ? {
-                  ...item,
-                  chapters: item.chapters.map((ch) =>
-                    ch.id === chapterId ? { ...ch, status, updated: new Date().toISOString() } : ch,
-                  ),
-                }
-              : item,
-          ),
-          activity: [
-            log(
-              status === 'Published' ? 'published chapter' : 'moved chapter to draft',
-              `${subject.name} · ${chapter.title}`,
-            ),
-            ...prev.activity,
-          ].slice(0, 60),
-        }
+        nextSubjects = prev.subjects.map((sub) => {
+          if (sub.id !== subjectId) return sub
+          return {
+            ...sub,
+            chapters: sub.chapters.map((ch) => {
+              if (ch.id === chapterId) {
+                chTitle = ch.titleEn || ch.title
+                return { ...ch, status, updated: new Date().toISOString() }
+              }
+              return ch
+            }),
+          }
+        })
+        return { ...prev, subjects: nextSubjects }
       })
+      void pushSectionToBackend(
+        'subjects',
+        nextSubjects,
+        `Set chapter ${status.toLowerCase()}`,
+        chTitle,
+      )
     },
-    [log],
+    [pushSectionToBackend],
   )
 
   const setChapterFree = useCallback(
     (subjectId: string, chapterId: string, isFree: boolean) => {
-      const dbChapterId = toLearnerChapterId(chapterId)
-      if (isSupabaseConfigured && supabase) {
-        void supabase
-          .from('chapters')
-          .update({ is_free: isFree, updated_at: new Date().toISOString() })
-          .in('id', [chapterId, dbChapterId])
-      }
+      let nextSubjects: Subject[] = []
+      let chTitle = chapterId
       setData((prev) => {
-        const subject = prev.subjects.find((item) => item.id === subjectId)
-        const chapter = subject?.chapters.find((item) => item.id === chapterId)
-        if (!subject || !chapter) return prev
-        return {
-          ...prev,
-          subjects: prev.subjects.map((item) =>
-            item.id === subjectId
-              ? {
-                  ...item,
-                  chapters: item.chapters.map((ch) =>
-                    ch.id === chapterId ? { ...ch, isFree, updated: new Date().toISOString() } : ch,
-                  ),
-                }
-              : item,
-          ),
-          activity: [
-            log(
-              isFree ? 'marked free visitor sample' : 'restricted chapter to signed-up learners',
-              `${subject.name} · ${chapter.title}`,
-            ),
-            ...prev.activity,
-          ].slice(0, 60),
-        }
-      })
-    },
-    [log],
-  )
-
-  const setMockStatus = useCallback(
-    (id: string, status: PublishStatus) => {
-      if (isSupabaseConfigured && supabase) {
-        void supabase
-          .from('mock_tests')
-          .update({ publish_status: status, updated_at: new Date().toISOString() })
-          .eq('id', id)
-      }
-      setData((prev) => {
-        const mock = prev.mocks.find((item) => item.id === id)
-        if (!mock || mock.status === status) return prev
-        return {
-          ...prev,
-          mocks: prev.mocks.map((item) =>
-            item.id === id ? { ...item, status, updated: new Date().toISOString() } : item,
-          ),
-          activity: [
-            log(
-              status === 'Published'
-                ? 'published'
-                : status === 'Archived'
-                  ? 'archived'
-                  : 'moved to draft',
-              mock.title,
-            ),
-            ...prev.activity,
-          ].slice(0, 60),
-        }
-      })
-    },
-    [log],
-  )
-
-  const duplicateMock = useCallback(
-    (id: string) => {
-      setData((prev) => {
-        const mock = prev.mocks.find((item) => item.id === id)
-        if (!mock) return prev
-        const nextId = `M-${String(prev.mocks.length + 1).padStart(2, '0')}-${Math.random()
-          .toString(36)
-          .slice(2, 5)}`
-        const copy = {
-          ...mock,
-          id: nextId,
-          title: `${mock.title} (copy)`,
-          status: 'Draft' as PublishStatus,
-          attempts: 0,
-          avgScore: 0,
-          updated: new Date().toISOString(),
-        }
-        return {
-          ...prev,
-          mocks: [copy, ...prev.mocks],
-          activity: [log('duplicated', mock.title), ...prev.activity].slice(0, 60),
-        }
-      })
-    },
-    [log],
-  )
-
-  const setQuestionStatus = useCallback(
-    (ids: string[], status: PublishStatus) => {
-      if (isSupabaseConfigured && supabase && ids.length) {
-        void supabase
-          .from('questions')
-          .update({ status, updated_at: new Date().toISOString() })
-          .in('id', ids)
-      }
-      setData((prev) => {
-        const selected = prev.questions.filter((item) => ids.includes(item.id))
-        if (!selected.length) return prev
-        return {
-          ...prev,
-          questions: prev.questions.map((item) =>
-            ids.includes(item.id) ? { ...item, status, updated: new Date().toISOString() } : item,
-          ),
-          activity: [
-            log(
-              `${status.toLowerCase()} ${selected.length} question${selected.length === 1 ? '' : 's'}`,
-              selected.map((item) => item.id).join(', '),
-            ),
-            ...prev.activity,
-          ].slice(0, 60),
-        }
-      })
-    },
-    [log],
-  )
-
-  const importQuestions = useCallback(
-    async (items: NewQuestionInput[]): Promise<number> => {
-      if (!items.length) return 0
-      const now = new Date().toISOString()
-      const created: Question[] = items.map((item, idx) => {
-        const id = `Q-AI-${Date.now().toString(36).toUpperCase()}-${idx + 1}`
-        return {
-          id,
-          subjectId: item.subjectId,
-          subject: item.subjectName,
-          chapterId: toLearnerChapterId(item.chapterId),
-          chapter: item.chapterTitle,
-          prompt: item.promptEn,
-          promptHi: item.promptHi,
-          optionsEn: item.optionsEn,
-          optionsHi: item.optionsHi,
-          correct: item.correct,
-          explanationEn: item.explanationEn,
-          explanationHi: item.explanationHi,
-          exams: item.exams,
-          difficulty: item.difficulty,
-          type: 'MCQ',
-          language: item.promptHi ? 'EN + HI' : 'EN',
-          status: item.status ?? 'Published',
-          accuracy: 75,
-          updated: now,
-        }
-      })
-
-      if (isSupabaseConfigured && supabase) {
-        const dbRows = created.map((q, idx) => ({
-          id: q.id,
-          chapter_id: toLearnerChapterId(items[idx].chapterId),
-          subject_id: items[idx].subjectId,
-          difficulty: q.difficulty,
-          question_type: 'MCQ',
-          year_tag: 'AI Import',
-          exams: items[idx].exams,
-          prompt_en: q.prompt,
-          prompt_hi: q.promptHi ?? q.prompt,
-          options_en: q.optionsEn ?? ['', '', '', ''],
-          options_hi: q.optionsHi ?? q.optionsEn ?? ['', '', '', ''],
-          correct_index: q.correct ?? 0,
-          explanation_en: q.explanationEn ?? '',
-          explanation_hi: q.explanationHi ?? '',
-          status: q.status,
-          accuracy_pct: 75,
-          source_filename: items[idx].sourceFilename ?? null,
-          updated_at: now,
-        }))
-        const { error } = await supabase.from('questions').upsert(dbRows)
-        if (error) {
-          console.warn('Supabase questions upsert warning:', error.message)
-        }
-      }
-
-      setData((prev) => ({
-        ...prev,
-        questions: [...created, ...prev.questions],
-        subjects: prev.subjects.map((subj) =>
-          subj.id === items[0].subjectId
-            ? {
-                ...subj,
-                chapters: subj.chapters.map((ch) =>
-                  ch.id === items[0].chapterId || toLearnerChapterId(ch.id) === toLearnerChapterId(items[0].chapterId)
-                    ? { ...ch, questions: ch.questions + created.length, updated: now }
-                    : ch,
-                ),
+        nextSubjects = prev.subjects.map((sub) => {
+          if (sub.id !== subjectId) return sub
+          return {
+            ...sub,
+            chapters: sub.chapters.map((ch) => {
+              if (ch.id === chapterId) {
+                chTitle = ch.titleEn || ch.title
+                return { ...ch, isFree, updated: new Date().toISOString() }
               }
-            : subj,
-        ),
-        activity: [
-          log(
-            `imported ${created.length} AI question${created.length === 1 ? '' : 's'}`,
-            `${items[0].subjectName} · ${items[0].chapterTitle}`,
-          ),
-          ...prev.activity,
-        ].slice(0, 60),
-      }))
-
-      return created.length
+              return ch
+            }),
+          }
+        })
+        return { ...prev, subjects: nextSubjects }
+      })
+      void pushSectionToBackend(
+        'subjects',
+        nextSubjects,
+        isFree ? 'Marked chapter free sample' : 'Set chapter Pro-only',
+        chTitle,
+      )
     },
-    [log],
+    [pushSectionToBackend],
   )
 
-  const importChapterNote = useCallback(
+  const deleteChapter = useCallback(
+    async (subjectId: string, chapterId: string) => {
+      let nextSubjects: Subject[] = []
+      setData((prev) => {
+        nextSubjects = prev.subjects.map((sub) =>
+          sub.id === subjectId
+            ? { ...sub, chapters: sub.chapters.filter((ch) => ch.id !== chapterId) }
+            : sub,
+        )
+        return { ...prev, subjects: nextSubjects }
+      })
+      await pushSectionToBackend('subjects', nextSubjects, 'Deleted chapter', chapterId)
+    },
+    [pushSectionToBackend],
+  )
+
+  // ==========================================================================
+  // STUDY NOTES CRUD
+  // ==========================================================================
+  const upsertNote = useCallback(
     async (note: NewNoteInput) => {
       const now = new Date().toISOString()
-      const id = `NOTE-${Date.now().toString(36).toUpperCase()}`
-      const targetChapterId = toLearnerChapterId(note.chapterId)
-
       const record: ChapterNoteRecord = {
-        id,
+        id: note.id || `NOTE-${Date.now()}`,
         subjectId: note.subjectId,
-        chapterId: targetChapterId,
+        chapterId: note.chapterId,
         titleEn: note.titleEn,
-        titleHi: note.titleHi,
+        titleHi: note.titleHi || note.titleEn,
         contentEn: note.contentEn,
-        contentHi: note.contentHi,
+        contentHi: note.contentHi || note.contentEn,
         keyPointsEn: note.keyPointsEn,
-        keyPointsHi: note.keyPointsHi,
+        keyPointsHi: note.keyPointsHi.length ? note.keyPointsHi : note.keyPointsEn,
         formulas: note.formulas,
         isFree: note.isFree,
         exams: note.exams,
@@ -785,197 +750,558 @@ export function AdminProvider({ actor, children }: { actor: string; children: Re
         sourceFilename: note.sourceFilename,
         updated: now,
       }
-
-      if (isSupabaseConfigured && supabase) {
-        const { error } = await supabase.from('chapter_notes').upsert({
-          id: record.id,
-          chapter_id: record.chapterId,
-          subject_id: record.subjectId,
-          title_en: record.titleEn,
-          title_hi: record.titleHi,
-          content_en: record.contentEn,
-          content_hi: record.contentHi,
-          key_points_en: record.keyPointsEn,
-          key_points_hi: record.keyPointsHi,
-          formulas: record.formulas,
-          is_free: record.isFree,
-          exams: record.exams,
-          status: record.status,
-          source_filename: record.sourceFilename ?? null,
-          updated_at: now,
-        })
-        if (error) {
-          console.warn('Supabase chapter_notes upsert warning:', error.message)
-        }
-      }
-
-      setData((prev) => ({
-        ...prev,
-        notes: [record, ...prev.notes],
-        activity: [
-          log('saved AI chapter notes', `${note.titleEn} (${targetChapterId})`),
-          ...prev.activity,
-        ].slice(0, 60),
-      }))
+      let nextNotes: ChapterNoteRecord[] = []
+      setData((prev) => {
+        const exists = prev.notes.some((n) => n.id === record.id)
+        nextNotes = exists
+          ? prev.notes.map((n) => (n.id === record.id ? record : n))
+          : [record, ...prev.notes]
+        return { ...prev, notes: nextNotes }
+      })
+      await pushSectionToBackend(
+        'notes',
+        nextNotes,
+        note.id ? 'Updated study notes' : 'Published study notes',
+        record.titleEn,
+      )
     },
-    [log],
+    [pushSectionToBackend],
   )
 
-  const addAnnouncement = useCallback(
-    (draft: Pick<Announcement, 'title' | 'body' | 'audience'>) => {
-      const entry: Announcement = {
-        ...draft,
-        id: `A-${Date.now()}`,
-        status: 'Sent',
-        sentAt: new Date().toISOString(),
-      }
-      if (isSupabaseConfigured && supabase) {
-        void supabase.from('announcements').insert({
-          id: entry.id,
-          title: entry.title,
-          body: entry.body,
-          audience: entry.audience,
-          status: entry.status,
-          sent_at: entry.sentAt,
-        })
-      }
-      setData((prev) => ({
-        ...prev,
-        announcements: [entry, ...prev.announcements],
-        activity: [log('sent announcement', draft.title), ...prev.activity].slice(0, 60),
-      }))
+  const importChapterNote = useCallback(
+    async (note: NewNoteInput) => {
+      await upsertNote(note)
     },
-    [log],
+    [upsertNote],
+  )
+
+  const setNoteStatus = useCallback(
+    async (noteId: string, status: PublishStatus) => {
+      let nextNotes: ChapterNoteRecord[] = []
+      setData((prev) => {
+        nextNotes = prev.notes.map((n) =>
+          n.id === noteId ? { ...n, status, updated: new Date().toISOString() } : n,
+        )
+        return { ...prev, notes: nextNotes }
+      })
+      await pushSectionToBackend('notes', nextNotes, `Set note ${status.toLowerCase()}`, noteId)
+    },
+    [pushSectionToBackend],
+  )
+
+  const deleteNote = useCallback(
+    async (noteId: string) => {
+      let nextNotes: ChapterNoteRecord[] = []
+      setData((prev) => {
+        nextNotes = prev.notes.filter((n) => n.id !== noteId)
+        return { ...prev, notes: nextNotes }
+      })
+      await pushSectionToBackend('notes', nextNotes, 'Deleted study note', noteId)
+    },
+    [pushSectionToBackend],
+  )
+
+  // ==========================================================================
+  // QUESTIONS CRUD & AI IMPORT
+  // ==========================================================================
+  const upsertQuestion = useCallback(
+    async (input: NewQuestionInput) => {
+      const now = new Date().toISOString()
+      const q: Question = {
+        id: input.id || `Q-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        subject: input.subjectName,
+        subjectId: input.subjectId,
+        chapter: input.chapterTitle,
+        chapterId: input.chapterId,
+        prompt: input.promptEn,
+        promptHi: input.promptHi || input.promptEn,
+        optionsEn: input.optionsEn,
+        optionsHi: input.optionsHi,
+        correct: input.correct,
+        explanationEn: input.explanationEn,
+        explanationHi: input.explanationHi || input.explanationEn,
+        exams: input.exams,
+        difficulty: input.difficulty,
+        type: input.type ?? 'MCQ',
+        language: input.promptHi && input.promptHi !== input.promptEn ? 'EN + HI' : 'EN',
+        status: input.status ?? 'Published',
+        accuracy: 72,
+        sourceFilename: input.sourceFilename,
+        updated: now,
+      }
+      let nextQuestions: Question[] = []
+      setData((prev) => {
+        const exists = prev.questions.some((item) => item.id === q.id)
+        nextQuestions = exists
+          ? prev.questions.map((item) => (item.id === q.id ? q : item))
+          : [q, ...prev.questions]
+        return { ...prev, questions: nextQuestions }
+      })
+      await pushSectionToBackend(
+        'questions',
+        nextQuestions,
+        input.id ? 'Updated question' : 'Added question to bank',
+        `${q.chapter} (${q.id})`,
+      )
+    },
+    [pushSectionToBackend],
+  )
+
+  const importQuestions = useCallback(
+    async (items: NewQuestionInput[]) => {
+      if (!items.length) return 0
+      const now = new Date().toISOString()
+      const created: Question[] = items.map((input, idx) => ({
+        id: `Q-AI-${Date.now()}-${idx + 1}`,
+        subject: input.subjectName,
+        subjectId: input.subjectId,
+        chapter: input.chapterTitle,
+        chapterId: input.chapterId,
+        prompt: input.promptEn,
+        promptHi: input.promptHi || input.promptEn,
+        optionsEn: input.optionsEn,
+        optionsHi: input.optionsHi,
+        correct: input.correct,
+        explanationEn: input.explanationEn,
+        explanationHi: input.explanationHi || input.explanationEn,
+        exams: input.exams,
+        difficulty: input.difficulty,
+        type: 'MCQ',
+        language: input.promptHi ? 'EN + HI' : 'EN',
+        status: input.status ?? 'Published',
+        accuracy: 70,
+        sourceFilename: input.sourceFilename,
+        updated: now,
+      }))
+      let nextQuestions: Question[] = []
+      setData((prev) => {
+        nextQuestions = [...created, ...prev.questions]
+        return { ...prev, questions: nextQuestions }
+      })
+      await pushSectionToBackend(
+        'questions',
+        nextQuestions,
+        `Imported ${created.length} bilingual questions`,
+        items[0].chapterTitle,
+      )
+      return created.length
+    },
+    [pushSectionToBackend],
+  )
+
+  const setQuestionStatus = useCallback(
+    (ids: string[], status: PublishStatus) => {
+      const idSet = new Set(ids)
+      let nextQuestions: Question[] = []
+      setData((prev) => {
+        nextQuestions = prev.questions.map((q) =>
+          idSet.has(q.id) ? { ...q, status, updated: new Date().toISOString() } : q,
+        )
+        return { ...prev, questions: nextQuestions }
+      })
+      void pushSectionToBackend(
+        'questions',
+        nextQuestions,
+        `Marked ${ids.length} question(s) ${status.toLowerCase()}`,
+        ids.slice(0, 3).join(', '),
+      )
+    },
+    [pushSectionToBackend],
+  )
+
+  const deleteQuestions = useCallback(
+    async (ids: string[]) => {
+      const idSet = new Set(ids)
+      let nextQuestions: Question[] = []
+      setData((prev) => {
+        nextQuestions = prev.questions.filter((q) => !idSet.has(q.id))
+        return { ...prev, questions: nextQuestions }
+      })
+      await pushSectionToBackend(
+        'questions',
+        nextQuestions,
+        `Deleted ${ids.length} question(s)`,
+        ids.slice(0, 3).join(', '),
+      )
+    },
+    [pushSectionToBackend],
+  )
+
+  // ==========================================================================
+  // MOCK TESTS CRUD
+  // ==========================================================================
+  const upsertMock = useCallback(
+    async (mock: MockTest) => {
+      const stamped = { ...mock, updated: new Date().toISOString() }
+      let nextMocks: MockTest[] = []
+      let isNew = false
+      setData((prev) => {
+        const exists = prev.mocks.some((m) => m.id === stamped.id)
+        isNew = !exists
+        nextMocks = exists
+          ? prev.mocks.map((m) => (m.id === stamped.id ? stamped : m))
+          : [stamped, ...prev.mocks]
+        return { ...prev, mocks: nextMocks }
+      })
+      await pushSectionToBackend(
+        'mocks',
+        nextMocks,
+        isNew ? 'Created mock paper' : 'Updated mock paper',
+        `${stamped.title} (${stamped.exam})`,
+      )
+    },
+    [pushSectionToBackend],
+  )
+
+  const setMockStatus = useCallback(
+    (id: string, status: PublishStatus) => {
+      let nextMocks: MockTest[] = []
+      let title = id
+      setData((prev) => {
+        nextMocks = prev.mocks.map((m) => {
+          if (m.id === id) {
+            title = m.title
+            return { ...m, status, updated: new Date().toISOString() }
+          }
+          return m
+        })
+        return { ...prev, mocks: nextMocks }
+      })
+      void pushSectionToBackend(
+        'mocks',
+        nextMocks,
+        `Set mock paper ${status.toLowerCase()}`,
+        title,
+      )
+    },
+    [pushSectionToBackend],
+  )
+
+  const duplicateMock = useCallback(
+    (id: string) => {
+      let nextMocks: MockTest[] = []
+      let copyTitle = id
+      setData((prev) => {
+        const original = prev.mocks.find((m) => m.id === id)
+        if (!original) return prev
+        copyTitle = `${original.title} (Copy)`
+        const clone: MockTest = {
+          ...original,
+          id: `mock-${Date.now()}`,
+          title: copyTitle,
+          attempts: 0,
+          avgScore: 0,
+          status: 'Draft',
+          updated: new Date().toISOString(),
+        }
+        nextMocks = [clone, ...prev.mocks]
+        return { ...prev, mocks: nextMocks }
+      })
+      void pushSectionToBackend('mocks', nextMocks, 'Duplicated mock paper', copyTitle)
+    },
+    [pushSectionToBackend],
+  )
+
+  const deleteMock = useCallback(
+    async (id: string) => {
+      let nextMocks: MockTest[] = []
+      setData((prev) => {
+        nextMocks = prev.mocks.filter((m) => m.id !== id)
+        return { ...prev, mocks: nextMocks }
+      })
+      await pushSectionToBackend('mocks', nextMocks, 'Deleted mock paper', id)
+    },
+    [pushSectionToBackend],
+  )
+
+  // ==========================================================================
+  // LEARNERS
+  // ==========================================================================
+  const setLearnerStatus = useCallback(
+    (id: string, status: LearnerStatus) => {
+      let nextLearners = data.learners
+      let targetLabel = id
+      setData((prev) => {
+        nextLearners = prev.learners.map((l) => {
+          if (l.id === id) {
+            targetLabel = `${l.name} (${l.email})`
+            return { ...l, status }
+          }
+          return l
+        })
+        return { ...prev, learners: nextLearners }
+      })
+      void pushSectionToBackend(
+        'learners',
+        nextLearners,
+        `Set learner ${status.toLowerCase()}`,
+        targetLabel,
+      )
+    },
+    [data.learners, pushSectionToBackend],
+  )
+
+  // ==========================================================================
+  // SUBSCRIPTIONS, COUPONS & RAZORPAY
+  // ==========================================================================
+  const upsertPlan = useCallback(
+    async (plan: Plan) => {
+      let nextPlans: Plan[] = []
+      setData((prev) => {
+        const exists = prev.plans.some((p) => p.id === plan.id)
+        nextPlans = exists
+          ? prev.plans.map((p) => (p.id === plan.id ? plan : p))
+          : [...prev.plans, plan]
+        return { ...prev, plans: nextPlans }
+      })
+      await pushSectionToBackend(
+        'plans',
+        nextPlans,
+        'Saved subscription plan',
+        `${plan.name} (₹${plan.price})`,
+      )
+    },
+    [pushSectionToBackend],
   )
 
   const setPlanStatus = useCallback(
-    (id: Plan['id'], status: PublishStatus) => {
-      if (isSupabaseConfigured && supabase) {
-        void supabase.from('plans').update({ status }).eq('id', id)
-      }
+    (id: string, status: PublishStatus) => {
+      let nextPlans: Plan[] = []
       setData((prev) => {
-        const plan = prev.plans.find((item) => item.id === id)
-        if (!plan || plan.status === status) return prev
-        return {
-          ...prev,
-          plans: prev.plans.map((item) => (item.id === id ? { ...item, status } : item)),
-          activity: [
-            log(status === 'Published' ? 'published plan' : 'took plan offline', `${plan.name} plan`),
-            ...prev.activity,
-          ].slice(0, 60),
-        }
+        nextPlans = prev.plans.map((p) => (p.id === id ? { ...p, status } : p))
+        return { ...prev, plans: nextPlans }
       })
+      void pushSectionToBackend('plans', nextPlans, `Set plan ${status.toLowerCase()}`, id)
     },
-    [log],
+    [pushSectionToBackend],
+  )
+
+  const deletePlan = useCallback(
+    async (id: string) => {
+      let nextPlans: Plan[] = []
+      setData((prev) => {
+        nextPlans = prev.plans.filter((p) => p.id !== id)
+        return { ...prev, plans: nextPlans }
+      })
+      await pushSectionToBackend('plans', nextPlans, 'Removed subscription plan', id)
+    },
+    [pushSectionToBackend],
+  )
+
+  const addCoupon = useCallback(
+    (draft: Pick<Coupon, 'code' | 'discount' | 'kind' | 'plan' | 'limit' | 'expires'>) => {
+      const coupon: Coupon = {
+        id: `CPN-${Date.now()}`,
+        code: draft.code.trim().toUpperCase(),
+        discount: draft.discount,
+        kind: draft.kind,
+        plan: draft.plan,
+        redemptions: 0,
+        limit: draft.limit,
+        expires: draft.expires,
+        status: 'Active',
+      }
+      let nextCoupons: Coupon[] = []
+      setData((prev) => {
+        nextCoupons = [coupon, ...prev.coupons]
+        return { ...prev, coupons: nextCoupons }
+      })
+      void pushSectionToBackend('coupons', nextCoupons, 'Created promo coupon', coupon.code)
+    },
+    [pushSectionToBackend],
   )
 
   const setCouponStatus = useCallback(
     (id: string, status: CouponStatus) => {
-      if (isSupabaseConfigured && supabase) {
-        void supabase.from('coupons').update({ status }).eq('id', id)
-      }
+      let nextCoupons: Coupon[] = []
+      let code = id
       setData((prev) => {
-        const coupon = prev.coupons.find((item) => item.id === id)
-        if (!coupon || coupon.status === status) return prev
-        return {
-          ...prev,
-          coupons: prev.coupons.map((item) => (item.id === id ? { ...item, status } : item)),
-          activity: [
-            log(status === 'Active' ? 'resumed coupon' : 'paused coupon', coupon.code),
-            ...prev.activity,
-          ].slice(0, 60),
-        }
-      })
-    },
-    [log],
-  )
-
-  const addCoupon = useCallback(
-    (draft: Pick<Coupon, 'code' | 'discount' | 'kind' | 'limit' | 'expires'>) => {
-      const entry: Coupon = {
-        ...draft,
-        id: `C-${Date.now()}`,
-        code: draft.code.trim().toUpperCase(),
-        plan: 'Pro',
-        redemptions: 0,
-        status: 'Active',
-      }
-      if (isSupabaseConfigured && supabase) {
-        void supabase.from('coupons').insert({
-          id: entry.id,
-          code: entry.code,
-          discount: entry.discount,
-          kind: entry.kind,
-          plan_name: entry.plan,
-          redemptions: 0,
-          redemption_limit: entry.limit,
-          expires_at: entry.expires,
-          status: entry.status,
+        nextCoupons = prev.coupons.map((c) => {
+          if (c.id === id) {
+            code = c.code
+            return { ...c, status }
+          }
+          return c
         })
-      }
-      setData((prev) => ({
-        ...prev,
-        coupons: [entry, ...prev.coupons],
-        activity: [log('created coupon', entry.code), ...prev.activity].slice(0, 60),
-      }))
+        return { ...prev, coupons: nextCoupons }
+      })
+      void pushSectionToBackend('coupons', nextCoupons, `Set coupon ${status.toLowerCase()}`, code)
     },
-    [log],
+    [pushSectionToBackend],
   )
 
-  const reset = useCallback(() => {
+  const saveRazorpayConfig = useCallback(
+    async (input: RazorpayUpdateInput) => {
+      try {
+        const res = await fetch('/api/admin/razorpay/config', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(input),
+        })
+        const json = await res.json()
+        if (!res.ok) {
+          return { ok: false, error: json.error || 'Could not save Razorpay settings.' }
+        }
+        setRazorpay(json.razorpay)
+        await refreshState()
+        return { ok: true }
+      } catch {
+        return { ok: false, error: 'Network error while saving Razorpay configuration.' }
+      }
+    },
+    [refreshState, token],
+  )
+
+  const testRazorpayConnection = useCallback(async () => {
     try {
-      localStorage.removeItem(KEY)
+      const res = await fetch('/api/admin/razorpay/test', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const json = await res.json()
+      if (!res.ok || !json.ok) {
+        return {
+          ok: false,
+          message: json.error || 'Verification failed. Check Key ID & Key Secret.',
+        }
+      }
+      await refreshState()
+      return {
+        ok: true,
+        message: `${json.signatureCheck} (${json.mode.toUpperCase()} · ${json.sampleOrderId})`,
+      }
     } catch {
-      /* ignore */
+      return { ok: false, message: 'Could not reach verification endpoint.' }
     }
-    setData(seed())
-    void refreshFromSupabase()
-  }, [refreshFromSupabase])
+  }, [refreshState, token])
+
+  // ==========================================================================
+  // ANNOUNCEMENTS
+  // ==========================================================================
+  const addAnnouncement = useCallback(
+    (draft: Pick<Announcement, 'title' | 'body' | 'audience'>) => {
+      const item: Announcement = {
+        id: `ANN-${Date.now()}`,
+        title: draft.title.trim(),
+        body: draft.body.trim(),
+        audience: draft.audience,
+        status: 'Sent',
+        sentAt: new Date().toISOString(),
+      }
+      let nextAnn: Announcement[] = []
+      setData((prev) => {
+        nextAnn = [item, ...prev.announcements]
+        return { ...prev, announcements: nextAnn }
+      })
+      void pushSectionToBackend(
+        'announcements',
+        nextAnn,
+        `Broadcast announcement (${item.audience})`,
+        item.title,
+      )
+    },
+    [pushSectionToBackend],
+  )
+
+  const deleteAnnouncement = useCallback(
+    (id: string) => {
+      let nextAnn: Announcement[] = []
+      setData((prev) => {
+        nextAnn = prev.announcements.filter((a) => a.id !== id)
+        return { ...prev, announcements: nextAnn }
+      })
+      void pushSectionToBackend('announcements', nextAnn, 'Deleted announcement', id)
+    },
+    [pushSectionToBackend],
+  )
 
   const value = useMemo<AdminStore>(
     () => ({
       data,
-      actor,
+      razorpay,
+      admin,
+      token,
       source,
       syncing,
-      refreshFromSupabase,
-      setLearnerStatus,
+      lastSyncedAt,
+      refreshState,
+      upsertExam,
+      setExamStatus,
+      deleteExam,
+      upsertSubject,
       setSubjectStatus,
       setSubjectExams,
+      upsertChapter,
       setChapterStatus,
       setChapterFree,
+      deleteChapter,
+      upsertNote,
+      importChapterNote,
+      setNoteStatus,
+      deleteNote,
+      upsertQuestion,
+      importQuestions,
+      setQuestionStatus,
+      deleteQuestions,
+      upsertMock,
       setMockStatus,
       duplicateMock,
-      setQuestionStatus,
-      importQuestions,
-      importChapterNote,
-      addAnnouncement,
+      deleteMock,
+      setLearnerStatus,
+      upsertPlan,
       setPlanStatus,
-      setCouponStatus,
+      deletePlan,
       addCoupon,
-      reset,
+      setCouponStatus,
+      saveRazorpayConfig,
+      testRazorpayConnection,
+      addAnnouncement,
+      deleteAnnouncement,
     }),
     [
       data,
-      actor,
+      razorpay,
+      admin,
+      token,
       source,
       syncing,
-      refreshFromSupabase,
-      setLearnerStatus,
+      lastSyncedAt,
+      refreshState,
+      upsertExam,
+      setExamStatus,
+      deleteExam,
+      upsertSubject,
       setSubjectStatus,
       setSubjectExams,
+      upsertChapter,
       setChapterStatus,
       setChapterFree,
+      deleteChapter,
+      upsertNote,
+      importChapterNote,
+      setNoteStatus,
+      deleteNote,
+      upsertQuestion,
+      importQuestions,
+      setQuestionStatus,
+      deleteQuestions,
+      upsertMock,
       setMockStatus,
       duplicateMock,
-      setQuestionStatus,
-      importQuestions,
-      importChapterNote,
-      addAnnouncement,
+      deleteMock,
+      setLearnerStatus,
+      upsertPlan,
       setPlanStatus,
-      setCouponStatus,
+      deletePlan,
       addCoupon,
-      reset,
+      setCouponStatus,
+      saveRazorpayConfig,
+      testRazorpayConnection,
+      addAnnouncement,
+      deleteAnnouncement,
     ],
   )
 
@@ -983,7 +1309,7 @@ export function AdminProvider({ actor, children }: { actor: string; children: Re
 }
 
 export function useAdmin() {
-  const value = useContext(AdminContext)
-  if (!value) throw new Error('useAdmin must be used inside AdminProvider')
-  return value
+  const ctx = useContext(AdminContext)
+  if (!ctx) throw new Error('useAdmin must be used inside AdminProvider')
+  return ctx
 }

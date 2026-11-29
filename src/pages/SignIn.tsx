@@ -4,7 +4,8 @@ import { ArrowRight, Check, Eye, EyeOff, Lock, Sparkles, User } from 'lucide-rea
 import { GoogleIcon } from '../components/AuthModals'
 import { BrandLockup } from '../components/brand'
 import { Button, SectionLabel } from '../components/ui'
-import { EXAM_OPTIONS, isValidExam, type ExamId } from '../data/exams'
+import { isValidExam, type ExamId } from '../data/exams'
+import { useCatalog } from '../lib/catalog'
 import { useSeo } from '../lib/seo'
 import { useAuth } from '../lib/auth'
 import { useLang } from '../lib/lang'
@@ -15,6 +16,7 @@ import { cn } from '../lib/utils'
 export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
   const copy = useCopy()
   const { lang } = useLang()
+  const { exams } = useCatalog()
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
@@ -341,7 +343,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                     {lang === 'hi' ? 'लक्ष्य परीक्षा' : 'Target exam'}
                   </p>
                   <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Target exam">
-                    {EXAM_OPTIONS.map((exam) => {
+                    {exams.map((exam) => {
                       const active = exam.id === preferredExam
                       return (
                         <button

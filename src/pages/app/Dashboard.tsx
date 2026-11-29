@@ -18,7 +18,6 @@ import {
   revisionQueue,
   weeklyActivity,
 } from '../../data/learner'
-import { getExamConfig } from '../../data/exams'
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
 import { tintDot, tintTile } from '../../components/subject-tint'
@@ -41,6 +40,7 @@ export function Dashboard() {
 
   const { user, preferredExam } = useAuth()
   const {
+    getExam,
     subjects,
     allChapters,
     chapterById,
@@ -51,7 +51,7 @@ export function Dashboard() {
     liveFromSupabase,
   } = useCatalog()
 
-  const examInfo = getExamConfig(preferredExam)
+  const examInfo = getExam(preferredExam)
   const { preferred: preferredSubjects } = partitionSubjectsByExam(preferredExam)
   const { preferred: preferredMocks } = partitionMocksByExam(preferredExam)
 

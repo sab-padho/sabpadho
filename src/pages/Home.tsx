@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, ClipboardList, PenLine, RotateCcw } from 'lucide-react'
 import { Badge, ButtonLink, SectionLabel } from '../components/ui'
 import { tintTile } from '../components/subject-tint'
-import { EXAM_OPTIONS } from '../data/exams'
 import { useAuth } from '../lib/auth'
 import { useCatalog } from '../lib/catalog'
 import { useSeo } from '../lib/seo'
@@ -19,7 +18,7 @@ export function Home() {
   const copy = useCopy()
   const { lang } = useLang()
   const { email, preferredExam } = useAuth()
-  const { subjects, questionsForSubject } = useCatalog()
+  const { exams, subjects, questionsForSubject } = useCatalog()
 
   const pillars = [
     {
@@ -102,7 +101,7 @@ export function Home() {
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-1.5">
-              {EXAM_OPTIONS.map((exam) => (
+              {exams.map((exam) => (
                 <Link
                   key={exam.id}
                   to={email ? '/app' : `/signup?exam=${encodeURIComponent(exam.id)}`}

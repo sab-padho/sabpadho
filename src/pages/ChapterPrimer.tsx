@@ -204,32 +204,62 @@ export function ChapterPrimer() {
             </ol>
           </section>
 
-          {notes.length > 0 ? (
+          {chapter.notesMarkdown || notes.length > 0 ? (
             <section className="mt-10 space-y-3">
               <SectionLabel>
                 {lang === 'hi' ? 'अध्याय नोट्स (Study Notes)' : 'Study notes & quick revision'}
               </SectionLabel>
-              {notes.map((note) => (
-                <div key={note.id} className="card p-4 sm:p-5">
-                  <div className="flex items-center gap-2">
-                    <FileText size={14} className="text-brand" />
-                    <h3 className="text-[16px] font-semibold text-ink">{note.title}</h3>
-                  </div>
-                  {note.summary ? (
-                    <p className="mt-2 text-[14.5px] leading-relaxed text-muted">{note.summary}</p>
-                  ) : null}
-                  {note.keyPoints.length > 0 ? (
-                    <ul className="mt-3 space-y-1.5">
-                      {note.keyPoints.map((pt) => (
-                        <li key={pt} className="flex gap-2 text-[14px] leading-relaxed text-ink-soft">
-                          <Check size={13} className="mt-0.5 shrink-0 text-positive" />
-                          <span>{pt}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
+              {chapter.notesMarkdown ? (
+                <div className="card p-4 sm:p-5">
+                  <p className="whitespace-pre-line text-[14.5px] leading-relaxed text-ink-soft">
+                    {chapter.notesMarkdown}
+                  </p>
                 </div>
-              ))}
+              ) : null}
+              {notes.map((note) => {
+                const noteTitle = lang === 'hi' && note.titleHi ? note.titleHi : note.title
+                const noteSummary = lang === 'hi' && note.summaryHi ? note.summaryHi : note.summary
+                const notePoints =
+                  lang === 'hi' && note.keyPointsHi && note.keyPointsHi.length > 0
+                    ? note.keyPointsHi
+                    : note.keyPoints
+                return (
+                  <div key={note.id} className="card p-4 sm:p-5">
+                    <div className="flex items-center gap-2">
+                      <FileText size={14} className="text-brand" />
+                      <h3 className="text-[16px] font-semibold text-ink">{noteTitle}</h3>
+                    </div>
+                    {noteSummary ? (
+                      <p className="mt-2 whitespace-pre-line text-[14.5px] leading-relaxed text-muted">
+                        {noteSummary}
+                      </p>
+                    ) : null}
+                    {notePoints.length > 0 ? (
+                      <ul className="mt-3 space-y-1.5">
+                        {notePoints.map((pt) => (
+                          <li key={pt} className="flex gap-2 text-[14px] leading-relaxed text-ink-soft">
+                            <Check size={13} className="mt-0.5 shrink-0 text-positive" />
+                            <span>{pt}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {note.formulas && note.formulas.length > 0 ? (
+                      <div className="mt-4 grid gap-2 border-t border-line pt-3 sm:grid-cols-2">
+                        {note.formulas.map((f, idx) => (
+                          <div
+                            key={`${f.label}-${idx}`}
+                            className="rounded-lg border border-line bg-surface-2 px-3 py-2"
+                          >
+                            <p className="text-[12px] font-semibold text-muted">{f.label}</p>
+                            <p className="mt-0.5 font-mono text-[13.5px] text-ink">{f.expr}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              })}
             </section>
           ) : null}
 

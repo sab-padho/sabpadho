@@ -1,7 +1,7 @@
 import type { Bilingual } from '../lib/lang'
 import type { ExamId } from './exams'
 
-export type SubjectId = 'maths' | 'reasoning' | 'english' | 'gk' | 'hindi'
+export type SubjectId = 'maths' | 'reasoning' | 'english' | 'gk' | 'hindi' | (string & {})
 
 export type Chapter = {
   id: string

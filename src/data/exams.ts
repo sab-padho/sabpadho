@@ -1,6 +1,6 @@
 import type { SubjectId } from './subjects'
 
-export type ExamId = 'SSC CGL' | 'SSC CHSL' | 'SSC GD' | 'Railways' | 'Banking'
+export type ExamId = 'SSC CGL' | 'SSC CHSL' | 'SSC GD' | 'Railways' | 'Banking' | (string & {})
 
 export type ExamConfig = {
   id: ExamId
@@ -15,7 +15,12 @@ export type ExamConfig = {
   questionsCount: number
   durationMinutes: number
   sectionsCount: number
+  positiveMarks?: number
+  negativeMarks?: number
+  status?: 'Published' | 'Draft' | 'Archived'
 }
+
+export const SHARED_EXAMS_KEY = 'sabpadho-shared-exams-v1'
 
 export const EXAM_OPTIONS: ExamConfig[] = [
   {
@@ -31,6 +36,9 @@ export const EXAM_OPTIONS: ExamConfig[] = [
     questionsCount: 100,
     durationMinutes: 60,
     sectionsCount: 4,
+    positiveMarks: 2,
+    negativeMarks: 0.5,
+    status: 'Published',
   },
   {
     id: 'SSC CHSL',
@@ -45,6 +53,9 @@ export const EXAM_OPTIONS: ExamConfig[] = [
     questionsCount: 100,
     durationMinutes: 60,
     sectionsCount: 4,
+    positiveMarks: 2,
+    negativeMarks: 0.5,
+    status: 'Published',
   },
   {
     id: 'SSC GD',
@@ -59,6 +70,9 @@ export const EXAM_OPTIONS: ExamConfig[] = [
     questionsCount: 80,
     durationMinutes: 60,
     sectionsCount: 4,
+    positiveMarks: 2,
+    negativeMarks: 0.25,
+    status: 'Published',
   },
   {
     id: 'Railways',
@@ -73,6 +87,9 @@ export const EXAM_OPTIONS: ExamConfig[] = [
     questionsCount: 100,
     durationMinutes: 90,
     sectionsCount: 3,
+    positiveMarks: 1,
+    negativeMarks: 0.33,
+    status: 'Published',
   },
   {
     id: 'Banking',
@@ -87,15 +104,55 @@ export const EXAM_OPTIONS: ExamConfig[] = [
     questionsCount: 100,
     durationMinutes: 60,
     sectionsCount: 3,
+    positiveMarks: 1,
+    negativeMarks: 0.25,
+    status: 'Published',
   },
 ]
 
+export function readRuntimeExams(): ExamConfig[] {
+  try {
+    if (typeof window !== 'undefined') {
+      const raw = localStorage.getItem(SHARED_EXAMS_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as ExamConfig[]
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.filter((e) => e.status !== 'Draft' && e.status !== 'Archived')
+        }
+      }
+    }
+  } catch {
+    // Fallback to seed exams
+  }
+  return EXAM_OPTIONS
+}
+
 export const EXAM_IDS: ExamId[] = EXAM_OPTIONS.map((exam) => exam.id)
 
-export function getExamConfig(examId?: string | null): ExamConfig {
-  return EXAM_OPTIONS.find((item) => item.id === examId) ?? EXAM_OPTIONS[0]
+export function getExamConfig(examId?: string | null, customList?: ExamConfig[]): ExamConfig {
+  const list = customList && customList.length > 0 ? customList : readRuntimeExams()
+  return (
+    list.find((item) => item.id === examId) ??
+    EXAM_OPTIONS.find((item) => item.id === examId) ?? {
+      id: examId || 'SSC CGL',
+      label: examId || 'SSC CGL',
+      shortLabel: examId || 'SSC CGL',
+      tagline: `${examId || 'Competitive'} Preparation Workspace`,
+      taglineHi: `${examId || 'प्रतियोगी'} परीक्षा तैयारी`,
+      targetDisplay: `${examId || 'SSC CGL'} · CBT`,
+      targetDate: '2027',
+      daysToExam: 100,
+      subjects: ['maths', 'reasoning', 'english', 'gk'],
+      questionsCount: 100,
+      durationMinutes: 60,
+      sectionsCount: 4,
+      positiveMarks: 2,
+      negativeMarks: 0.5,
+      status: 'Published',
+    }
+  )
 }
 
 export function isValidExam(value: unknown): value is ExamId {
-  return typeof value === 'string' && EXAM_IDS.includes(value as ExamId)
+  return typeof value === 'string' && value.trim().length >= 2 && value.trim().length <= 48
 }

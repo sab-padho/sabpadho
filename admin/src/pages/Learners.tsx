@@ -1,167 +1,205 @@
 import { useMemo, useState } from 'react'
-import { ChevronRight, Download, PauseCircle, PlayCircle } from 'lucide-react'
-import { TOTAL_LEARNERS, type Learner, type LearnerStatus } from '../data'
+import { Download, UserCheck, UserX } from 'lucide-react'
+import { TOTAL_LEARNERS, type Learner } from '../data'
 import { useAdmin } from '../store'
-import { Badge, Drawer, Empty, PageHeader, Progress, SearchInput, Select, downloadCsv, formatDate, number, relativeTime, statusTone, useToast } from '../ui'
-
-const statuses = ['All', 'Active', 'Invited', 'Suspended'] as const
-const sorts = [
-  { value: 'recent', label: 'Recently active' },
-  { value: 'accuracy', label: 'Highest accuracy' },
-  { value: 'attempts', label: 'Most attempts' },
-  { value: 'name', label: 'Name (A–Z)' },
-] as const
-type Sort = (typeof sorts)[number]['value']
+import {
+  Badge,
+  Drawer,
+  PageHeader,
+  Progress,
+  SearchInput,
+  Select,
+  downloadCsv,
+  formatDate,
+  number,
+  relativeTime,
+  statusTone,
+  useToast,
+} from '../ui'
 
 export function Learners() {
   const { data, setLearnerStatus } = useAdmin()
   const notify = useToast()
+
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<(typeof statuses)[number]>('All')
-  const [sort, setSort] = useState<Sort>('recent')
+  const [examFilter, setExamFilter] = useState('All Exams')
+  const [statusFilter, setStatusFilter] = useState('All Status')
   const [selected, setSelected] = useState<Learner | null>(null)
 
-  const rows = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    const filtered = data.learners.filter(learner => {
-      const matchesStatus = status === 'All' || learner.status === status
-      const matchesQuery = !needle || `${learner.name} ${learner.email} ${learner.id} ${learner.target}`.toLowerCase().includes(needle)
-      return matchesStatus && matchesQuery
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    return data.learners.filter((l) => {
+      if (examFilter !== 'All Exams' && l.target !== examFilter) return false
+      if (statusFilter !== 'All Status' && l.status !== statusFilter) return false
+      if (!term) return true
+      return (
+        l.name.toLowerCase().includes(term) ||
+        l.email.toLowerCase().includes(term) ||
+        (l.username ?? '').toLowerCase().includes(term)
+      )
     })
-    const sorted = [...filtered]
-    sorted.sort((a, b) => {
-      if (sort === 'accuracy') return b.accuracy - a.accuracy
-      if (sort === 'attempts') return b.attempts - a.attempts
-      if (sort === 'name') return a.name.localeCompare(b.name)
-      return new Date(b.lastActive).getTime() - new Date(a.lastActive).getTime()
-    })
-    return sorted
-  }, [data.learners, query, sort, status])
-
-  const counts = {
-    Active: data.learners.filter(learner => learner.status === 'Active').length,
-    Invited: data.learners.filter(learner => learner.status === 'Invited').length,
-    Suspended: data.learners.filter(learner => learner.status === 'Suspended').length,
-  }
+  }, [data.learners, examFilter, query, statusFilter])
 
   function exportCsv() {
     downloadCsv('sabpadho-learners.csv', [
-      ['ID', 'Name', 'Email', 'Target', 'Status', 'Attempts', 'Accuracy %', 'Streak', 'Saved', 'Joined', 'Last active'],
-      ...rows.map(learner => [learner.id, learner.name, learner.email, learner.target, learner.status, learner.attempts, learner.accuracy, learner.streak, learner.saved, formatDate(learner.joined), formatDate(learner.lastActive)]),
+      ['ID', 'Name', 'Email', 'Target Exam', 'Plan', 'Status', 'Attempts', 'Accuracy %', 'Streak'],
+      ...filtered.map((l) => [
+        l.id,
+        l.name,
+        l.email,
+        l.target,
+        l.plan ?? 'Free Starter',
+        l.status,
+        l.attempts,
+        l.accuracy,
+        l.streak,
+      ]),
     ])
-    notify(`Exported ${rows.length} learner${rows.length === 1 ? '' : 's'} to CSV`)
-  }
-
-  function toggleAccess(learner: Learner) {
-    const next: LearnerStatus = learner.status === 'Suspended' ? 'Active' : 'Suspended'
-    setLearnerStatus(learner.id, next)
-    setSelected(current => (current && current.id === learner.id ? { ...current, status: next } : current))
-    notify(next === 'Suspended' ? `${learner.name} suspended` : `${learner.name} reactivated`)
+    notify(`Exported ${filtered.length} learner accounts`)
   }
 
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
-        eyebrow="ADMIN PORTAL"
-        title="Learners"
-        description={`${number(TOTAL_LEARNERS)} accounts · ${counts.Active} active, ${counts.Invited} invited, ${counts.Suspended} suspended in this sample`}
-        actions={<button className="button secondary" onClick={exportCsv}><Download size={16} />Export CSV</button>}
+        eyebrow="LEARNER OPERATIONS"
+        title="Learners Directory"
+        description={`${number(Math.max(TOTAL_LEARNERS, data.learners.length))} total learners · Automatically merges Google signups from the SabPadho portal.`}
+        actions={
+          <button type="button" onClick={exportCsv} className="btn btn-secondary btn-sm">
+            <Download size={14} /> Export CSV
+          </button>
+        }
       />
 
-      <section className="panel table-panel">
-        <div className="toolbar">
-          <SearchInput value={query} onChange={setQuery} placeholder="Search name, email or ID" />
-          <div className="toolbar-group">
-            <Select value={status} onChange={setStatus} options={statuses} label="Filter by status" />
-            <Select value={sort} onChange={setSort} options={sorts} label="Sort learners" />
-          </div>
+      <div className="card p-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search name, @username, or email…"
+          />
+          <Select
+            value={examFilter}
+            onChange={setExamFilter}
+            options={['All Exams', ...data.exams.map((e) => e.id)]}
+            label="Filter by exam"
+          />
+          <Select
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={['All Status', 'Active', 'Suspended']}
+            label="Filter by status"
+          />
         </div>
+      </div>
 
-        <div className="table-scroll">
-          <table aria-label="Learners">
+      <section className="card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="admin-table">
             <thead>
               <tr>
-                <th scope="col">Learner</th>
-                <th scope="col">Target</th>
-                <th scope="col">Status</th>
-                <th scope="col">Attempts</th>
-                <th scope="col">Accuracy</th>
-                <th scope="col">Last active</th>
-                <th scope="col"><span className="sr-only">Open</span></th>
+                <th>Learner</th>
+                <th>Target Exam</th>
+                <th>Plan</th>
+                <th>Solved</th>
+                <th>Accuracy</th>
+                <th>Status</th>
+                <th>Last Active</th>
+                <th>Moderation</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map(learner => (
-                <tr key={learner.id} className="clickable" onClick={() => setSelected(learner)}>
-                  <td data-label="Learner">
-                    <button className="cell-button" onClick={() => setSelected(learner)}>
-                      <strong>{learner.name}</strong>
-                      <small className="cell-sub">{learner.email}</small>
-                    </button>
-                  </td>
-                  <td data-label="Target">{learner.target}</td>
-                  <td data-label="Status"><Badge tone={statusTone(learner.status)}>{learner.status}</Badge></td>
-                  <td data-label="Attempts">{number(learner.attempts)}</td>
-                  <td data-label="Accuracy">
-                    <div className="cell-meter">
-                      <Progress value={learner.accuracy} tone={learner.accuracy >= 70 ? 'positive' : learner.accuracy >= 60 ? 'brand' : 'warning'} />
-                      <span>{learner.accuracy}%</span>
+              {filtered.map((learner) => (
+                <tr
+                  key={learner.id}
+                  onClick={() => setSelected(learner)}
+                  className="cursor-pointer"
+                >
+                  <td>
+                    <div className="font-semibold text-ink">{learner.name}</div>
+                    <div className="text-[12.5px] text-muted">
+                      {learner.username ? `@${learner.username} · ` : ''}
+                      {learner.email}
                     </div>
                   </td>
-                  <td data-label="Last active">{relativeTime(learner.lastActive)}</td>
-                  <td className="chev-cell" data-label=""><ChevronRight size={16} className="row-chevron" /></td>
+                  <td>
+                    <Badge tone="brand">{learner.target}</Badge>
+                  </td>
+                  <td className="text-[13.5px]">{learner.plan ?? 'Free Starter'}</td>
+                  <td className="num">{number(learner.attempts)}</td>
+                  <td>
+                    <div className="flex items-center gap-2">
+                      <div className="w-16">
+                        <Progress
+                          value={learner.accuracy}
+                          tone={learner.accuracy >= 70 ? 'positive' : 'brand'}
+                        />
+                      </div>
+                      <span className="num text-[13px] font-semibold">{learner.accuracy}%</span>
+                    </div>
+                  </td>
+                  <td>
+                    <Badge tone={statusTone(learner.status)}>{learner.status}</Badge>
+                  </td>
+                  <td className="text-[13px] text-muted">{relativeTime(learner.lastActive)}</td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = learner.status === 'Suspended' ? 'Active' : 'Suspended'
+                        setLearnerStatus(learner.id, next)
+                        notify(`Set ${learner.name} to ${next}`)
+                      }}
+                      className="btn btn-ghost btn-sm"
+                    >
+                      {learner.status === 'Suspended' ? (
+                        <>
+                          <UserCheck size={14} className="text-positive" /> Activate
+                        </>
+                      ) : (
+                        <>
+                          <UserX size={14} className="text-warning" /> Suspend
+                        </>
+                      )}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {!rows.length && <Empty>No learners match those filters.</Empty>}
-        <footer className="table-foot">Showing {rows.length} of {number(TOTAL_LEARNERS)} learners · {data.learners.length} accounts are loaded as a sample</footer>
       </section>
 
-      {selected && (
-        <Drawer title={selected.name} subtitle={`${selected.id} · ${selected.email}`} onClose={() => setSelected(null)}>
-          <div className="drawer-row">
-            <Badge tone={statusTone(selected.status)}>{selected.status}</Badge>
-            <Badge tone="brand">{selected.target}</Badge>
+      {selected ? (
+        <Drawer
+          title={selected.name}
+          subtitle={`${selected.email} · Joined ${formatDate(selected.joined)}`}
+          onClose={() => setSelected(null)}
+        >
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-line bg-surface-2/60 p-3.5">
+                <span className="label">Target Exam</span>
+                <p className="mt-1 font-semibold text-ink">{selected.target}</p>
+              </div>
+              <div className="rounded-xl border border-line bg-surface-2/60 p-3.5">
+                <span className="label">Subscription</span>
+                <p className="mt-1 font-semibold text-ink">{selected.plan ?? 'Free Starter'}</p>
+              </div>
+              <div className="rounded-xl border border-line bg-surface-2/60 p-3.5">
+                <span className="label">Questions Solved</span>
+                <p className="num mt-1 text-[20px] font-bold text-ink">
+                  {number(selected.attempts)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-line bg-surface-2/60 p-3.5">
+                <span className="label">Study Streak</span>
+                <p className="num mt-1 text-[20px] font-bold text-ink">{selected.streak} days</p>
+              </div>
+            </div>
           </div>
-
-          <dl className="metric-grid">
-            <div><dt>Attempts</dt><dd>{number(selected.attempts)}</dd></div>
-            <div><dt>Accuracy</dt><dd>{selected.accuracy}%</dd></div>
-            <div><dt>Streak</dt><dd>{selected.streak} days</dd></div>
-            <div><dt>Saved questions</dt><dd>{selected.saved}</dd></div>
-          </dl>
-
-          <div className="drawer-block">
-            <h3>Account</h3>
-            <ul className="key-values">
-              <li><span>Joined</span><span>{formatDate(selected.joined)}</span></li>
-              <li><span>Last active</span><span>{relativeTime(selected.lastActive)}</span></li>
-              <li><span>Learner ID</span><span>{selected.id}</span></li>
-            </ul>
-          </div>
-
-          <div className="drawer-block">
-            <h3>Recent practice</h3>
-            <ul className="key-values">
-              {data.subjects.slice(0, 3).map(subject => (
-                <li key={subject.id}>
-                  <span>{subject.name}</span>
-                  <span>{Math.max(12, Math.round(selected.accuracy - 6 + subject.accuracy / 4))}% accuracy</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="drawer-actions">
-            <button className={`button ${selected.status === 'Suspended' ? 'primary' : 'danger'}`} onClick={() => toggleAccess(selected)}>
-              {selected.status === 'Suspended' ? <><PlayCircle size={16} />Reactivate access</> : <><PauseCircle size={16} />Suspend access</>}
-            </button>
-          </div>
-          <p className="drawer-note">Demo action: the change is stored in this browser and written to the activity log.</p>
         </Drawer>
-      )}
-    </>
+      ) : null}
+    </div>
   )
 }

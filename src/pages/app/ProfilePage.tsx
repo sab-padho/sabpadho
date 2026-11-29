@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, CalendarDays, GraduationCap, KeyRound, LogOut, Mail, ShieldCheck, User } from 'lucide-react'
 import { Avatar, Badge, Button, SectionLabel } from '../../components/ui'
 import { learner } from '../../data/learner'
-import { getExamConfig } from '../../data/exams'
+import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
@@ -15,10 +15,11 @@ export function ProfilePage() {
   const navigate = useNavigate()
   const { notify } = useToast()
   const { user, preferredExam, openPasswordModal, signOut } = useAuth()
+  const { getExam } = useCatalog()
 
   usePageTitle(lang === 'hi' ? 'प्रोफ़ाइल' : 'Profile')
 
-  const examInfo = getExamConfig(preferredExam)
+  const examInfo = getExam(preferredExam)
   const displayName = user?.name ?? learner.name
   const initials = user?.initials ?? learner.initials
   const joined = user?.joined ?? learner.joined

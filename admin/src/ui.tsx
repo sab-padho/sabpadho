@@ -1,15 +1,28 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
+import { Search, X } from 'lucide-react'
 import type { DayPoint } from './data'
 
-/* ------------------------------------------------------------------ formatting */
+const dateFormat = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+})
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-
-export const formatDate = (iso: string) => dateFormat.format(new Date(iso))
+export const formatDate = (iso: string) => {
+  const parsed = new Date(iso)
+  return Number.isNaN(parsed.getTime()) ? iso : dateFormat.format(parsed)
+}
 
 export function relativeTime(iso: string) {
   const then = new Date(iso).getTime()
+  if (Number.isNaN(then)) return iso
   const minutes = Math.round((Date.now() - then) / 60000)
   if (minutes < 1) return 'just now'
   if (minutes < 60) return `${minutes} min ago`
@@ -24,13 +37,11 @@ export function relativeTime(iso: string) {
   return `${months} month${months === 1 ? '' : 's'} ago`
 }
 
-export const number = (value: number) => value.toLocaleString('en-IN')
-
-/* ------------------------------------------------------------------ csv export */
+export const number = (value: number) => Number(value || 0).toLocaleString('en-IN')
 
 export function downloadCsv(filename: string, rows: Array<Array<string | number>>) {
   const escape = (cell: string | number) => `"${String(cell).replace(/"/g, '""')}"`
-  const csv = rows.map(row => row.map(escape).join(',')).join('\r\n')
+  const csv = rows.map((row) => row.map(escape).join(',')).join('\r\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
@@ -38,8 +49,6 @@ export function downloadCsv(filename: string, rows: Array<Array<string | number>
   link.click()
   URL.revokeObjectURL(url)
 }
-
-/* ------------------------------------------------------------------ toasts */
 
 type Toast = { id: number; message: string }
 const ToastContext = createContext<(message: string) => void>(() => {})
@@ -51,51 +60,110 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const notify = useCallback((message: string) => {
     const id = Date.now() + Math.random()
-    setToasts(current => [...current, { id, message }])
-    window.setTimeout(() => setToasts(current => current.filter(item => item.id !== id)), 3200)
+    setToasts((current) => [...current, { id, message }])
+    window.setTimeout(
+      () => setToasts((current) => current.filter((item) => item.id !== id)),
+      3400,
+    )
   }, [])
 
   return (
     <ToastContext.Provider value={notify}>
       {children}
-      <div className="toast-host" aria-live="polite">
-        {toasts.map(toast => <p className="toast" key={toast.id}>{toast.message}</p>)}
+      <div
+        className="pointer-events-none fixed bottom-4 right-4 z-[80] flex flex-col gap-2"
+        aria-live="polite"
+      >
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className="animate-pop pointer-events-auto rounded-xl border border-line bg-surface px-4 py-2.5 text-[14px] font-medium text-ink shadow-[var(--shadow-pop)]"
+          >
+            {toast.message}
+          </div>
+        ))}
       </div>
     </ToastContext.Provider>
   )
 }
 
-/* ------------------------------------------------------------------ primitives */
-
-export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: string; title: string; description?: string; actions?: ReactNode }) {
+export function PageHeader({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow: string
+  title: string
+  description?: string
+  actions?: ReactNode
+}) {
   return (
-    <div className="page-heading">
+    <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
       <div>
-        <span className="eyebrow">{eyebrow}</span>
-        <h1>{title}</h1>
-        {description && <p>{description}</p>}
+        <p className="label">{eyebrow}</p>
+        <h1 className="mt-1.5 font-display text-[26px] font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[30px]">
+          {title}
+        </h1>
+        {description ? (
+          <p className="mt-1.5 max-w-3xl text-[14.5px] leading-relaxed text-muted">
+            {description}
+          </p>
+        ) : null}
       </div>
-      {actions && <div className="heading-actions">{actions}</div>}
+      {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div> : null}
     </div>
   )
 }
 
-type BadgeTone = 'brand' | 'positive' | 'warning' | 'negative' | 'neutral'
+export type BadgeTone = 'brand' | 'positive' | 'warning' | 'negative' | 'neutral'
 
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: BadgeTone }) {
-  return <span className={`pill ${tone}`}>{children}</span>
+const badgeToneClass: Record<BadgeTone, string> = {
+  brand: 'border-brand/25 bg-brand-soft text-brand-ink',
+  positive: 'border-positive/20 bg-positive-soft text-positive',
+  warning: 'border-warning/25 bg-warning-soft text-warning',
+  negative: 'border-negative/25 bg-negative-soft text-negative',
+  neutral: 'border-line bg-surface-2 text-ink-soft',
+}
+
+export function Badge({
+  children,
+  tone = 'neutral',
+  className = '',
+}: {
+  children: ReactNode
+  tone?: BadgeTone
+  className?: string
+}) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold leading-5 whitespace-nowrap ${badgeToneClass[tone]} ${className}`}
+    >
+      {children}
+    </span>
+  )
 }
 
 export const statusTone = (status: string): BadgeTone =>
-  status === 'Published' || status === 'Active' || status === 'Sent'
+  status === 'Published' || status === 'Active' || status === 'Sent' || status === 'available'
     ? 'positive'
-    : status === 'Draft' || status === 'Invited'
+    : status === 'Draft' || status === 'Invited' || status === 'Paused' || status === 'scheduled'
       ? 'warning'
-      : status === 'Suspended' || status === 'Archived'
+      : status === 'Suspended' || status === 'Archived' || status === 'Expired'
         ? 'negative'
         : 'neutral'
 
-export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (next: boolean) => void; label: string }) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean
+  onChange: (next: boolean) => void
+  label: string
+  disabled?: boolean
+}) {
   return (
     <button
       type="button"
@@ -103,85 +171,156 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       title={label}
-      className={`toggle${checked ? ' on' : ''}`}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition ${
+        checked ? 'border-brand bg-brand' : 'border-line-strong bg-surface-3'
+      } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
     >
-      <span />
+      <span
+        className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform ${
+          checked ? 'translate-x-5' : 'translate-x-0.5'
+        }`}
+      />
     </button>
   )
 }
 
-export function SearchInput({ value, onChange, placeholder = 'Search' }: { value: string; onChange: (next: string) => void; placeholder?: string }) {
-  return <input className="search-input" type="search" value={value} onChange={event => onChange(event.target.value)} placeholder={placeholder} aria-label={placeholder} />
-}
-
-export function Select<T extends string>({ value, onChange, options, label }: { value: T; onChange: (next: T) => void; options: readonly T[] | readonly { value: T; label: string }[]; label: string }) {
-  const items = options.map(option => (typeof option === 'string' ? { value: option, label: option } : option))
+export function SearchInput({
+  value,
+  onChange,
+  placeholder = 'Search…',
+}: {
+  value: string
+  onChange: (next: string) => void
+  placeholder?: string
+}) {
   return (
-    <label className="select">
-      <span className="sr-only">{label}</span>
-      <select value={value} onChange={event => onChange(event.target.value as T)} aria-label={label}>
-        {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-      </select>
-    </label>
-  )
-}
-
-export function Drawer({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode }) {
-  const panel = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    panel.current?.focus()
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  return (
-    <div className="drawer-layer" role="presentation">
-      <button className="drawer-scrim" aria-label="Close panel" onClick={onClose} />
-      <div className="drawer" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
-        <header>
-          <div>
-            <h2>{title}</h2>
-            {subtitle && <p>{subtitle}</p>}
-          </div>
-          <button className="icon-button" onClick={onClose} aria-label="Close panel"><X size={18} /></button>
-        </header>
-        <div className="drawer-body">{children}</div>
-      </div>
+    <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
+      <Search
+        size={15}
+        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+      />
+      <input
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="field h-10 pl-9 pr-3 text-[14px]"
+      />
     </div>
   )
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <p className="empty">{children}</p>
-}
-
-export function Progress({ value, tone }: { value: number; tone?: 'brand' | 'positive' | 'warning' }) {
+export function Select<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+}: {
+  value: T
+  onChange: (next: T) => void
+  options: readonly T[] | readonly { value: T; label: string }[]
+  label: string
+}) {
+  const items = options.map((option) =>
+    typeof option === 'string' ? { value: option, label: option } : option,
+  )
   return (
-    <span className="progress" aria-hidden>
-      <span className={tone ?? 'brand'} style={{ width: `${Math.max(2, Math.min(100, value))}%` }} />
-    </span>
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value as T)}
+      className="field h-10 w-auto min-w-[140px] py-0 pr-8 text-[14px]"
+    >
+      {items.map((item) => (
+        <option key={item.value} value={item.value}>
+          {item.label}
+        </option>
+      ))}
+    </select>
   )
 }
 
-/* ------------------------------------------------------------------ charts */
+export function Progress({
+  value,
+  tone = 'brand',
+}: {
+  value: number
+  tone?: 'brand' | 'positive' | 'warning'
+}) {
+  const barTone =
+    tone === 'positive' ? 'bg-positive' : tone === 'warning' ? 'bg-warning' : 'bg-brand'
+  const clamped = Math.max(0, Math.min(100, value))
+  return (
+    <div className="h-2 w-full overflow-hidden rounded-full bg-surface-3">
+      <div
+        className={`h-full rounded-full transition-[width] duration-300 ${barTone}`}
+        style={{ width: `${clamped}%` }}
+      />
+    </div>
+  )
+}
+
+export function Sparkline({
+  values,
+  tone = 'brand',
+}: {
+  values: number[]
+  tone?: 'brand' | 'positive' | 'warning'
+}) {
+  if (!values.length) return null
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const span = max - min || 1
+  const points = values
+    .map((val, index) => {
+      const x = (index / Math.max(1, values.length - 1)) * 100
+      const y = 26 - ((val - min) / span) * 22
+      return `${x.toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(' ')
+  const stroke =
+    tone === 'positive'
+      ? 'var(--positive)'
+      : tone === 'warning'
+        ? 'var(--warning)'
+        : 'var(--brand)'
+  return (
+    <svg viewBox="0 0 100 28" className="h-7 w-full overflow-visible" aria-hidden>
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+      />
+    </svg>
+  )
+}
 
 export function Bars({ points }: { points: DayPoint[] }) {
-  const max = Math.max(...points.map(point => point.attempts), 1)
-  const total = points.reduce((sum, point) => sum + point.attempts, 0)
+  const max = Math.max(1, ...points.map((p) => p.attempts))
   return (
-    <div className="bars" role="img" aria-label={`Practice attempts over the last ${points.length} days, ${number(total)} in total`}>
-      {points.map(point => {
-        const height = Math.max(4, Math.round((point.attempts / max) * 100))
+    <div
+      className="flex h-44 items-end gap-1.5 pt-4"
+      role="img"
+      aria-label="Daily practice attempts chart"
+    >
+      {points.map((point) => {
+        const pct = Math.max(8, Math.round((point.attempts / max) * 100))
         return (
-          <div className="bar-slot" key={point.date}>
-            <div className="bar" style={{ height: `${height}%` }}>
-              <span className="bar-tip">{number(point.attempts)} · {formatDate(point.date)}</span>
-            </div>
+          <div
+            key={point.date}
+            className="group relative flex h-full flex-1 flex-col justify-end"
+            title={`${formatDate(point.date)}: ${number(point.attempts)} attempts · ${point.learners} active learners`}
+          >
+            <div
+              className="w-full rounded-t-md bg-brand/80 transition group-hover:bg-brand"
+              style={{ height: `${pct}%` }}
+            />
           </div>
         )
       })}
@@ -189,20 +328,136 @@ export function Bars({ points }: { points: DayPoint[] }) {
   )
 }
 
-export function Sparkline({ values, tone = 'brand' }: { values: number[]; tone?: 'brand' | 'positive' | 'warning' }) {
-  const max = Math.max(...values)
-  const min = Math.min(...values)
-  const span = max - min || 1
-  const points = values
-    .map((value, index) => {
-      const x = (index / Math.max(values.length - 1, 1)) * 100
-      const y = 30 - ((value - min) / span) * 26
-      return `${x.toFixed(2)},${y.toFixed(2)}`
-    })
-    .join(' ')
+export function Drawer({
+  title,
+  subtitle,
+  onClose,
+  children,
+  footer,
+  wide = false,
+}: {
+  title: string
+  subtitle?: string
+  onClose: () => void
+  children: ReactNode
+  footer?: ReactNode
+  wide?: boolean
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [onClose])
+
   return (
-    <svg className={`sparkline ${tone}`} viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden focusable="false">
-      <polyline points={points} fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
+      <button
+        type="button"
+        className="animate-fade fixed inset-0 bg-black/60 backdrop-blur-[2px]"
+        aria-label="Close panel"
+        onClick={onClose}
+      />
+      <div
+        className={`animate-pop relative z-10 flex h-full w-full flex-col border-l border-line bg-surface shadow-[var(--shadow-pop)] ${
+          wide ? 'max-w-3xl' : 'max-w-xl'
+        }`}
+      >
+        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+          <div>
+            <h2 className="font-display text-[19px] font-semibold text-ink">{title}</h2>
+            {subtitle ? <p className="mt-0.5 text-[13.5px] text-muted">{subtitle}</p> : null}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-ink"
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        {footer ? (
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2/60 px-5 py-3.5 sm:px-6">
+            {footer}
+          </footer>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+export function Modal({
+  title,
+  subtitle,
+  onClose,
+  children,
+  footer,
+  maxWidth = 'max-w-xl',
+}: {
+  title: string
+  subtitle?: string
+  onClose: () => void
+  children: ReactNode
+  footer?: ReactNode
+  maxWidth?: string
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [onClose])
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <button
+        type="button"
+        className="animate-fade fixed inset-0 bg-black/60 backdrop-blur-[2px]"
+        aria-label="Close modal"
+        onClick={onClose}
+      />
+      <div
+        className={`animate-pop relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-pop)] ${maxWidth}`}
+      >
+        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+          <div>
+            <h2 className="font-display text-[19px] font-semibold text-ink">{title}</h2>
+            {subtitle ? <p className="mt-0.5 text-[13.5px] text-muted">{subtitle}</p> : null}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-ink"
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        {footer ? (
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2/60 px-5 py-3.5 sm:px-6">
+            {footer}
+          </footer>
+        ) : null}
+      </div>
+    </div>
   )
 }

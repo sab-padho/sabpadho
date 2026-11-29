@@ -1,57 +1,100 @@
 import { useMemo, useState } from 'react'
-import { Download } from 'lucide-react'
+import { Download, Shield } from 'lucide-react'
+import { ROLE_DEFINITIONS, type AdminRole } from '../rbac'
 import { useAdmin } from '../store'
-import { PageHeader, SearchInput, downloadCsv, formatDate, relativeTime, useToast } from '../ui'
+import {
+  Badge,
+  PageHeader,
+  SearchInput,
+  downloadCsv,
+  formatDate,
+  relativeTime,
+  useToast,
+} from '../ui'
 
 export function ActivityPage() {
   const { data } = useAdmin()
   const notify = useToast()
   const [query, setQuery] = useState('')
 
-  const rows = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return data.activity.filter(entry =>
-      !needle || `${entry.actor} ${entry.action} ${entry.target}`.toLowerCase().includes(needle),
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    if (!term) return data.activity
+    return data.activity.filter(
+      (item) =>
+        item.actor.toLowerCase().includes(term) ||
+        item.action.toLowerCase().includes(term) ||
+        item.target.toLowerCase().includes(term),
     )
   }, [data.activity, query])
 
-  const actors = Array.from(new Set(data.activity.map(entry => entry.actor)))
-
   function exportCsv() {
-    downloadCsv('sabpadho-activity.csv', [
-      ['When', 'Actor', 'Action', 'Target'],
-      ...rows.map(entry => [formatDate(entry.at), entry.actor, entry.action, entry.target]),
+    downloadCsv('sabpadho-audit-log.csv', [
+      ['Timestamp', 'Actor', 'Role', 'Action', 'Target'],
+      ...filtered.map((e) => [e.at, e.actor, e.actorRole ?? 'staff', e.action, e.target]),
     ])
-    notify(`Exported ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`)
+    notify('Exported security & curriculum audit log')
   }
 
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
-        eyebrow="ADMIN PORTAL"
-        title="Activity"
-        description={`${data.activity.length} recent changes by ${actors.length} staff account${actors.length === 1 ? '' : 's'}`}
-        actions={<button className="button secondary" onClick={exportCsv}><Download size={16} />Export CSV</button>}
+        eyebrow="COMPLIANCE & GOVERNANCE"
+        title="Security & Audit Log"
+        description="Chronological trail of every curriculum edit, Razorpay configuration update, learner moderation, and RBAC event."
+        actions={
+          <button type="button" onClick={exportCsv} className="btn btn-secondary btn-sm">
+            <Download size={14} /> Export Audit CSV
+          </button>
+        }
       />
 
-      <section className="panel table-panel">
-        <div className="toolbar">
-          <SearchInput value={query} onChange={setQuery} placeholder="Search action, target or staff" />
+      <div className="card p-4">
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Filter by @actor, action, or curriculum target…"
+        />
+      </div>
+
+      <section className="card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Actor</th>
+                <th>Role</th>
+                <th>Action</th>
+                <th>Target</th>
+                <th>When</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((entry) => {
+                const roleDef =
+                  entry.actorRole && ROLE_DEFINITIONS[entry.actorRole as AdminRole]
+                    ? ROLE_DEFINITIONS[entry.actorRole as AdminRole]
+                    : null
+                return (
+                  <tr key={entry.id}>
+                    <td className="font-mono font-semibold text-ink">@{entry.actor}</td>
+                    <td>
+                      <Badge tone={roleDef?.tone ?? 'neutral'}>
+                        <Shield size={11} /> {roleDef?.label ?? (entry.actorRole || 'Admin')}
+                      </Badge>
+                    </td>
+                    <td className="text-ink-soft">{entry.action}</td>
+                    <td className="font-medium text-ink">{entry.target}</td>
+                    <td className="text-[12.5px] text-muted" title={formatDate(entry.at)}>
+                      {relativeTime(entry.at)}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         </div>
-        <ol className="timeline">
-          {rows.map(entry => (
-            <li key={entry.id}>
-              <span className="avatar">{entry.actor.slice(0, 1).toUpperCase()}</span>
-              <div className="timeline-body">
-                <p><strong>{entry.actor}</strong> {entry.action} <em>{entry.target}</em></p>
-                <small title={formatDate(entry.at)}>{relativeTime(entry.at)}</small>
-              </div>
-            </li>
-          ))}
-        </ol>
-        {!rows.length && <p className="empty">No activity matches that search.</p>}
-        <footer className="table-foot">Portal actions are appended here and kept in this browser only.</footer>
       </section>
-    </>
+    </div>
   )
 }

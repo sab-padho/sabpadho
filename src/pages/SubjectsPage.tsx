@@ -233,7 +233,7 @@ export function SubjectsPage() {
           {isSignedIn
             ? copy.library.sprintCta
             : lang === 'hi'
-              ? 'निःशुल्क साइन अप करें'
+              ? 'साइन अप करें'
               : 'Sign up & choose exam'}{' '}
           <ArrowRight size={15} />
         </ButtonLink>

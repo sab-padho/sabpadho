@@ -53,8 +53,8 @@ export function PublicMocks() {
             {isSignedIn
               ? copy.pmocks.intro
               : lang === 'hi'
-                ? 'SSC CGL, CHSL, GD, Railways और Banking के पैटर्न पर टाइम्ड मॉक टेस्ट। निःशुल्क साइन अप कर अपनी परीक्षा चुनें और मॉक देना शुरू करें।'
-                : 'Timed mock rehearsals across SSC CGL, CHSL, GD, Railways, and Banking. Sign up for free and pick your exam preference to unlock all papers.'}
+                ? 'SSC CGL, CHSL, GD, Railways और Banking के पैटर्न पर टाइम्ड मॉक टेस्ट। साइन अप कर अपनी परीक्षा चुनें और मॉक देना शुरू करें।'
+                : 'Timed mock rehearsals across SSC CGL, CHSL, GD, Railways, and Banking. Sign up and pick your exam preference to unlock all papers.'}
           </p>
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -129,7 +129,7 @@ export function PublicMocks() {
                       to={`/signup?exam=${encodeURIComponent(paper.exam)}`}
                       state={{
                         from: `/app/mocks/${paper.id}/instructions`,
-                        reason: `Sign up for free and select ${paper.exam} to start "${paper.title}".`,
+                        reason: `Sign up and select ${paper.exam} to start "${paper.title}".`,
                       }}
                       size="sm"
                     >
@@ -209,7 +209,7 @@ export function PublicMocks() {
                   : 'Pick SSC CGL, CHSL, GD, Railways, or Banking at signup so your mock feed stays clutter-free.'}
               </p>
               <ButtonLink to="/signup" size="sm" className="mt-3 w-full">
-                {lang === 'hi' ? 'निःशुल्क साइन अप' : 'Sign up free'} <ArrowRight size={13} />
+                {lang === 'hi' ? 'साइन अप करें' : 'Sign up'} <ArrowRight size={13} />
               </ButtonLink>
             </div>
           ) : null}

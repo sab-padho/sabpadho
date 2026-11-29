@@ -10,6 +10,7 @@ import {
   Flame,
   FolderArchive,
   Home,
+  KeyRound,
   Menu,
   PenLine,
   RotateCcw,
@@ -73,8 +74,9 @@ function pageTitle(pathname: string, copy: ReturnType<typeof useCopy>) {
 export function AppShell() {
   const { pathname } = useLocation()
   const copy = useCopy()
+  const { lang } = useLang()
   const { isPlayableMock } = useCatalog()
-  const { user, preferredExam } = useAuth()
+  const { user, preferredExam, openPasswordModal } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
@@ -151,6 +153,25 @@ export function AppShell() {
             inExamHall ? 'pb-8' : 'pb-24 lg:pb-12',
           )}
         >
+          {!inExamHall && user && !user.passwordSet ? (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand-soft/60 px-4 py-2.5 text-[12.5px]">
+              <div className="flex items-center gap-2 text-ink">
+                <KeyRound size={15} className="shrink-0 text-brand" />
+                <span>
+                  {lang === 'hi'
+                    ? `अपने यूज़रनेम "${user.username}" के लिए पासवर्ड सेट करें ताकि आप यूज़रनेम व पासवर्ड से भी लॉग इन कर सकें।`
+                    : `Set your account password for username "${user.username}" so you can also sign in with username & password.`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => openPasswordModal('setup')}
+                className="btn btn-primary btn-sm shrink-0"
+              >
+                {lang === 'hi' ? 'पासवर्ड सेट करें' : 'Set password'}
+              </button>
+            </div>
+          ) : null}
           <Outlet />
         </main>
       </div>
@@ -295,7 +316,10 @@ function DesktopSidebar() {
           <Avatar initials={initials} size={32} />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[13px] font-medium text-rail-ink">{displayName}</span>
-            <span className="block truncate text-[11px] text-rail-muted">{examInfo.targetDisplay}</span>
+            <span className="block truncate text-[11px] text-rail-muted">
+              {user?.username ? `@${user.username} · ` : ''}
+              {examInfo.targetDisplay}
+            </span>
           </span>
           <ChevronRight size={14} className="text-rail-muted" />
         </Link>

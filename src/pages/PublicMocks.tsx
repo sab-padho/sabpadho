@@ -16,7 +16,10 @@ const filters: Array<'All' | MockKind> = ['All', 'Full length', 'Mini', 'Section
 export function PublicMocks() {
   const copy = useCopy()
   const { lang } = useLang()
-  usePageTitle(copy.pmocks.title)
+  usePageTitle(
+    copy.pmocks.title,
+    'Attempt timed full-length, sectional, and mini mock tests for SSC CGL, SSC CHSL, SSC GD, Railways, and Banking with official +2 / −0.5 marking and bilingual explanations.',
+  )
   const { mockPapers } = useCatalog()
   const { email, preferredExam } = useAuth()
   const isSignedIn = Boolean(email)

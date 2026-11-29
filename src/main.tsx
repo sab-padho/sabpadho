@@ -8,6 +8,9 @@ import { LangProvider } from './lib/lang'
 import { ToastProvider } from './lib/toast'
 import { AuthProvider } from './lib/auth'
 import { CatalogProvider } from './lib/catalog'
+import { registerServiceWorker } from './lib/pwa'
+
+registerServiceWorker()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

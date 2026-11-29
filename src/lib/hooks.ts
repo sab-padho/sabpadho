@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { useSeo } from './seo'
 
 export function useLocalStorage<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => {
@@ -29,10 +30,8 @@ export function useLocalStorage<T>(key: string, initial: T) {
   return [value, update] as const
 }
 
-export function usePageTitle(title?: string) {
-  useEffect(() => {
-    document.title = title ? `${title} · SabPadho` : 'SabPadho: Sab padho, sab badho.'
-  }, [title])
+export function usePageTitle(title?: string, description?: string) {
+  useSeo({ title, description })
 }
 
 export function useScrollToTop() {

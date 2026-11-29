@@ -16,7 +16,10 @@ import type { Subject } from '../data/subjects'
 export function SubjectsPage() {
   const copy = useCopy()
   const { lang } = useLang()
-  usePageTitle(copy.library.title)
+  usePageTitle(
+    copy.library.title,
+    'Explore Quantitative Aptitude, Reasoning, English, General Awareness, and Hindi chapters with worked examples and bilingual practice sprints for SSC, Railways, and Banking exams.',
+  )
   const { subjects, questionsForSubject, isChapterFree, partitionSubjectsByExam } = useCatalog()
   const { email, preferredExam, setPreferredExam } = useAuth()
   const { notify } = useToast()

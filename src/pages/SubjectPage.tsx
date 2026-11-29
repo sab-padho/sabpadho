@@ -5,7 +5,7 @@ import { useCatalog } from '../lib/catalog'
 import { useAuth } from '../lib/auth'
 import { tintTile } from '../components/subject-tint'
 import { cn } from '../lib/utils'
-import { usePageTitle } from '../lib/hooks'
+import { useSeo } from '../lib/seo'
 import { NotFound } from './NotFound'
 import { sectionName, subjectShortByLabel, useCopy } from '../lib/ui-copy'
 import { useLang } from '../lib/lang'
@@ -19,7 +19,28 @@ export function SubjectPage() {
   const isSignedIn = Boolean(email)
   const subject = findSubject(subjectSlug)
 
-  usePageTitle(subject ? (lang === 'hi' ? subject.name.hi : subject.name.en) : copy.subjectPage.fallback)
+  useSeo({
+    title: subject ? (lang === 'hi' ? subject.name.hi : subject.name.en) : copy.subjectPage.fallback,
+    description: subject
+      ? `${subject.name.en} (${subject.name.hi}) syllabus, chapter primers, worked examples, and topic sprints on SabPadho. ${subject.description}`
+      : undefined,
+    canonicalPath: subject ? `/subjects/${subject.slug}` : undefined,
+    noIndex: !subject,
+    jsonLd: subject
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'Course',
+          name: `${subject.name.en} — SabPadho`,
+          description: subject.description,
+          inLanguage: ['en', 'hi'],
+          provider: {
+            '@type': 'EducationalOrganization',
+            name: 'SabPadho',
+            url: 'https://sabpadho.in/',
+          },
+        }
+      : undefined,
+  })
 
   if (!subject) return <NotFound />
 

@@ -21,7 +21,10 @@ const journeyIcons = [BookOpen, PenLine, Timer, RotateCcw]
 export function HowItWorks() {
   const copy = useCopy()
   const { email } = useAuth()
-  usePageTitle(copy.how.title)
+  usePageTitle(
+    copy.how.title,
+    'Learn how SabPadho structures exam preparation through chapter primers, topic sprints, timed mock tests, official marking schemes, and spaced revision.',
+  )
 
   return (
     <div className="pb-16">

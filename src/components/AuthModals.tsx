@@ -611,11 +611,11 @@ function SetPasswordDialog() {
       description={
         isSetup
           ? lang === 'hi'
-            ? 'पासवर्ड सेट करने के बाद आप Google या अपने यूज़रनेम और पासवर्ड दोनों से लॉग इन कर सकेंगे। यदि अभी छोड़ते हैं, तो अगली बार फिर पूछा जाएगा।'
-            : 'Set a password for SabPadho’s password directory so you can log in with either Google or your username and password. If skipped now, you will be prompted again next time.'
+            ? 'पासवर्ड सेट करें ताकि आप Google के अलावा अपने यूज़रनेम और पासवर्ड से भी साइन इन कर सकें।'
+            : 'Create a password so you can also sign in using your username and password.'
           : lang === 'hi'
-            ? 'अपने यूज़रनेम लॉगिन के लिए नया पासवर्ड चुनें।'
-            : 'Choose a new password for signing in with your SabPadho username.'
+            ? 'अपने खाते के लिए नया पासवर्ड चुनें।'
+            : 'Choose a new password for your account.'
       }
       width="max-w-md"
     >
@@ -623,7 +623,7 @@ function SetPasswordDialog() {
         <div className="flex items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand-soft/50 px-3.5 py-2.5">
           <div className="min-w-0">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
-              {lang === 'hi' ? 'आपका यूज़रनेम' : 'Your username'}
+              {lang === 'hi' ? 'आपका यूज़रनेम' : 'Username'}
             </p>
             <p className="truncate font-display text-[15px] font-semibold text-brand-ink">
               {user.username}
@@ -632,13 +632,7 @@ function SetPasswordDialog() {
           </div>
           <Badge tone="brand">
             <KeyRound size={11} />
-            {isSetup
-              ? lang === 'hi'
-                ? 'पहली बार सेटअप'
-                : 'First-time setup'
-              : lang === 'hi'
-                ? 'सक्रिय'
-                : 'Directory'}
+            {lang === 'hi' ? 'खाता' : 'Account'}
           </Badge>
         </div>
 

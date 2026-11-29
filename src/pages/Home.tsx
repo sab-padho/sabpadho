@@ -5,13 +5,17 @@ import { tintTile } from '../components/subject-tint'
 import { EXAM_OPTIONS } from '../data/exams'
 import { useAuth } from '../lib/auth'
 import { useCatalog } from '../lib/catalog'
-import { usePageTitle } from '../lib/hooks'
+import { useSeo } from '../lib/seo'
 import { useLang } from '../lib/lang'
 import { subjectTagline, useCopy } from '../lib/ui-copy'
 import { cn } from '../lib/utils'
 
 export function Home() {
-  usePageTitle()
+  useSeo({
+    canonicalPath: '/',
+    description:
+      'Focused bilingual exam preparation for SSC CGL, CHSL, GD, Railways, and Banking: chapter primers, short topic sprints with worked solutions, timed mock tests, and spaced revision in English & हिंदी.',
+  })
   const copy = useCopy()
   const { lang } = useLang()
   const { email, preferredExam } = useAuth()

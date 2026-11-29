@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Allow: /subjects
+Allow: /mocks
+Allow: /how-it-works
+Allow: /privacy
+Allow: /terms
+Allow: /signin
+Allow: /signup
+Disallow: /app/
+Disallow: /api/
+
+Sitemap: https://sabpadho.in/sitemap.xml

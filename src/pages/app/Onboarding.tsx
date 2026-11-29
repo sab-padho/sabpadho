@@ -5,10 +5,9 @@ import { Badge, Button, SectionLabel } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
+import { markPrepSetupComplete } from '../../lib/onboarding'
 import { useToast } from '../../lib/toast'
 import { cn } from '../../lib/utils'
-
-const ONBOARDING_KEY = 'sabpadho-onboarding-v1'
 
 const STAGE_OPTIONS = [
   {
@@ -76,20 +75,12 @@ export function Onboarding() {
       if (studyLang === 'en' || studyLang === 'hi') {
         setLang(studyLang)
       }
-      try {
-        localStorage.setItem(
-          ONBOARDING_KEY,
-          JSON.stringify({
-            exam: preferredExam,
-            stage,
-            dailyTime,
-            studyLang,
-            completedAt: new Date().toISOString(),
-          }),
-        )
-      } catch {
-        /* ignore storage errors */
-      }
+      markPrepSetupComplete(user?.username, {
+        exam: preferredExam,
+        stage,
+        dailyTime,
+        studyLang,
+      })
       notify(
         lang === 'hi'
           ? `आपका ${preferredExam} अध्ययन डेस्क तैयार है!`

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useScrollToTop } from './lib/hooks'
 import { useAuth } from './lib/auth'
+import { usePrepSetupComplete } from './lib/onboarding'
 import type { ReactNode } from 'react'
 import { MarketingLayout } from './components/MarketingLayout'
 import { AppShell } from './components/AppShell'
@@ -27,6 +28,7 @@ import { Revision } from './pages/app/Revision'
 import { Shelf } from './pages/app/Shelf'
 import { Progress } from './pages/app/Progress'
 import { SettingsPage } from './pages/app/SettingsPage'
+import { ProfilePage } from './pages/app/ProfilePage'
 import { Onboarding } from './pages/app/Onboarding'
 
 export function App() {
@@ -73,6 +75,7 @@ export function App() {
           <Route path="shelf" element={<Shelf />} />
           <Route path="progress" element={<Progress />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="profile" element={<ProfilePage />} />
           <Route path="onboarding" element={<Onboarding />} />
         </Route>
 
@@ -84,8 +87,12 @@ export function App() {
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { email } = useAuth()
+  const { email, username } = useAuth()
+  const setupDone = usePrepSetupComplete(username)
   const location = useLocation()
   if (!email) return <Navigate to="/signup" replace state={{ from: location.pathname }} />
+  if (!setupDone && location.pathname !== '/app/onboarding') {
+    return <Navigate to="/app/onboarding" replace />
+  }
   return <>{children}</>
 }

@@ -77,7 +77,7 @@ export function AppShell() {
   const copy = useCopy()
   const { lang } = useLang()
   const { isPlayableMock } = useCatalog()
-  const { user, username, openPasswordModal } = useAuth()
+  const { user, username, preferredExam, openPasswordModal } = useAuth()
   const setupDone = usePrepSetupComplete(username)
   const [menuOpen, setMenuOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage(
@@ -114,7 +114,7 @@ export function AppShell() {
       <div
         className={cn(
           'transition-[padding-left] duration-200 ease-out',
-          showSidebar && (sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[244px]'),
+          showSidebar && (sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[256px]'),
         )}
       >
         <div
@@ -123,9 +123,14 @@ export function AppShell() {
             inExamHall && 'hidden',
           )}
         >
-          <div className="flex h-14 items-center gap-2.5 px-4 lg:h-16 lg:gap-3 lg:px-6">
+          <div className="flex h-14 items-center gap-2 px-4 lg:h-16 lg:gap-3 lg:px-6">
             {inSetupMode ? (
-              <Logo size="sm" to="/app/onboarding" />
+              <div className="flex min-w-0 items-center gap-2">
+                <Logo size="sm" to="/app/onboarding" className="shrink-0" />
+                <span className="shrink-0 rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-brand-ink">
+                  {preferredExam}
+                </span>
+              </div>
             ) : (
               <>
                 {showSidebar ? (
@@ -140,7 +145,12 @@ export function AppShell() {
                   </button>
                 ) : null}
 
-                <Logo size="sm" to="/app" className="lg:hidden" />
+                <div className="flex min-w-0 items-center gap-2 lg:hidden">
+                  <Logo size="sm" to="/app" className="shrink-0" />
+                  <span className="shrink-0 rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-brand-ink">
+                    {preferredExam}
+                  </span>
+                </div>
 
                 <div className="hidden items-center gap-2 text-[14px] lg:flex">
                   {sidebarCollapsed ? (
@@ -308,6 +318,18 @@ function navLinkClass(active: boolean, collapsed: boolean) {
   )
 }
 
+function SidebarBrandWithExam({ onNavigate }: { onNavigate?: () => void }) {
+  const { preferredExam } = useAuth()
+  return (
+    <div className="flex min-w-0 items-center gap-2" onClick={onNavigate}>
+      <Logo size="sm" tone="rail" to="/app" className="shrink-0" />
+      <span className="shrink-0 rounded-full border border-rail-line bg-white/8 px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-rail-ink">
+        {preferredExam}
+      </span>
+    </div>
+  )
+}
+
 function SidebarNavContent({
   collapsed = false,
   onNavigate,
@@ -318,60 +340,62 @@ function SidebarNavContent({
   const copy = useCopy()
 
   return (
-    <nav className="flex-1 overflow-y-auto px-2.5 py-4" aria-label={copy.a11y.portal}>
-      {!collapsed ? (
-        <p className="px-2.5 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
-          {copy.shell.learn}
-        </p>
-      ) : null}
-      <ul className="space-y-0.5">
-        {learnNav.map((item) => {
-          const label = copy.nav[item.label]
-          return (
-            <li key={item.to}>
-              <NavLink
-                to={item.to}
-                end={item.end}
-                onClick={onNavigate}
-                title={collapsed ? label : undefined}
-                aria-label={collapsed ? label : undefined}
-                className={({ isActive }) => navLinkClass(isActive, collapsed)}
-              >
-                {({ isActive }) => (
-                  <>
-                    <item.icon
-                      size={16}
-                      className={
-                        isActive ? 'text-rail-ink' : 'text-rail-muted group-hover:text-rail-ink'
-                      }
-                      strokeWidth={1.9}
-                    />
-                    {!collapsed ? (
-                      <>
-                        <span className="flex-1 truncate">{label}</span>
-                        {item.badge ? (
-                          <span
-                            className={cn(
-                              'num rounded-md px-1.5 py-0.5 text-[12px] font-medium',
-                              isActive ? 'bg-white/15 text-rail-ink' : 'bg-white/8 text-rail-muted',
-                            )}
-                          >
-                            {item.badge}
-                          </span>
-                        ) : null}
-                      </>
-                    ) : item.badge ? (
-                      <span className="absolute right-2.5 top-2 h-1.5 w-1.5 rounded-full bg-rail-ink/80" />
-                    ) : null}
-                  </>
-                )}
-              </NavLink>
-            </li>
-          )
-        })}
-      </ul>
+    <nav className="flex flex-1 flex-col overflow-y-auto px-2.5 py-4" aria-label={copy.a11y.portal}>
+      <div>
+        {!collapsed ? (
+          <p className="px-2.5 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
+            {copy.shell.learn}
+          </p>
+        ) : null}
+        <ul className="space-y-0.5">
+          {learnNav.map((item) => {
+            const label = copy.nav[item.label]
+            return (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  end={item.end}
+                  onClick={onNavigate}
+                  title={collapsed ? label : undefined}
+                  aria-label={collapsed ? label : undefined}
+                  className={({ isActive }) => navLinkClass(isActive, collapsed)}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <item.icon
+                        size={16}
+                        className={
+                          isActive ? 'text-rail-ink' : 'text-rail-muted group-hover:text-rail-ink'
+                        }
+                        strokeWidth={1.9}
+                      />
+                      {!collapsed ? (
+                        <>
+                          <span className="flex-1 truncate">{label}</span>
+                          {item.badge ? (
+                            <span
+                              className={cn(
+                                'num rounded-md px-1.5 py-0.5 text-[12px] font-medium',
+                                isActive ? 'bg-white/15 text-rail-ink' : 'bg-white/8 text-rail-muted',
+                              )}
+                            >
+                              {item.badge}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : item.badge ? (
+                        <span className="absolute right-2.5 top-2 h-1.5 w-1.5 rounded-full bg-rail-ink/80" />
+                      ) : null}
+                    </>
+                  )}
+                </NavLink>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
 
-      <div className={cn(collapsed ? 'mt-3 border-t border-rail-line pt-3' : 'mt-6')}>
+      <div className="mt-auto border-t border-rail-line/70 pt-3">
         {!collapsed ? (
           <p className="px-2.5 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
             {copy.shell.yourSpace}
@@ -425,13 +449,13 @@ function DesktopSidebar({
     <aside
       className={cn(
         'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-rail-line bg-rail transition-[width] duration-200 ease-out lg:flex',
-        collapsed ? 'w-[68px]' : 'w-[244px]',
+        collapsed ? 'w-[68px]' : 'w-[256px]',
       )}
     >
       <div
         className={cn(
           'flex h-16 items-center border-b border-rail-line/70',
-          collapsed ? 'justify-center px-2' : 'justify-between px-4',
+          collapsed ? 'justify-center px-2' : 'justify-between gap-2 px-3.5',
         )}
       >
         {collapsed ? (
@@ -440,11 +464,11 @@ function DesktopSidebar({
           </Link>
         ) : (
           <>
-            <Logo size="sm" tone="rail" to="/app" />
+            <SidebarBrandWithExam />
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="grid h-7 w-7 place-items-center rounded-lg text-rail-muted transition hover:bg-white/8 hover:text-rail-ink"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-rail-muted transition hover:bg-white/8 hover:text-rail-ink"
               aria-label={lang === 'hi' ? 'साइडबार छोटा करें' : 'Collapse sidebar'}
               title={lang === 'hi' ? 'साइडबार छोटा करें' : 'Collapse sidebar'}
             >
@@ -494,15 +518,13 @@ function MobileSidebar({ onClose }: { onClose: () => void }) {
         aria-label={copy.shell.closeMenu}
       />
 
-      <aside className="animate-slide-in-left relative flex h-full w-[264px] max-w-[82vw] flex-col border-r border-rail-line bg-rail shadow-[var(--shadow-pop)]">
-        <div className="flex h-16 items-center justify-between border-b border-rail-line/70 px-4">
-          <div onClick={onClose}>
-            <Logo size="sm" tone="rail" to="/app" />
-          </div>
+      <aside className="animate-slide-in-left relative flex h-full w-[272px] max-w-[84vw] flex-col border-r border-rail-line bg-rail shadow-[var(--shadow-pop)]">
+        <div className="flex h-16 items-center justify-between gap-2 border-b border-rail-line/70 px-3.5">
+          <SidebarBrandWithExam onNavigate={onClose} />
           <button
             type="button"
             onClick={onClose}
-            className="grid h-8 w-8 place-items-center rounded-lg text-rail-muted transition hover:bg-white/8 hover:text-rail-ink"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-rail-muted transition hover:bg-white/8 hover:text-rail-ink"
             aria-label={copy.shell.closeMenu}
           >
             <X size={17} />

@@ -1,14 +1,71 @@
 {
-  "name": "SabPadho",
+  "id": "/",
+  "name": "SabPadho — Exam Prep, Sprints & Mock Tests",
   "short_name": "SabPadho",
-  "description": "Bilingual SSC CGL & CHSL practice: short topic sprints, mock papers and a revision queue.",
-  "start_url": "/app",
+  "description": "Bilingual exam preparation for SSC CGL, CHSL, GD, Railways & Banking: chapter primers, topic sprints, timed mock tests, and spaced revision in English & हिंदी.",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f5f4fa",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "categories": ["education", "productivity"],
+  "background_color": "#f6f6fa",
   "theme_color": "#5b4585",
   "icons": [
-    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/brand/sabpadho-tile.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "/brand/favicon-64.png",
+      "sizes": "64x64",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/brand/sabpadho-tile.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/sabpadho-tile.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Study desk",
+      "short_name": "Desk",
+      "description": "Open your SabPadho study desk",
+      "url": "/app",
+      "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Topic sprints",
+      "short_name": "Practice",
+      "description": "Start a chapter practice sprint",
+      "url": "/app/practice",
+      "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Mock tests",
+      "short_name": "Mocks",
+      "description": "Browse timed mock papers",
+      "url": "/mocks",
+      "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

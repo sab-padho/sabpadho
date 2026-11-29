@@ -1,20 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import {
-  ArrowRight,
-  Check,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Lock,
-  MonitorSmartphone,
-  Sparkles,
-  User,
-} from 'lucide-react'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowRight, Check, Eye, EyeOff, Lock, Sparkles, User } from 'lucide-react'
 import { GoogleIcon } from '../components/AuthModals'
+import { BrandLockup } from '../components/brand'
 import { Button, SectionLabel } from '../components/ui'
-import { EXAM_OPTIONS, getExamConfig, isValidExam, type ExamId } from '../data/exams'
-import { usePageTitle } from '../lib/hooks'
+import { EXAM_OPTIONS, isValidExam, type ExamId } from '../data/exams'
+import { useSeo } from '../lib/seo'
 import { useAuth } from '../lib/auth'
 import { useLang } from '../lib/lang'
 import { useToast } from '../lib/toast'
@@ -36,13 +27,19 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
     (modeFromQuery === 'signup' || location.pathname === '/signup' ? 'signup' : 'signin')
 
   const [mode, setMode] = useState<'signin' | 'signup'>(defaultMode)
-  usePageTitle(
-    mode === 'signup'
-      ? lang === 'hi'
-        ? 'Google से साइन अप करें'
-        : 'Sign up with Google'
-      : copy.auth.signInTitle,
-  )
+  useSeo({
+    title:
+      mode === 'signup'
+        ? lang === 'hi'
+          ? 'खाता बनाएँ'
+          : 'Sign up'
+        : copy.auth.signInTitle,
+    description:
+      mode === 'signup'
+        ? 'Create your SabPadho account with Google and select your target exam across SSC CGL, CHSL, GD, Railways, and Banking.'
+        : 'Sign in to your SabPadho study desk to continue topic sprints, timed mock tests, and spaced revision.',
+    canonicalPath: mode === 'signup' ? '/signup' : '/signin',
+  })
 
   useEffect(() => {
     if (location.pathname === '/signup') setMode('signup')
@@ -110,114 +107,50 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
     })
   }
 
-  const selectedExamInfo = getExamConfig(preferredExam)
-  const hasAtSign = username.includes('@')
-
   return (
     <div className="container-page py-10 md:py-16">
-      <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-[0.95fr_1.05fr] md:items-start lg:gap-14">
-        {/* LEFT PANEL ON DESKTOP: Info Panel */}
-        <aside className="order-2 md:order-1 md:sticky md:top-24">
-          <div className="rounded-2xl border border-line bg-surface p-6 sm:p-7">
-            <div className="w-fit overflow-hidden rounded-xl border border-line bg-[#0b0f1a]">
-              <img
-                src="/brand/sabpadho-lockup.webp"
-                alt="SabPadho: Sab padho, sab badho."
-                width={640}
-                height={685}
-                className="block w-[168px]"
-              />
-            </div>
+      <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-[0.92fr_1.08fr] md:items-stretch lg:gap-10">
+        {/* LEFT PANEL ON DESKTOP: Simple, centered brand & product info */}
+        <aside className="order-2 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/60 px-6 py-9 text-center md:order-1 sm:px-8">
+          <BrandLockup emblemWidth={90} />
 
-            <h2 className="mt-5 font-display text-[22px] font-semibold leading-snug text-ink sm:text-[24px]">
-              {mode === 'signup'
-                ? lang === 'hi'
-                  ? 'एक Google खाता। आपकी परीक्षा पर पूरा फोकस।'
-                  : 'One Google account. Focused exam prep.'
-                : lang === 'hi'
-                  ? 'अपने अध्ययन डेस्क पर वापस स्वागत है।'
-                  : 'Welcome back to your study desk.'}
-            </h2>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted">
-              {mode === 'signup'
-                ? lang === 'hi'
-                  ? 'Google से साइन अप करें — आपके @gmail.com के पहले वाला हिस्सा आपका यूज़रनेम बन जाता है। पहली बार लॉग इन पर आप अपना पासवर्ड सेट कर सकते हैं।'
-                  : 'Sign up with Google to get your automatic SabPadho username (the part before @gmail.com) and set your password for quick sign-in.'
-                : lang === 'hi'
-                  ? 'Google या अपने यूज़रनेम और पासवर्ड का उपयोग करके जहाँ छोड़ा था वहीं से अभ्यास शुरू करें।'
-                  : 'Sign in with Google or use your SabPadho username and password to continue your sprints, mocks, and revision queue.'}
-            </p>
+          <h2 className="mt-6 max-w-[300px] font-display text-[20px] font-semibold leading-snug text-ink sm:text-[22px]">
+            {lang === 'hi'
+              ? 'आपकी परीक्षा के लिए व्यवस्थित तैयारी।'
+              : 'Focused preparation for your target exam.'}
+          </h2>
 
-            <ul className="mt-5 space-y-3.5 border-t border-line pt-5">
-              {[
-                {
-                  icon: KeyRound,
-                  title:
-                    lang === 'hi'
-                      ? 'स्वचालित यूज़रनेम और पासवर्ड डायरेक्टरी'
-                      : 'Username & password directory',
-                  body:
-                    lang === 'hi'
-                      ? '@gmail.com से पहले का नाम आपका यूज़रनेम होता है; पासवर्ड सेट करने के बाद दोनों तरीकों से लॉग इन करें।'
-                      : 'Your username is the portion before @gmail.com. Set your password once after signup to log in either way.',
-                },
-                {
-                  icon: Check,
-                  title:
-                    lang === 'hi'
-                      ? 'आपकी चुनी हुई परीक्षा का पाठ्यक्रम'
-                      : 'Tailored to your target exam',
-                  body:
-                    lang === 'hi'
-                      ? 'SSC CGL, CHSL, GD, Railways या Banking — केवल चुनी हुई परीक्षा सामने दिखती है।'
-                      : 'SSC CGL, CHSL, GD, Railways, or Banking — your workspace stays focused on one track.',
-                },
-                {
-                  icon: MonitorSmartphone,
-                  title:
-                    lang === 'hi'
-                      ? 'एक खाता · केवल एक सक्रिय डिवाइस'
-                      : 'Single-device account security',
-                  body:
-                    lang === 'hi'
-                      ? 'सुरक्षा के लिए एक खाता एक समय में केवल एक ही डिवाइस पर लॉग इन रह सकता है।'
-                      : 'Each account can only be active on one device at a time to protect your attempts and progress.',
-                },
-              ].map((item) => (
-                <li key={item.title} className="flex gap-3">
-                  <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink">
-                    <item.icon size={13} />
-                  </span>
-                  <div>
-                    <p className="text-[12.5px] font-medium text-ink">{item.title}</p>
-                    <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{item.body}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+          <p className="mt-2.5 max-w-[310px] text-[13px] leading-relaxed text-muted">
+            {lang === 'hi'
+              ? 'अंग्रेज़ी और हिंदी में अध्यायवार अभ्यास, टाइम्ड मॉक टेस्ट और गलतियों का समयबद्ध दोहराव।'
+              : 'Chapter-wise practice sprints, timed mock papers, and spaced revision in English and हिंदी.'}
+          </p>
 
-            <div className="mt-5 rounded-xl border border-line bg-surface-2/60 px-3.5 py-3">
-              <p className="label">
-                {lang === 'hi' ? 'चयनित परीक्षा पैटर्न' : 'Target exam pattern'}
-              </p>
-              <p className="mt-1 text-[13px] font-semibold text-ink">{selectedExamInfo.label}</p>
-              <p className="mt-0.5 text-[11.5px] text-muted">
-                {selectedExamInfo.sectionsCount} sections · {selectedExamInfo.questionsCount} questions ·{' '}
-                {selectedExamInfo.durationMinutes} min
-              </p>
-            </div>
-          </div>
+          <ul className="mt-6 space-y-2 text-left text-[12.5px] text-ink-soft">
+            {[
+              lang === 'hi' ? 'विस्तृत हल के साथ टॉपिक स्प्रिंट' : 'Topic sprints with worked solutions',
+              lang === 'hi' ? 'परीक्षा पैटर्न पर आधारित मॉक टेस्ट' : 'Exam-pattern timed mock tests',
+              lang === 'hi' ? 'गलत प्रश्नों की स्वचालित रिवीज़न सूची' : 'Smart revision queue for missed questions',
+            ].map((point) => (
+              <li key={point} className="flex items-center gap-2">
+                <span className="grid h-4.5 w-4.5 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink">
+                  <Check size={11} />
+                </span>
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
         </aside>
 
-        {/* RIGHT PANEL ON DESKTOP: Login / Signup Forms */}
+        {/* RIGHT PANEL ON DESKTOP: Login / Signup Form */}
         <div className="order-1 md:order-2">
-          <div className="card p-5 sm:p-7">
+          <div className="card flex h-full flex-col justify-center p-6 sm:p-8">
             <div className="flex items-center justify-between gap-3">
               <SectionLabel>
                 {mode === 'signup'
                   ? lang === 'hi'
                     ? 'नया खाता'
-                    : 'Create account'
+                    : 'Get started'
                   : copy.auth.welcome}
               </SectionLabel>
               <div className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5 text-[12px]">
@@ -253,13 +186,13 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
 
             {mode === 'signin' ? (
               <>
-                <h1 className="mt-3 text-[25px] font-semibold leading-tight sm:text-[29px]">
-                  {lang === 'hi' ? 'अपने खाते में साइन इन करें' : 'Sign in to SabPadho'}
+                <h1 className="mt-3 text-[24px] font-semibold leading-tight sm:text-[28px]">
+                  {lang === 'hi' ? 'साइन इन करें' : 'Sign in'}
                 </h1>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
                   {lang === 'hi'
-                    ? 'Google के साथ लॉग इन करें, या अपना यूज़रनेम (@gmail.com से पहले का भाग) और पासवर्ड दर्ज करें।'
-                    : 'Continue with Google, or sign in with your username (the part before @gmail.com) and password.'}
+                    ? 'अपने अध्ययन डेस्क पर जारी रखने के लिए साइन इन करें।'
+                    : 'Sign in to continue to your study desk.'}
                 </p>
 
                 <div className="mt-6">
@@ -271,7 +204,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                   >
                     <GoogleIcon size={18} />
                     <span>
-                      {lang === 'hi' ? 'Google के साथ साइन इन करें' : 'Sign in with Google'}
+                      {lang === 'hi' ? 'Google के साथ जारी रखें' : 'Continue with Google'}
                     </span>
                   </button>
                 </div>
@@ -279,44 +212,35 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                 <div className="my-5 flex items-center gap-3">
                   <div className="h-px flex-1 bg-line" />
                   <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
-                    {lang === 'hi' ? 'या यूज़रनेम से लॉग इन करें' : 'or username & password'}
+                    {lang === 'hi' ? 'या' : 'or'}
                   </span>
                   <div className="h-px flex-1 bg-line" />
                 </div>
 
                 <form onSubmit={handleUsernameSubmit} className="space-y-4">
                   <div>
-                    <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <label htmlFor="signin-username" className="text-[12px] font-medium text-ink-soft">
-                        {lang === 'hi' ? 'यूज़रनेम (Username)' : 'Username'}
-                      </label>
-                      <span className="text-[11px] text-muted">
-                        {lang === 'hi' ? '@gmail.com से पहले का नाम' : 'portion before @gmail.com'}
-                      </span>
-                    </div>
+                    <label
+                      htmlFor="signin-username"
+                      className="mb-1.5 block text-[12px] font-medium text-ink-soft"
+                    >
+                      {lang === 'hi' ? 'यूज़रनेम' : 'Username'}
+                    </label>
                     <div className="relative">
                       <User size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                       <input
                         id="signin-username"
                         type="text"
                         autoComplete="username"
-                        placeholder="e.g. aarav.deshmukh"
+                        placeholder={lang === 'hi' ? 'अपना यूज़रनेम दर्ज करें' : 'Enter your username'}
                         value={username}
                         onChange={(event) => {
                           setUsername(event.target.value)
                           setError(null)
                         }}
-                        className={cn('field pl-9', hasAtSign && 'border-warning')}
+                        className="field pl-9"
                         required
                       />
                     </div>
-                    {hasAtSign ? (
-                      <p className="mt-1 text-[11px] text-warning">
-                        {lang === 'hi'
-                          ? 'ईमेल नहीं — केवल @gmail.com से पहले का यूज़रनेम दर्ज करें।'
-                          : 'Enter only your username (before @gmail.com), not your full email address.'}
-                      </p>
-                    ) : null}
                   </div>
 
                   <div>
@@ -332,7 +256,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                         id="signin-password"
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="current-password"
-                        placeholder="••••••••"
+                        placeholder={lang === 'hi' ? 'अपना पासवर्ड दर्ज करें' : 'Enter your password'}
                         value={password}
                         onChange={(event) => {
                           setPassword(event.target.value)
@@ -367,39 +291,31 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                   </Button>
                 </form>
 
-                <p className="mt-4 rounded-lg border border-line bg-surface-2/60 px-3 py-2 text-[11px] leading-relaxed text-muted">
-                  {lang === 'hi' ? 'डेमो यूज़रनेम:' : 'Demo login:'}{' '}
-                  <strong className="text-ink-soft">test</strong> /{' '}
-                  <strong className="text-ink-soft">test@123</strong>
-                </p>
-
-                <p className="mt-5 text-[12px] text-muted">
-                  {lang === 'hi' ? 'खाता नहीं है?' : 'New to SabPadho?'}{' '}
+                <p className="mt-5 text-[12.5px] text-muted">
+                  {lang === 'hi' ? 'खाता नहीं है?' : 'Don’t have an account?'}{' '}
                   <button
                     type="button"
                     onClick={() => switchMode('signup')}
                     className="link-underline font-medium text-ink-soft"
                   >
-                    {lang === 'hi' ? 'Google से साइन अप करें' : 'Sign up with Google'}
+                    {lang === 'hi' ? 'साइन अप करें' : 'Sign up'}
                   </button>
                 </p>
               </>
             ) : (
               <>
-                <h1 className="mt-3 text-[25px] font-semibold leading-tight sm:text-[29px]">
-                  {lang === 'hi'
-                    ? 'Google के साथ खाता बनाएँ'
-                    : 'Sign up with Google'}
+                <h1 className="mt-3 text-[24px] font-semibold leading-tight sm:text-[28px]">
+                  {lang === 'hi' ? 'अपना खाता बनाएँ' : 'Create your account'}
                 </h1>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
                   {lang === 'hi'
-                    ? 'साइन अप केवल Google (@gmail.com) के माध्यम से होता है। आपका यूज़रनेम स्वतः @gmail.com के पहले वाले हिस्से से बन जाएगा और साइन अप के तुरंत बाद आप अपना पासवर्ड सेट करेंगे।'
-                    : 'New accounts are created exclusively with Google (@gmail.com). Your username is automatically set from the portion before @gmail.com, and you will be prompted to set your account password right after signing up.'}
+                    ? 'अपनी लक्ष्य परीक्षा चुनें और Google के साथ जारी रखें।'
+                    : 'Choose your target exam and continue with Google.'}
                 </p>
 
-                <div className="mt-5">
+                <div className="mt-6">
                   <p className="mb-2 text-[12px] font-medium text-ink-soft">
-                    {lang === 'hi' ? 'अपनी मुख्य परीक्षा चुनें' : 'Select your target exam'}
+                    {lang === 'hi' ? 'लक्ष्य परीक्षा' : 'Target exam'}
                   </p>
                   <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Target exam">
                     {EXAM_OPTIONS.map((exam) => {
@@ -412,7 +328,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                           aria-checked={active}
                           onClick={() => setPreferredExam(exam.id)}
                           className={cn(
-                            'rounded-lg border px-2.5 py-1.5 text-[12px] font-medium transition',
+                            'rounded-lg border px-3 py-1.5 text-[12px] font-medium transition',
                             active
                               ? 'border-brand bg-brand-soft text-brand-ink'
                               : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
@@ -440,34 +356,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                   </button>
                 </div>
 
-                <div className="mt-5 space-y-2 rounded-xl border border-line bg-surface-2/60 p-3.5 text-[12px] leading-relaxed text-muted">
-                  <p className="font-medium text-ink-soft">
-                    {lang === 'hi' ? 'यह कैसे काम करता है:' : 'How your login works:'}
-                  </p>
-                  <p>
-                    1.{' '}
-                    {lang === 'hi' ? (
-                      <>
-                        यदि आपका ईमेल <strong className="text-ink-soft">rahul@gmail.com</strong> है, तो
-                        आपका यूज़रनेम <strong className="text-ink-soft">rahul</strong> होगा।
-                      </>
-                    ) : (
-                      <>
-                        If your Google account is{' '}
-                        <strong className="text-ink-soft">rahul@gmail.com</strong>, your username becomes{' '}
-                        <strong className="text-ink-soft">rahul</strong>.
-                      </>
-                    )}
-                  </p>
-                  <p>
-                    2.{' '}
-                    {lang === 'hi'
-                      ? 'साइन अप के बाद अपना खाता पासवर्ड सेट करें ताकि आप आगे Google या यूज़रनेम व पासवर्ड दोनों से लॉग इन कर सकें।'
-                      : 'Once signed in, set your account password when prompted so you can log in next time with either Google or your username & password.'}
-                  </p>
-                </div>
-
-                <p className="mt-5 text-[12px] text-muted">
+                <p className="mt-6 text-[12.5px] text-muted">
                   {lang === 'hi' ? 'पहले से खाता है?' : 'Already have an account?'}{' '}
                   <button
                     type="button"
@@ -479,6 +368,34 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                 </p>
               </>
             )}
+
+            <p className="mt-5 border-t border-line pt-4 text-[11px] leading-relaxed text-muted">
+              {lang === 'hi' ? (
+                <>
+                  जारी रखकर आप SabPadho की{' '}
+                  <Link to="/terms" className="link-underline text-ink-soft">
+                    सेवा की शर्तों
+                  </Link>{' '}
+                  और{' '}
+                  <Link to="/privacy" className="link-underline text-ink-soft">
+                    गोपनीयता नीति
+                  </Link>{' '}
+                  से सहमत होते हैं।
+                </>
+              ) : (
+                <>
+                  By continuing, you agree to SabPadho’s{' '}
+                  <Link to="/terms" className="link-underline text-ink-soft">
+                    Terms of Service
+                  </Link>{' '}
+                  and{' '}
+                  <Link to="/privacy" className="link-underline text-ink-soft">
+                    Privacy Policy
+                  </Link>
+                  .
+                </>
+              )}
+            </p>
           </div>
         </div>
       </div>

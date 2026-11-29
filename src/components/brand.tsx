@@ -32,6 +32,55 @@ export function LogoMark({ size = 34, className }: { size?: number; className?: 
   )
 }
 
+export function BrandLockup({
+  emblemWidth = 96,
+  className,
+}: {
+  emblemWidth?: number
+  className?: string
+}) {
+  const emblemHeight = Math.round((emblemWidth * 255) / 339)
+  const maskStyle = (url: string) => ({
+    WebkitMaskImage: `url(${url})`,
+    maskImage: `url(${url})`,
+    WebkitMaskSize: 'contain',
+    maskSize: 'contain',
+    WebkitMaskRepeat: 'no-repeat',
+    maskRepeat: 'no-repeat',
+    WebkitMaskPosition: 'center',
+    maskPosition: 'center',
+  })
+
+  return (
+    <div className={cn('flex flex-col items-center text-center select-none', className)}>
+      <div
+        className="relative"
+        style={{ width: emblemWidth, height: emblemHeight }}
+        aria-hidden="true"
+      >
+        <span
+          className="absolute inset-0 bg-brand transition-colors"
+          style={maskStyle('/brand/logo-mask-primary.png')}
+        />
+        <span
+          className="absolute inset-0 bg-gold transition-colors"
+          style={maskStyle('/brand/logo-mask-accent.png')}
+        />
+      </div>
+
+      <span className="mt-2.5 font-display text-[22px] font-bold leading-none tracking-[-0.03em] text-ink">
+        Sab<span className="text-brand">Padho</span>
+      </span>
+
+      <span className="mt-1.5 inline-flex items-center gap-2 text-[11px] font-medium tracking-[0.02em] text-muted">
+        <span className="h-px w-4 bg-line-strong" aria-hidden="true" />
+        Sab padho, sab badho.
+        <span className="h-px w-4 bg-line-strong" aria-hidden="true" />
+      </span>
+    </div>
+  )
+}
+
 export function Logo({
   size = 'md',
   withTagline = false,

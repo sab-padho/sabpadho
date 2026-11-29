@@ -5,7 +5,7 @@ import { useCatalog } from '../lib/catalog'
 import { useAuth } from '../lib/auth'
 import { tintTile } from '../components/subject-tint'
 import { cn } from '../lib/utils'
-import { usePageTitle } from '../lib/hooks'
+import { useSeo } from '../lib/seo'
 import { useLang } from '../lib/lang'
 import { NotFound } from './NotFound'
 import { subjectShortByLabel, useCopy } from '../lib/ui-copy'
@@ -18,7 +18,30 @@ export function ChapterPrimer() {
   const isSignedIn = Boolean(email)
   const found = findChapter(subjectSlug, chapterSlug)
   const { lang } = useLang()
-  usePageTitle(found ? (lang === 'hi' ? found.chapter.title.hi : found.chapter.title.en) : copy.primerPage.fallback)
+
+  useSeo({
+    title: found ? (lang === 'hi' ? found.chapter.title.hi : found.chapter.title.en) : copy.primerPage.fallback,
+    description: found
+      ? `${found.chapter.title.en} (${found.chapter.title.hi}) in ${found.subject.name.en}: ${found.chapter.blurb}`
+      : undefined,
+    canonicalPath: found ? `/subjects/${found.subject.slug}/${found.chapter.slug}` : undefined,
+    ogType: 'article',
+    noIndex: !found,
+    jsonLd: found
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'LearningResource',
+          name: `${found.chapter.title.en} · ${found.subject.name.en}`,
+          description: found.chapter.blurb,
+          educationalLevel: 'Competitive Examination Preparation',
+          inLanguage: ['en', 'hi'],
+          isPartOf: {
+            '@type': 'Course',
+            name: found.subject.name.en,
+          },
+        }
+      : undefined,
+  })
 
   if (!found) return <NotFound />
   const { subject, chapter } = found

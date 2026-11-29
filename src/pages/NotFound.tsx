@@ -2,12 +2,12 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { ButtonLink } from '../components/ui'
 import { Logo } from '../components/brand'
-import { usePageTitle } from '../lib/hooks'
+import { useSeo } from '../lib/seo'
 import { useCopy } from '../lib/ui-copy'
 
 export function NotFound() {
   const copy = useCopy()
-  usePageTitle(copy.notFound.title)
+  useSeo({ title: copy.notFound.title, noIndex: true })
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas">

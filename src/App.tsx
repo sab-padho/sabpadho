@@ -13,6 +13,8 @@ import { ChapterPrimer } from './pages/ChapterPrimer'
 import { PublicMocks } from './pages/PublicMocks'
 import { HowItWorks } from './pages/HowItWorks'
 import { SignIn } from './pages/SignIn'
+import { PrivacyPage } from './pages/PrivacyPage'
+import { TermsPage } from './pages/TermsPage'
 import { NotFound } from './pages/NotFound'
 import { Dashboard } from './pages/app/Dashboard'
 import { PracticeSetup } from './pages/app/PracticeSetup'
@@ -46,6 +48,10 @@ export function App() {
           <Route path="/how-it-works" element={<HowItWorks />} />
           <Route path="/signin" element={<SignIn />} />
           <Route path="/signup" element={<SignIn initialMode="signup" />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/privacy-policy" element={<Navigate to="/privacy" replace />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
         </Route>
 
         <Route

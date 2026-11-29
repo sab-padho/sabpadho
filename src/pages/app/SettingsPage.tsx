@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Check, Crown, GraduationCap, KeyRound, LogOut, MonitorSmartphone, Trash2 } from 'lucide-react'
+import { ArrowRight, Check, Crown, GraduationCap, KeyRound, LogOut, Trash2 } from 'lucide-react'
 import { Avatar, Badge, Button, SectionLabel, Segmented, Switch } from '../../components/ui'
 import { learner } from '../../data/learner'
 import { EXAM_OPTIONS, getExamConfig } from '../../data/exams'
@@ -18,7 +18,7 @@ export function SettingsPage() {
   const navigate = useNavigate()
   const { resolved, setMode } = useTheme()
   const { notify } = useToast()
-  const { user, preferredExam, setPreferredExam, signOut, deviceLabel, openPasswordModal } = useAuth()
+  const { user, preferredExam, setPreferredExam, signOut, openPasswordModal } = useAuth()
   const examInfo = getExamConfig(preferredExam)
   const [defaultLength, setDefaultLength] = useLocalStorage('sabpadho-default-length', 5)
   const [showExplanation, setShowExplanation] = useLocalStorage('sabpadho-auto-explain', true)
@@ -340,13 +340,6 @@ export function SettingsPage() {
                     ? 'पासवर्ड सेट करें'
                     : 'Set account password'}
               </Button>
-
-              <p className="flex items-center gap-1.5 pt-1 text-[10.5px] text-muted">
-                <MonitorSmartphone size={12} className="shrink-0 text-positive" />
-                <span className="truncate">
-                  {lang === 'hi' ? `सक्रिय डिवाइस: ${deviceLabel}` : `Active device: ${deviceLabel}`}
-                </span>
-              </p>
             </div>
           </div>
 

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ArrowRight, Menu, X } from 'lucide-react'
+import { ArrowRight, Download, Menu, X } from 'lucide-react'
 import { Logo, LangToggle, ThemeToggle } from './brand'
 import { useCopy } from '../lib/ui-copy'
 import { useAuth } from '../lib/auth'
 import { useLang } from '../lib/lang'
+import { usePwaInstall } from '../lib/pwa'
 import { ButtonLink } from './ui'
 import { cn } from '../lib/utils'
 
@@ -33,6 +34,12 @@ export function MarketingLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to content
+      </a>
       <header className="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-md">
         <div className="container-page flex h-16 items-center justify-between gap-3">
           <Logo withTagline />
@@ -133,7 +140,7 @@ export function MarketingLayout() {
         ) : null}
       </header>
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <Outlet />
       </main>
 
@@ -152,6 +159,9 @@ function FooterLink({ to, children }: { to: string; children: React.ReactNode })
 
 export function Footer() {
   const copy = useCopy()
+  const { lang } = useLang()
+  const { canInstall, promptInstall } = usePwaInstall()
+
   return (
     <footer className="mt-20 border-t border-line bg-surface/60">
       <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
@@ -160,10 +170,16 @@ export function Footer() {
           <p className="mt-4 max-w-xs text-[13px] leading-relaxed text-muted">
             {copy.footer.tagline}
           </p>
-          <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] text-muted">
-            <span className="h-1.5 w-1.5 rounded-full bg-positive" />
-            {copy.home.beta}
-          </p>
+          {canInstall ? (
+            <button
+              type="button"
+              onClick={() => void promptInstall()}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-soft transition hover:border-brand/40 hover:text-brand-ink"
+            >
+              <Download size={13} />
+              {lang === 'hi' ? 'ऐप इंस्टॉल करें' : 'Install app'}
+            </button>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-2.5">
@@ -185,20 +201,30 @@ export function Footer() {
         <div className="flex flex-col gap-2.5">
           <p className="label mb-1">{copy.footer.brand}</p>
           <FooterLink to="/how-it-works">{copy.footer.how}</FooterLink>
-          <FooterLink to="/signin">{copy.marketing.signIn}</FooterLink>
+          <FooterLink to="/privacy">
+            {lang === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}
+          </FooterLink>
+          <FooterLink to="/terms">
+            {lang === 'hi' ? 'सेवा की शर्तें' : 'Terms of Service'}
+          </FooterLink>
           <a href="mailto:hello@sabpadho.in" className="text-[13px] text-muted transition hover:text-ink">
             hello@sabpadho.in
           </a>
-          <span className="text-[13px] text-muted">{copy.footer.city}</span>
         </div>
       </div>
 
       <div className="border-t border-line">
         <div className="container-page flex flex-col gap-2 py-5 text-[11.5px] leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>{copy.footer.copyright}</p>
-          <p>
-            {copy.footer.independent}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p>{copy.footer.copyright}</p>
+            <Link to="/privacy" className="hover:text-ink">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-ink">
+              Terms
+            </Link>
+          </div>
+          <p>{copy.footer.independent}</p>
         </div>
       </div>
     </footer>

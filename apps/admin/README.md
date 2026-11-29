@@ -14,4 +14,4 @@ npm run dev        # starts both Learner Portal (:5173) and Admin Console (:5174
 npm run admin:dev  # starts only Admin Console (:5174)
 ```
 
-The dev server uses port `5174`. `npm run admin:build` emits `admin/dist` for a separate admin host; the public site's `npm run build` still writes `dist` at the repo root.
+The dev server uses port `5174`. `npm run admin:build` emits `apps/admin/dist` for a separate admin host; `npm run web:build` emits `apps/web/dist`, and `npm run build` builds both apps.

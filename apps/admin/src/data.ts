@@ -1,7 +1,7 @@
-import { EXAM_OPTIONS } from '../../src/data/exams'
-import { subjects as learnerSeedSubjects } from '../../src/data/subjects'
-import { questionBank as learnerSeedQuestions } from '../../src/data/questions'
-import { mockPapers as learnerSeedMocks, type MockKind, type MockSection, type MockStatus } from '../../src/data/mocks'
+import { EXAM_OPTIONS } from '../../web/src/data/exams'
+import { subjects as learnerSeedSubjects } from '../../web/src/data/subjects'
+import { questionBank as learnerSeedQuestions } from '../../web/src/data/questions'
+import { mockPapers as learnerSeedMocks, type MockKind, type MockSection, type MockStatus } from '../../web/src/data/mocks'
 
 export type PublishStatus = 'Published' | 'Draft' | 'Archived'
 export type LearnerStatus = 'Active' | 'Invited' | 'Suspended'

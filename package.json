@@ -3,17 +3,23 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "node scripts/dev-all.mjs",
-    "web:dev": "vite --host 0.0.0.0",
-    "admin:dev": "vite admin --config admin/vite.config.ts --host 0.0.0.0",
-    "build": "tsc -b && vite build",
-    "admin:build": "tsc -p admin/tsconfig.json && vite build admin --config admin/vite.config.ts",
-    "build:all": "npm run build && npm run admin:build",
-    "preview": "vite preview --host 0.0.0.0",
-    "admin:preview": "vite preview admin --config admin/vite.config.ts --host 0.0.0.0",
-    "preview:all": "node scripts/dev-all.mjs --preview",
-    "typecheck": "tsc --noEmit && tsc -p admin/tsconfig.json --noEmit"
+    "web:dev": "vite apps/web --config apps/web/vite.config.ts --host 0.0.0.0",
+    "admin:dev": "vite apps/admin --config apps/admin/vite.config.ts --host 0.0.0.0",
+    "build": "npm run web:build && npm run admin:build",
+    "build:all": "npm run build",
+    "web:build": "tsc -p apps/web/tsconfig.json && vite build apps/web --config apps/web/vite.config.ts",
+    "admin:build": "tsc -p apps/admin/tsconfig.json && vite build apps/admin --config apps/admin/vite.config.ts",
+    "preview": "node scripts/dev-all.mjs --preview",
+    "preview:all": "npm run preview",
+    "web:preview": "vite preview apps/web --config apps/web/vite.config.ts --host 0.0.0.0",
+    "admin:preview": "vite preview apps/admin --config apps/admin/vite.config.ts --host 0.0.0.0",
+    "typecheck": "tsc -p apps/web/tsconfig.json --noEmit && tsc -p apps/admin/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

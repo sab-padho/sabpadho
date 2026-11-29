@@ -419,7 +419,7 @@ function AdminSignIn({
                 autoFocus
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="superadmin or staff@sabpadho.in"
+                placeholder="staff@sabpadho.in"
                 className="field"
               />
             </div>
@@ -459,26 +459,6 @@ function AdminSignIn({
               {submitting ? 'Signing in…' : 'Sign in to Admin Portal'}
             </button>
           </form>
-
-          <div className="mt-6 rounded-xl border border-line bg-surface-2/60 p-3.5 text-[12.5px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-ink">Seeded Super Admin</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setIdentifier('superadmin')
-                  setPassword('SuperAdmin@123')
-                }}
-                className="font-semibold text-brand hover:underline"
-              >
-                Fill Super Admin
-              </button>
-            </div>
-            <p className="mt-1 font-mono text-[12px] text-muted">
-              Username: <span className="text-ink">superadmin</span> · Password:{' '}
-              <span className="text-ink">SuperAdmin@123</span>
-            </p>
-          </div>
         </section>
       </main>
     </div>

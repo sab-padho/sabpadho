@@ -112,7 +112,7 @@ export function Logo({
             size === 'sm' ? 'text-[16px]' : 'text-[18px]',
           )}
         >
-          Sab<span className={rail ? 'text-[#c6b1e6]' : 'text-brand'}>Padho</span>
+          Sab<span className={rail ? 'text-white/85' : 'text-brand'}>Padho</span>
         </span>
         {withTagline ? (
           <span

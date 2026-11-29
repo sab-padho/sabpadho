@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowRight,
@@ -13,6 +13,7 @@ import {
 import { Badge, Button, Dialog } from './ui'
 import { useAuth } from '../lib/auth'
 import { useLang } from '../lib/lang'
+import { usePrepSetupComplete } from '../lib/onboarding'
 import { useToast } from '../lib/toast'
 import { cn } from '../lib/utils'
 
@@ -231,15 +232,18 @@ function DisplacedSessionDialog() {
 }
 
 function SetPasswordDialog() {
+  const { pathname } = useLocation()
   const { lang } = useLang()
   const { notify } = useToast()
   const {
     user,
+    username,
     isPasswordModalOpen,
     passwordModalMode,
     snoozePasswordModal,
     setAccountPassword,
   } = useAuth()
+  const setupDone = usePrepSetupComplete(username)
 
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -257,6 +261,9 @@ function SetPasswordDialog() {
   }, [isPasswordModalOpen])
 
   if (!user || !isPasswordModalOpen) return null
+  if (passwordModalMode === 'setup' && (!setupDone || pathname === '/app/onboarding')) {
+    return null
+  }
 
   const isSetup = passwordModalMode === 'setup'
 

@@ -53,7 +53,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.classList.toggle('dark', resolved === 'dark')
     root.classList.toggle('light', resolved === 'light')
     const meta = document.querySelector('meta[name="theme-color"]:not([media])')
-    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#090812' : '#f5f4fa')
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0b0c0e' : '#f5f4fa')
   }, [resolved])
 
   const setMode = useCallback((next: ThemeMode) => {

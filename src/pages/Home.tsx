@@ -65,7 +65,7 @@ export function Home() {
               {copy.home.headlineAfter}
             </h1>
 
-            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">
+            <p className="mt-4 max-w-xl text-[16.5px] leading-relaxed text-muted sm:text-[17.5px]">
               {lang === 'hi'
                 ? 'अंग्रेज़ी और हिंदी में अध्यायवार अभ्यास, टाइम्ड मॉक टेस्ट और गलतियों का व्यवस्थित दोहराव — आपकी चुनी हुई परीक्षा के लिए।'
                 : 'Focused chapter practice, timed mocks, and spaced revision in English and हिंदी — organized around your target exam.'}
@@ -93,7 +93,7 @@ export function Home() {
                   </ButtonLink>
                   <Link
                     to="/subjects"
-                    className="px-2 text-[13.5px] font-medium text-muted transition hover:text-ink"
+                    className="px-2 text-[15px] font-medium text-muted transition hover:text-ink"
                   >
                     {lang === 'hi' ? 'विषय देखें →' : 'Browse subjects →'}
                   </Link>
@@ -106,7 +106,7 @@ export function Home() {
                 <Link
                   key={exam.id}
                   to={email ? '/app' : `/signup?exam=${encodeURIComponent(exam.id)}`}
-                  className="rounded-md border border-line bg-surface px-2.5 py-1 text-[11.5px] font-medium text-muted transition hover:border-brand/40 hover:text-brand-ink"
+                  className="rounded-md border border-line bg-surface px-2.5 py-1 text-[13px] font-medium text-muted transition hover:border-brand/40 hover:text-brand-ink"
                 >
                   {exam.shortLabel}
                 </Link>
@@ -125,8 +125,8 @@ export function Home() {
               <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-soft text-brand-ink">
                 <item.icon size={17} strokeWidth={1.9} />
               </span>
-              <h2 className="mt-4 text-[16px] font-semibold">{item.title}</h2>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{item.body}</p>
+              <h2 className="mt-4 text-[17.5px] font-semibold">{item.title}</h2>
+              <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">{item.body}</p>
             </div>
           ))}
         </div>
@@ -137,13 +137,13 @@ export function Home() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <SectionLabel>{copy.home.subjectsEyebrow}</SectionLabel>
-            <h2 className="mt-2 text-[22px] font-semibold leading-tight sm:text-[26px]">
+            <h2 className="mt-2 text-[24px] font-semibold leading-tight sm:text-[28px]">
               {copy.home.subjectsTitle}
             </h2>
           </div>
           <Link
             to="/subjects"
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-ink hover:underline"
+            className="inline-flex items-center gap-1.5 text-[14.5px] font-medium text-brand-ink hover:underline"
           >
             {copy.home.allChapters} <ArrowRight size={14} />
           </Link>
@@ -161,7 +161,7 @@ export function Home() {
                 <div className="flex items-start justify-between gap-3">
                   <span
                     className={cn(
-                      'grid h-9 w-9 place-items-center rounded-lg font-display text-[12px] font-bold',
+                      'grid h-9 w-9 place-items-center rounded-lg font-display text-[13.5px] font-bold',
                       tintTile[subject.tint],
                     )}
                   >
@@ -173,18 +173,18 @@ export function Home() {
                   />
                 </div>
                 <div>
-                  <h3 className="text-[14.5px] font-semibold leading-snug">
+                  <h3 className="text-[16px] font-semibold leading-snug">
                     {lang === 'hi'
                       ? subject.name.hi
                       : subject.short === 'Maths'
                         ? 'Maths'
                         : subject.name.en}
                   </h3>
-                  <p className="mt-1 text-[12px] leading-relaxed text-muted">
+                  <p className="mt-1 text-[13.5px] leading-relaxed text-muted">
                     {subjectTagline(lang, subject.id, subject.tagline)}
                   </p>
                 </div>
-                <div className="mt-auto flex items-center gap-3 border-t border-line pt-3 text-[11px] text-muted">
+                <div className="mt-auto flex items-center gap-3 border-t border-line pt-3 text-[12.5px] text-muted">
                   <span>{copy.home.chaptersN(subject.chapters.length)}</span>
                   <span className="h-1 w-1 rounded-full bg-line-strong" />
                   <span>{copy.home.questionsN(count)}</span>

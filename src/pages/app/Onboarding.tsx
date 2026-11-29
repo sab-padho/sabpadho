@@ -103,7 +103,7 @@ export function Onboarding() {
             </SectionLabel>
             <Badge tone="brand">{preferredExam}</Badge>
           </div>
-          <h1 className="mt-1 font-display text-[22px] font-semibold tracking-[-0.02em] text-ink sm:text-[26px]">
+          <h1 className="mt-1 font-display text-[24px] font-semibold tracking-[-0.02em] text-ink sm:text-[28px]">
             {lang === 'hi'
               ? `नमस्ते ${user?.firstName ?? ''}, आइए आपकी तैयारी सेट करें`
               : `Welcome${user?.firstName ? `, ${user.firstName}` : ''}! Let’s personalize your prep`}
@@ -127,7 +127,7 @@ export function Onboarding() {
       <div className="rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-7">
         {step === 0 ? (
           <div>
-            <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-ink">
+            <div className="mb-4 flex items-center gap-2 text-[15.5px] font-semibold text-ink">
               <Target size={18} className="text-brand" />
               <span>
                 {lang === 'hi'
@@ -161,10 +161,10 @@ export function Onboarding() {
                       {active ? <Check size={10} /> : null}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-semibold text-ink">
+                      <span className="block text-[14.5px] font-semibold text-ink">
                         {lang === 'hi' ? opt.labelHi : opt.label}
                       </span>
-                      <span className="mt-0.5 block text-[11px] leading-snug text-muted">
+                      <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">
                         {lang === 'hi' ? opt.descHi : opt.desc}
                       </span>
                     </span>
@@ -177,7 +177,7 @@ export function Onboarding() {
 
         {step === 1 ? (
           <div>
-            <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-ink">
+            <div className="mb-4 flex items-center gap-2 text-[15.5px] font-semibold text-ink">
               <Clock size={18} className="text-brand" />
               <span>
                 {lang === 'hi'
@@ -211,10 +211,10 @@ export function Onboarding() {
                       {active ? <Check size={10} /> : null}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-semibold text-ink">
+                      <span className="block text-[14.5px] font-semibold text-ink">
                         {lang === 'hi' ? opt.labelHi : opt.label}
                       </span>
-                      <span className="mt-0.5 block text-[11px] leading-snug text-muted">{opt.desc}</span>
+                      <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">{opt.desc}</span>
                     </span>
                   </button>
                 )
@@ -225,7 +225,7 @@ export function Onboarding() {
 
         {step === 2 ? (
           <div>
-            <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-ink">
+            <div className="mb-4 flex items-center gap-2 text-[15.5px] font-semibold text-ink">
               <Languages size={18} className="text-brand" />
               <span>
                 {lang === 'hi'
@@ -259,8 +259,8 @@ export function Onboarding() {
                       {active ? <Check size={10} /> : null}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-semibold text-ink">{opt.label}</span>
-                      <span className="mt-0.5 block text-[11px] leading-snug text-muted">{opt.desc}</span>
+                      <span className="block text-[14.5px] font-semibold text-ink">{opt.label}</span>
+                      <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">{opt.desc}</span>
                     </span>
                   </button>
                 )

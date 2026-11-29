@@ -56,10 +56,10 @@ export function MockList() {
             <SectionLabel>{copy.mock.label}</SectionLabel>
             <Badge tone="brand">{preferredExam}</Badge>
           </div>
-          <h1 className="mt-1.5 text-[26px] font-semibold leading-tight sm:text-[30px]">
+          <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
             {preferredExam} · {copy.mock.title}
           </h1>
-          <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-muted">
+          <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
             {copy.mock.intro}
           </p>
         </div>
@@ -81,14 +81,14 @@ export function MockList() {
             onClick={() => setFilter(item.value)}
             aria-pressed={filter === item.value}
             className={cn(
-              'rounded-lg border px-3 py-1.5 text-[12px] font-medium transition',
+              'rounded-lg border px-3 py-1.5 text-[13.5px] font-medium transition',
               filter === item.value
                 ? 'border-brand/30 bg-brand-soft text-brand-ink'
                 : 'border-line bg-surface text-muted hover:text-ink',
             )}
           >
             {item.label}
-            <span className="ml-1.5 text-[10px] opacity-70">
+            <span className="ml-1.5 text-[11.5px] opacity-70">
               {item.value === 'All'
                 ? preferredPapers.length
                 : preferredPapers.filter((paper) => paper.kind === item.value).length}
@@ -107,10 +107,10 @@ export function MockList() {
 
           {visible.length === 0 ? (
             <div className="card p-6 text-center">
-              <p className="text-[14px] font-medium text-ink">
+              <p className="text-[15.5px] font-medium text-ink">
                 No {filter.toLowerCase()} papers yet for {preferredExam}.
               </p>
-              <p className="mt-1 text-[12px] text-muted">
+              <p className="mt-1 text-[13.5px] text-muted">
                 Try selecting the “All” filter above.
               </p>
             </div>
@@ -128,16 +128,16 @@ export function MockList() {
                 { label: copy.mock.timePaper, value: '54 min' },
               ].map((item) => (
                 <div key={item.label} className="rounded-lg border border-line bg-surface-2/50 px-2.5 py-2">
-                  <p className="num font-display text-[16px] font-semibold leading-none">
+                  <p className="num font-display text-[17.5px] font-semibold leading-none">
                     {item.value}
                   </p>
-                  <p className="mt-1 text-[10px] leading-tight text-muted">{item.label}</p>
+                  <p className="mt-1 text-[11.5px] leading-tight text-muted">{item.label}</p>
                 </div>
               ))}
             </div>
             <Link
               to="/app/progress"
-              className="mt-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-brand-ink hover:underline"
+              className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
             >
               {copy.mock.fullProgress} <ArrowRight size={12} />
             </Link>
@@ -145,7 +145,7 @@ export function MockList() {
 
           <div className="card p-4">
             <p className="label">{copy.mock.marking}</p>
-            <dl className="mt-2.5 space-y-1.5 text-[12px]">
+            <dl className="mt-2.5 space-y-1.5 text-[13.5px]">
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">{copy.mock.correct}</dt>
                 <dd className="font-medium text-positive">{copy.mock.correctMarks}</dd>
@@ -162,15 +162,15 @@ export function MockList() {
           </div>
 
           <div className="card p-4">
-            <p className="flex items-center gap-2 text-[12px] font-medium">
+            <p className="flex items-center gap-2 text-[13.5px] font-medium">
               <Info size={13} className="text-brand" /> {copy.mock.examHall}
             </p>
-            <ul className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-muted">
+            <ul className="mt-2 space-y-1.5 text-[12.5px] leading-relaxed text-muted">
               <li>{copy.mock.hall1}</li>
               <li>{copy.mock.hall2}</li>
               <li>{copy.mock.hall3}</li>
             </ul>
-            <p className="mt-2.5 rounded-md bg-surface-2 px-2 py-1.5 text-[10px] leading-relaxed text-muted">
+            <p className="mt-2.5 rounded-md bg-surface-2 px-2 py-1.5 text-[11.5px] leading-relaxed text-muted">
               {copy.mock.attemptNote}
             </p>
           </div>
@@ -219,8 +219,8 @@ function MockCard({
               <Badge tone="outline">{copy.mock.notAttempted}</Badge>
             )}
           </div>
-          <h2 className="mt-2 text-[16.5px] font-semibold leading-snug">{paper.title}</h2>
-          <p className="mt-1.5 max-w-lg text-[12px] leading-relaxed text-muted">
+          <h2 className="mt-2 text-[18px] font-semibold leading-snug">{paper.title}</h2>
+          <p className="mt-1.5 max-w-lg text-[13.5px] leading-relaxed text-muted">
             {lang === 'hi' ? paper.descriptionHi : paper.description}
           </p>
         </div>
@@ -246,7 +246,7 @@ function MockCard({
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-[11px] text-muted">
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-[12.5px] text-muted">
         <span className="inline-flex items-center gap-1.5">
           <ClipboardList size={12} /> {copy.mock.questionsN(count)}
         </span>

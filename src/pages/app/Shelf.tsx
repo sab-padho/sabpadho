@@ -57,10 +57,10 @@ export function Shelf() {
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <SectionLabel>{copy.shelf.label}</SectionLabel>
-          <h1 className="mt-1.5 text-[26px] font-semibold leading-tight sm:text-[30px]">
+          <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
             {copy.shelf.title}
           </h1>
-          <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-muted">
+          <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
             {copy.shelf.intro}
           </p>
         </div>
@@ -79,7 +79,7 @@ export function Shelf() {
               onClick={() => setFilter('all')}
               aria-pressed={filter === 'all'}
               className={cn(
-                'shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11.5px] font-medium transition',
+                'shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition',
                 filter === 'all'
                   ? 'border-brand/30 bg-brand-soft text-brand-ink'
                   : 'border-line bg-surface text-muted hover:text-ink',
@@ -94,7 +94,7 @@ export function Shelf() {
                 onClick={() => setFilter(id)}
                 aria-pressed={filter === id}
                 className={cn(
-                  'shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11.5px] font-medium transition',
+                  'shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition',
                   filter === id
                     ? 'border-brand/30 bg-brand-soft text-brand-ink'
                     : 'border-line bg-surface text-muted hover:text-ink',
@@ -125,23 +125,23 @@ export function Shelf() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Badge tone="neutral">{subject ? subjectShortByLabel(lang, subject.short) : null}</Badge>
-                      <span className="text-[10.5px] text-muted">{chapter?.title[lang]}</span>
+                      <span className="text-[12px] text-muted">{chapter?.title[lang]}</span>
                     </div>
-                    <span className="text-[10px] text-muted">{copy.shelf.savedOn(localDate(lang, entry.savedOn))}</span>
+                    <span className="text-[11.5px] text-muted">{copy.shelf.savedOn(localDate(lang, entry.savedOn))}</span>
                   </div>
 
-                  <p className="mt-2.5 text-[13px] leading-relaxed text-ink">
+                  <p className="mt-2.5 text-[14.5px] leading-relaxed text-ink">
                     {question.prompt[lang]}
                   </p>
 
                   {entry.note ? (
-                    <p className="mt-2 rounded-md bg-surface-2/70 px-2.5 py-1.5 text-[11px] italic text-muted">
+                    <p className="mt-2 rounded-md bg-surface-2/70 px-2.5 py-1.5 text-[12.5px] italic text-muted">
                       “{entry.note}”
                     </p>
                   ) : null}
 
                   <details className="group mt-2">
-                    <summary className="flex cursor-pointer list-none items-center gap-1 text-[11px] font-medium text-brand-ink marker:hidden [&::-webkit-details-marker]:hidden">
+                    <summary className="flex cursor-pointer list-none items-center gap-1 text-[12.5px] font-medium text-brand-ink marker:hidden [&::-webkit-details-marker]:hidden">
                       {copy.shelf.showAnswer}
                       <ChevronDown
                         size={12}
@@ -149,10 +149,10 @@ export function Shelf() {
                       />
                     </summary>
                     <div className="mt-2 rounded-lg border border-line bg-surface-2/50 px-2.5 py-2">
-                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-positive">
+                      <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-positive">
                         <Check size={11} /> {question.options[lang][question.correct]}
                       </p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                      <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
                         {question.explanation[lang]}
                       </p>
                     </div>
@@ -162,7 +162,7 @@ export function Shelf() {
                     {chapter && subject ? (
                       <Link
                         to={`/subjects/${subject.slug}/${chapter.slug}`}
-                        className="inline-flex items-center gap-1.5 text-[11.5px] text-muted underline-offset-2 transition hover:text-brand-ink hover:underline"
+                        className="inline-flex items-center gap-1.5 text-[13px] text-muted underline-offset-2 transition hover:text-brand-ink hover:underline"
                       >
                         <BookOpen size={12} /> {copy.shelf.primer}
                       </Link>
@@ -197,7 +197,7 @@ export function Shelf() {
         <aside className="space-y-3">
           <div className="card p-4">
             <p className="label">{copy.shelf.planIncludes}</p>
-            <p className="mt-1 text-[10.5px] text-muted">{copy.shelf.shownBefore}</p>
+            <p className="mt-1 text-[12px] text-muted">{copy.shelf.shownBefore}</p>
             <ul className="mt-3 space-y-2.5">
               {copy.shelf.plan.map((feature) => (
                 <li key={feature.title} className="flex items-start gap-2">
@@ -205,37 +205,37 @@ export function Shelf() {
                     <Check size={10} />
                   </span>
                   <div>
-                    <p className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
+                    <p className="flex items-center gap-1.5 text-[13.5px] font-medium text-ink">
                       {feature.title}
-                      <span className="rounded-full bg-surface-3 px-1.5 py-0.5 text-[8.5px] font-medium uppercase tracking-wide text-muted">
+                      <span className="rounded-full bg-surface-3 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
                         {copy.shelf.included}
                       </span>
                     </p>
-                    <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">{feature.detail}</p>
+                    <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{feature.detail}</p>
                   </div>
                 </li>
               ))}
             </ul>
-            <p className="mt-3 border-t border-line pt-2.5 text-[10px] leading-relaxed text-muted">
+            <p className="mt-3 border-t border-line pt-2.5 text-[11.5px] leading-relaxed text-muted">
               {copy.shelf.previewPlan}
             </p>
           </div>
 
           <div className="card p-4">
-            <p className="flex items-center gap-2 text-[12px] font-medium">
+            <p className="flex items-center gap-2 text-[13.5px] font-medium">
               <Laptop size={13} className="text-muted" /> {copy.shelf.anyDevice}
             </p>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
               {copy.shelf.anyDeviceBody}
             </p>
-            <p className="mt-2.5 flex items-center gap-1.5 text-[10.5px] text-muted">
+            <p className="mt-2.5 flex items-center gap-1.5 text-[12px] text-muted">
               <Smartphone size={12} /> {copy.shelf.mobileFirst}
             </p>
           </div>
 
           <div className="rounded-xl border border-dashed border-line bg-surface-2/40 p-4">
-            <p className="text-[11.5px] font-medium">{copy.shelf.oneShelf}</p>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-muted">
+            <p className="text-[13px] font-medium">{copy.shelf.oneShelf}</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">
               {copy.shelf.oneShelfBody}
             </p>
           </div>

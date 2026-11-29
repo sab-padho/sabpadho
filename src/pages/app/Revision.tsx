@@ -83,10 +83,10 @@ export function Revision() {
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <SectionLabel>{copy.revision.label}</SectionLabel>
-          <h1 className="mt-1.5 text-[26px] font-semibold leading-tight sm:text-[30px]">
+          <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
             {copy.revision.title}
           </h1>
-          <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-muted">
+          <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
             {copy.revision.intro}
           </p>
         </div>
@@ -106,8 +106,8 @@ export function Revision() {
         <div className="space-y-4">
           <section className="card p-3 sm:p-4">
             <div className="flex items-center justify-between px-1">
-              <p className="text-[11.5px] font-medium text-ink-soft">{copy.revision.thisWeek}</p>
-              <span className="text-[10px] text-muted">{copy.revision.duePerDay}</span>
+              <p className="text-[13px] font-medium text-ink-soft">{copy.revision.thisWeek}</p>
+              <span className="text-[11.5px] text-muted">{copy.revision.duePerDay}</span>
             </div>
             <div className="mt-2.5 grid grid-cols-6 gap-1.5">
               {revisionWeek.map((day) => {
@@ -127,16 +127,16 @@ export function Revision() {
                   >
                     <span
                       className={cn(
-                        'text-[9.5px] uppercase tracking-wide',
+                        'text-[11px] uppercase tracking-wide',
                         active ? 'text-brand-ink/70' : 'text-muted',
                       )}
                     >
                       {weekdayShort(lang, day.day)}
                     </span>
-                    <span className="num text-[15px] font-semibold leading-none">{day.date}</span>
+                    <span className="num text-[16.5px] font-semibold leading-none">{day.date}</span>
                     <span
                       className={cn(
-                        'text-[9px]',
+                        'text-[10.5px]',
                         day.due === 0 ? 'text-muted' : active ? 'text-brand-ink' : 'text-ink-soft',
                       )}
                     >
@@ -146,7 +146,7 @@ export function Revision() {
                 )
               })}
             </div>
-            <p className="mt-2 px-1 text-[10px] text-muted">
+            <p className="mt-2 px-1 text-[11.5px] text-muted">
               {copy.revision.todayLine}
             </p>
           </section>
@@ -155,8 +155,8 @@ export function Revision() {
             <section className="card overflow-hidden">
               <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
                 <div>
-                  <p className="text-[14px] font-semibold">{copy.revision.dueToday}</p>
-                  <p className="mt-0.5 text-[11px] text-muted">
+                  <p className="text-[15.5px] font-semibold">{copy.revision.dueToday}</p>
+                  <p className="mt-0.5 text-[12.5px] text-muted">
                     {copy.revision.origPrompts}
                   </p>
                 </div>
@@ -188,20 +188,20 @@ export function Revision() {
                         <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-[12.5px] font-medium text-ink">
+                            <p className="text-[14px] font-medium text-ink">
                               {lang === 'hi' && !item.extra ? chapterHindi(item.chapter) : item.chapter}
                             </p>
-                            <span className="text-[10px] text-muted">
+                            <span className="text-[11.5px] text-muted">
                               {item.extra ? item.subject : subjectShortByLabel(lang, item.subject)}
                             </span>
                             {item.extra ? (
                               <Badge tone="brand">{copy.revision.new}</Badge>
                             ) : null}
                           </div>
-                          <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-muted">
+                          <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-muted">
                             {question ? question.prompt[lang] : copy.revision.previewMissing}
                           </p>
-                          <p className="mt-1 text-[10px] text-muted">
+                          <p className="mt-1 text-[11.5px] text-muted">
                             {copy.revision.prevHidden(
                               item.extra ? item.lastSeen : lastSeenLabel(lang, item.lastSeen),
                             )}
@@ -231,7 +231,7 @@ export function Revision() {
 
               {queue.length ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-2/40 px-4 py-3 sm:px-5">
-                  <p className="text-[10.5px] text-muted">
+                  <p className="text-[12px] text-muted">
                     {copy.revision.gradedNote}
                   </p>
                   <ButtonLink
@@ -249,12 +249,12 @@ export function Revision() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="label">{copy.revision.scheduled(weekdayShort(lang, activeDay.day), activeDay.date)}</p>
-                  <p className="mt-2 text-[15px] font-semibold">
+                  <p className="mt-2 text-[16.5px] font-semibold">
                     {activeDay.due === 0
                       ? copy.revision.nothingDue
                       : copy.revision.queuedFor(activeDay.due)}
                   </p>
-                  <p className="mt-1.5 max-w-md text-[12.5px] leading-relaxed text-muted">
+                  <p className="mt-1.5 max-w-md text-[14px] leading-relaxed text-muted">
                     {activeDay.due === 0 ? copy.revision.clearDay : copy.revision.onlyToday}
                   </p>
                 </div>
@@ -275,7 +275,7 @@ export function Revision() {
         <aside className="space-y-3">
           <div className="card p-4">
             <p className="label">{copy.revision.howScheduled}</p>
-            <ul className="mt-3 space-y-2.5 text-[12px] text-ink-soft">
+            <ul className="mt-3 space-y-2.5 text-[13.5px] text-ink-soft">
               <li className="flex items-start gap-2">
                 <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-positive" />
                 {copy.revision.correctRetry}
@@ -286,8 +286,8 @@ export function Revision() {
               </li>
             </ul>
             <div className="mt-3 border-t border-line pt-3">
-              <p className="text-[10.5px] text-muted">{copy.revision.typical}</p>
-              <div className="mt-2 flex items-center gap-1 text-[10px]">
+              <p className="text-[12px] text-muted">{copy.revision.typical}</p>
+              <div className="mt-2 flex items-center gap-1 text-[11.5px]">
                 {(lang === 'hi' ? ['1 दिन', '3 दिन', '7 दिन', '16 दिन'] : ['1 day', '3 days', '7 days', '16 days']).map((step, index) => (
                   <span key={step} className="flex items-center gap-1">
                     <span className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-ink-soft">
@@ -298,7 +298,7 @@ export function Revision() {
                 ))}
               </div>
             </div>
-            <p className="mt-3 text-[10.5px] leading-relaxed text-muted">
+            <p className="mt-3 text-[12px] leading-relaxed text-muted">
               {copy.revision.intervalsGrow}
             </p>
           </div>
@@ -311,21 +311,21 @@ export function Revision() {
                 .slice(0, 3)
                 .map((day) => (
                   <li key={day.date} className="flex items-center justify-between gap-2">
-                    <span className="text-[11.5px] text-ink-soft">
+                    <span className="text-[13px] text-ink-soft">
                       {copy.revision.dayDue(weekdayShort(lang, day.day), day.date)}
                     </span>
-                    <span className="text-[10.5px] text-muted">{copy.revision.dueN(day.due)}</span>
+                    <span className="text-[12px] text-muted">{copy.revision.dueN(day.due)}</span>
                   </li>
                 ))}
             </ul>
-            <p className="mt-3 border-t border-line pt-2.5 text-[10.5px] leading-relaxed text-muted">
+            <p className="mt-3 border-t border-line pt-2.5 text-[12px] leading-relaxed text-muted">
               {copy.revision.emptyDay}
             </p>
           </div>
 
           <div className="rounded-xl border border-dashed border-line bg-surface-2/40 p-4">
-            <p className="text-[11.5px] font-medium">{copy.revision.whyHidden}</p>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-muted">
+            <p className="text-[13px] font-medium">{copy.revision.whyHidden}</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">
               {copy.revision.whyHiddenBody}
             </p>
           </div>
@@ -340,7 +340,7 @@ export function Revision() {
         />
       ) : null}
 
-      <p className="px-1 text-[10px] text-muted">
+      <p className="px-1 text-[11.5px] text-muted">
         {copy.revision.previewQueue(revisionQueue.length)}{' '}
         {done.length ? copy.revision.markedN(done.length) : ''}
       </p>
@@ -381,7 +381,7 @@ function RetryDialog({
         <LangToggle />
       </div>
 
-      <p className="mt-3 text-[13.5px] leading-relaxed text-ink">{question.prompt[lang]}</p>
+      <p className="mt-3 text-[15px] leading-relaxed text-ink">{question.prompt[lang]}</p>
 
       <div className="mt-3 space-y-1.5">
         {question.options[lang].map((option, index) => {
@@ -395,7 +395,7 @@ function RetryDialog({
               disabled={checked}
               onClick={() => setPicked(index)}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-[12.5px] transition',
+                'flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-[14px] transition',
                 showCorrect
                   ? 'border-positive/35 bg-positive-soft text-ink'
                   : showWrong
@@ -407,7 +407,7 @@ function RetryDialog({
             >
               <span
                 className={cn(
-                  'grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[10px] font-semibold',
+                  'grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11.5px] font-semibold',
                   showCorrect
                     ? 'border-positive bg-positive text-white'
                     : showWrong
@@ -432,11 +432,11 @@ function RetryDialog({
             correct ? 'border-positive/25 bg-positive-soft/70' : 'border-negative/20 bg-negative-soft/60',
           )}
         >
-          <p className={cn('flex items-center gap-1.5 text-[11.5px] font-semibold', correct ? 'text-positive' : 'text-negative')}>
+          <p className={cn('flex items-center gap-1.5 text-[13px] font-semibold', correct ? 'text-positive' : 'text-negative')}>
             {correct ? <Check size={12} /> : <X size={12} />}
             {correct ? copy.revision.correctThisTime : copy.revision.notYet(question.options[lang][question.correct])}
           </p>
-          <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft">
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
             {question.explanation[lang]}
           </p>
         </div>

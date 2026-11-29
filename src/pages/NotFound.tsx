@@ -16,10 +16,10 @@ export function NotFound() {
       </div>
       <div className="container-page flex flex-1 flex-col items-start justify-center pb-24">
         <p className="label">{copy.notFound.eyebrow}</p>
-        <h1 className="mt-3 max-w-xl text-[32px] font-semibold leading-tight sm:text-[42px]">
+        <h1 className="mt-3 max-w-xl text-[34px] font-semibold leading-tight sm:text-[42px]">
           {copy.notFound.heading}
         </h1>
-        <p className="mt-3 max-w-md text-[14px] leading-relaxed text-muted">
+        <p className="mt-3 max-w-md text-[15.5px] leading-relaxed text-muted">
           {copy.notFound.body}
         </p>
         <div className="mt-6 flex flex-wrap gap-2">

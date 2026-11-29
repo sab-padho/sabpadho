@@ -51,10 +51,10 @@ export function SettingsPage() {
     <div className="space-y-5">
       <header>
         <SectionLabel>{copy.settings.label}</SectionLabel>
-        <h1 className="mt-1.5 text-[26px] font-semibold leading-tight sm:text-[30px]">
+        <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
           {copy.settings.title}
         </h1>
-        <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-muted">
+        <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
           {copy.settings.intro}
         </p>
       </header>
@@ -64,11 +64,11 @@ export function SettingsPage() {
           <section className="card p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="flex items-center gap-2 text-[14.5px] font-semibold">
+                <h2 className="flex items-center gap-2 text-[16px] font-semibold">
                   <GraduationCap size={16} className="text-brand" />
                   {lang === 'hi' ? 'पसंदीदा परीक्षा (Exam Preference)' : 'Preferred exam track'}
                 </h2>
-                <p className="mt-0.5 text-[11.5px] text-muted">
+                <p className="mt-0.5 text-[13px] text-muted">
                   {lang === 'hi'
                     ? 'आपका अध्ययन डेस्क, अभ्यास और मॉक टेस्ट इसी चुनी हुई परीक्षा पर केंद्रित रहेंगे।'
                     : 'Your study desk, practice sprints, and mock tests stay focused on this exam until you switch it here.'}
@@ -105,10 +105,10 @@ export function SettingsPage() {
                       {active ? <Check size={10} /> : null}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[12.5px] font-semibold text-ink">
+                      <span className="block text-[14px] font-semibold text-ink">
                         {exam.shortLabel}
                       </span>
-                      <span className="mt-0.5 block text-[10.5px] leading-snug text-muted">
+                      <span className="mt-0.5 block text-[12px] leading-snug text-muted">
                         {lang === 'hi' ? exam.taglineHi : exam.tagline}
                       </span>
                     </span>
@@ -121,8 +121,8 @@ export function SettingsPage() {
           <section className="card p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-[14.5px] font-semibold">{copy.settings.appearance}</h2>
-                <p className="mt-0.5 text-[11.5px] text-muted">
+                <h2 className="text-[16px] font-semibold">{copy.settings.appearance}</h2>
+                <p className="mt-0.5 text-[13px] text-muted">
                   {copy.settings.appearanceBody}
                 </p>
               </div>
@@ -140,8 +140,8 @@ export function SettingsPage() {
           </section>
 
           <section className="card p-4 sm:p-5">
-            <h2 className="text-[14.5px] font-semibold">{copy.settings.questionLang}</h2>
-            <p className="mt-0.5 text-[11.5px] text-muted">
+            <h2 className="text-[16px] font-semibold">{copy.settings.questionLang}</h2>
+            <p className="mt-0.5 text-[13px] text-muted">
               {copy.settings.questionLangBody}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -154,22 +154,22 @@ export function SettingsPage() {
                   { value: 'hi', label: copy.practice.hindi },
                 ]}
               />
-              <span className="text-[11px] text-muted">
+              <span className="text-[12.5px] text-muted">
                 {lang === 'en' ? copy.settings.langSavedEn : copy.settings.langSavedHi}
               </span>
             </div>
           </section>
 
           <section className="card p-4 sm:p-5">
-            <h2 className="text-[14.5px] font-semibold">{copy.settings.studyDefaults}</h2>
-            <p className="mt-0.5 text-[11.5px] text-muted">
+            <h2 className="text-[16px] font-semibold">{copy.settings.studyDefaults}</h2>
+            <p className="mt-0.5 text-[13px] text-muted">
               {copy.settings.studyDefaultsBody}
             </p>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
               <div>
-                <p className="text-[12.5px] font-medium">{copy.settings.defaultLength}</p>
-                <p className="mt-0.5 text-[11px] text-muted">
+                <p className="text-[14px] font-medium">{copy.settings.defaultLength}</p>
+                <p className="mt-0.5 text-[12.5px] text-muted">
                   {copy.settings.defaultLengthBody}
                 </p>
               </div>
@@ -209,8 +209,8 @@ export function SettingsPage() {
           </section>
 
           <section className="card p-4 sm:p-5">
-            <h2 className="text-[14.5px] font-semibold">{copy.settings.reminders}</h2>
-            <p className="mt-0.5 text-[11.5px] text-muted">
+            <h2 className="text-[16px] font-semibold">{copy.settings.reminders}</h2>
+            <p className="mt-0.5 text-[13px] text-muted">
               {copy.settings.remindersBody}
             </p>
             <div className="mt-1">
@@ -234,8 +234,8 @@ export function SettingsPage() {
           <section className="card p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-[14.5px] font-semibold">{copy.settings.previewData}</h2>
-                <p className="mt-0.5 max-w-md text-[11.5px] leading-relaxed text-muted">
+                <h2 className="text-[16px] font-semibold">{copy.settings.previewData}</h2>
+                <p className="mt-0.5 max-w-md text-[13px] leading-relaxed text-muted">
                   {copy.settings.previewDataBody}
                 </p>
               </div>
@@ -243,7 +243,7 @@ export function SettingsPage() {
                 <Trash2 size={13} /> {copy.settings.clearData}
               </Button>
             </div>
-            <p className="mt-3 rounded-lg bg-surface-2/70 px-3 py-2 text-[10.5px] leading-relaxed text-muted">
+            <p className="mt-3 rounded-lg bg-surface-2/70 px-3 py-2 text-[12px] leading-relaxed text-muted">
               {copy.settings.noPassword}
             </p>
           </section>
@@ -257,23 +257,23 @@ export function SettingsPage() {
             </div>
 
             <div className="mt-3 flex items-baseline justify-between gap-2">
-              <p className="text-[13.5px] font-semibold">{copy.settings.planFree}</p>
-              <p className="text-[11.5px] text-muted">₹0</p>
+              <p className="text-[15px] font-semibold">{copy.settings.planFree}</p>
+              <p className="text-[13px] text-muted">₹0</p>
             </div>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{copy.settings.planFreeBody}</p>
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">{copy.settings.planFreeBody}</p>
 
             <div className="mt-3 rounded-xl border border-brand/25 bg-brand-soft/35 p-3">
               <div className="flex items-baseline justify-between gap-2">
-                <p className="text-[13.5px] font-semibold">{copy.settings.planPro}</p>
-                <p className="text-[17px] font-semibold tracking-tight">
+                <p className="text-[15px] font-semibold">{copy.settings.planPro}</p>
+                <p className="text-[18.5px] font-semibold tracking-tight">
                   {copy.settings.planPrice(51)}
-                  <span className="text-[10.5px] font-normal text-muted">{copy.settings.planPerYear}</span>
+                  <span className="text-[12px] font-normal text-muted">{copy.settings.planPerYear}</span>
                 </p>
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-muted">{copy.settings.planProBody}</p>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{copy.settings.planProBody}</p>
               <ul className="mt-2 space-y-1">
                 {copy.settings.planProFeatures.map((feature) => (
-                  <li key={feature} className="flex gap-1.5 text-[11px] leading-relaxed text-ink-soft">
+                  <li key={feature} className="flex gap-1.5 text-[12.5px] leading-relaxed text-ink-soft">
                     <Check size={12} className="mt-0.5 shrink-0 text-positive" />
                     {feature}
                   </li>
@@ -283,7 +283,7 @@ export function SettingsPage() {
                 <Crown size={13} /> {copy.settings.planUpgrade}
               </Button>
             </div>
-            <p className="mt-2 text-[10px] leading-relaxed text-muted">{copy.settings.planNote}</p>
+            <p className="mt-2 text-[11.5px] leading-relaxed text-muted">{copy.settings.planNote}</p>
           </section>
 
           <div className="card p-4">
@@ -291,18 +291,18 @@ export function SettingsPage() {
             <div className="mt-3 flex items-center gap-3">
               <Avatar initials={user?.initials ?? learner.initials} size={44} />
               <div className="min-w-0">
-                <p className="truncate text-[14px] font-semibold">{user?.name ?? learner.name}</p>
+                <p className="truncate text-[15.5px] font-semibold">{user?.name ?? learner.name}</p>
                 {user?.username ? (
-                  <p className="truncate text-[11.5px] font-medium text-brand-ink">
+                  <p className="truncate text-[13px] font-medium text-brand-ink">
                     @{user.username}
                   </p>
                 ) : null}
                 {user?.email ? (
-                  <p className="truncate text-[11px] text-muted">{user.email}</p>
+                  <p className="truncate text-[12.5px] text-muted">{user.email}</p>
                 ) : null}
               </div>
             </div>
-            <dl className="mt-3 space-y-2 border-t border-line pt-3 text-[11.5px]">
+            <dl className="mt-3 space-y-2 border-t border-line pt-3 text-[13px]">
               {[
                 [lang === 'hi' ? 'यूज़रनेम' : 'Username', user?.username ?? '—'],
                 [copy.settings.target, examInfo.targetDisplay],
@@ -318,7 +318,7 @@ export function SettingsPage() {
             </dl>
 
             <div className="mt-3 space-y-2.5 border-t border-line pt-3">
-              <div className="flex items-center justify-between gap-2 text-[11.5px]">
+              <div className="flex items-center justify-between gap-2 text-[13px]">
                 <span className="inline-flex items-center gap-1.5 text-muted">
                   <KeyRound size={12} className="text-brand" />
                   {lang === 'hi' ? 'खाता पासवर्ड' : 'Account password'}
@@ -348,8 +348,8 @@ export function SettingsPage() {
           </div>
 
           <div className="card p-4">
-            <p className="text-[12px] font-medium">{copy.settings.needHand}</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-muted">
+            <p className="text-[13.5px] font-medium">{copy.settings.needHand}</p>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
               {copy.settings.writeTo}{' '}
               <a href="mailto:hello@sabpadho.in" className="link-underline text-ink-soft">
                 hello@sabpadho.in
@@ -372,7 +372,7 @@ export function SettingsPage() {
             </Button>
             <Link
               to="/how-it-works"
-              className="inline-flex items-center justify-center gap-1 text-[11px] text-muted hover:text-ink"
+              className="inline-flex items-center justify-center gap-1 text-[12.5px] text-muted hover:text-ink"
             >
               {copy.settings.howWorks} <ArrowRight size={12} />
             </Link>

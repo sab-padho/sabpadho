@@ -161,7 +161,7 @@ export function ThemeToggle({ className, withLabel = false }: { className?: stri
           )}
         />
       </span>
-      {withLabel ? <span className="text-[13px] font-medium">{next === 'dark' ? copy.settings.dark : copy.settings.light}</span> : null}
+      {withLabel ? <span className="text-[14px] font-medium">{next === 'dark' ? copy.settings.dark : copy.settings.light}</span> : null}
       <span className="sr-only" aria-live="polite">
         {resolved === 'dark' ? copy.a11y.themeOn : copy.a11y.themeOff}
       </span>
@@ -190,7 +190,7 @@ export function LangToggle({ className }: { className?: string }) {
             onClick={() => setLang(code)}
             aria-pressed={active}
             className={cn(
-              'h-full rounded-[8px] px-2.5 text-[12px] font-medium transition',
+              'h-full rounded-[8px] px-2.5 text-[13px] font-medium transition',
               active ? 'bg-brand-soft text-brand-ink' : 'text-muted hover:text-ink',
             )}
           >

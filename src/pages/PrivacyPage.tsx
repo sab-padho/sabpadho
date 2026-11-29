@@ -35,19 +35,19 @@ export function PrivacyPage() {
               <ShieldCheck size={11} /> {lang === 'hi' ? 'प्रभावी तिथि:' : 'Effective:'} {EFFECTIVE_DATE}
             </Badge>
           </div>
-          <h1 className="mt-3 text-[32px] font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[40px]">
+          <h1 className="mt-3 text-[34px] font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[40px]">
             {lang === 'hi' ? 'गोपनीयता नीति (Privacy Policy)' : 'Privacy Policy'}
           </h1>
-          <p className="mt-3 text-[14.5px] leading-relaxed text-muted">
+          <p className="mt-3 text-[16px] leading-relaxed text-muted">
             This Privacy Policy explains how SabPadho (“SabPadho”, “we”, “our”, or “us”) collects,
             uses, stores, and protects information when you visit our website, install our
             Progressive Web App (PWA), or sign in using Google OAuth.
           </p>
         </header>
 
-        <div className="mt-8 space-y-8 text-[14px] leading-relaxed text-ink-soft">
+        <div className="mt-8 space-y-8 text-[15.5px] leading-relaxed text-ink-soft">
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">1. Information We Collect</h2>
+            <h2 className="text-[20px] font-semibold text-ink">1. Information We Collect</h2>
             <p>We collect only the minimum information required to operate your study workspace:</p>
             <ul className="list-disc space-y-2 pl-5">
               <li>
@@ -78,7 +78,7 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">2. How We Use Your Information</h2>
+            <h2 className="text-[20px] font-semibold text-ink">2. How We Use Your Information</h2>
             <p>We use the information collected—including Google user data—solely to:</p>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>Authenticate your identity and create or access your SabPadho learner account;</li>
@@ -97,10 +97,10 @@ export function PrivacyPage() {
           </section>
 
           <section className="rounded-2xl border border-brand/25 bg-brand-soft/40 p-5 space-y-2">
-            <h2 className="text-[17px] font-semibold text-ink">
+            <h2 className="text-[18.5px] font-semibold text-ink">
               3. Google API Services User Data Policy (Limited Use Disclosure)
             </h2>
-            <p className="text-[13.5px] text-ink-soft">
+            <p className="text-[15px] text-ink-soft">
               SabPadho’s use and transfer to any other app of information received from Google APIs
               will adhere to the{' '}
               <a
@@ -116,7 +116,7 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">4. Data Sharing &amp; Third Parties</h2>
+            <h2 className="text-[20px] font-semibold text-ink">4. Data Sharing &amp; Third Parties</h2>
             <p>
               SabPadho does <strong>not</strong> sell, rent, trade, or disclose your personal
               information or Google user data to advertisers, data brokers, or unrelated third
@@ -127,7 +127,7 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">
+            <h2 className="text-[20px] font-semibold text-ink">
               5. Data Storage, Security &amp; Local Persistence
             </h2>
             <p>
@@ -140,7 +140,7 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">
+            <h2 className="text-[20px] font-semibold text-ink">
               6. Data Retention, Access Revocation &amp; Account Deletion
             </h2>
             <p>
@@ -178,7 +178,7 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">7. Updates to This Policy</h2>
+            <h2 className="text-[20px] font-semibold text-ink">7. Updates to This Policy</h2>
             <p>
               We may update this Privacy Policy from time to time to reflect product, security, or
               regulatory changes. When we make material updates, we will revise the effective date
@@ -187,7 +187,7 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-2.5 border-t border-line pt-6">
-            <h2 className="text-[18px] font-semibold text-ink">8. Contact Us</h2>
+            <h2 className="text-[20px] font-semibold text-ink">8. Contact Us</h2>
             <p>
               If you have any questions about this Privacy Policy, Google OAuth data handling, or
               your personal data rights, contact us at{' '}
@@ -196,7 +196,7 @@ export function PrivacyPage() {
               </a>
               .
             </p>
-            <p className="text-[12.5px] text-muted">
+            <p className="text-[14px] text-muted">
               See also our{' '}
               <Link to="/terms" className="link-underline font-medium text-ink-soft">
                 Terms of Service

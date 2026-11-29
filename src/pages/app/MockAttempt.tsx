@@ -33,8 +33,8 @@ export function MockAttempt() {
   if (!paper) {
     return (
       <div className="card mx-auto max-w-md p-6 text-center">
-        <p className="text-[15px] font-semibold">{copy.attempt.notAvailableTitle}</p>
-        <p className="mt-1.5 text-[12.5px] text-muted">{copy.attempt.notAvailableBody}</p>
+        <p className="text-[16.5px] font-semibold">{copy.attempt.notAvailableTitle}</p>
+        <p className="mt-1.5 text-[14px] text-muted">{copy.attempt.notAvailableBody}</p>
         <ButtonLink to="/app/mocks" className="mt-4">
           Back to mocks
         </ButtonLink>
@@ -45,8 +45,8 @@ export function MockAttempt() {
   if (paper.status === 'scheduled') {
     return (
       <div className="card mx-auto max-w-md p-6 text-center">
-        <p className="text-[15px] font-semibold">{copy.attempt.notOpenTitle}</p>
-        <p className="mt-1.5 text-[12.5px] text-muted">{paper.opensOn ? copy.attempt.opensBody(localDate(lang, paper.opensOn)) : null}</p>
+        <p className="text-[16.5px] font-semibold">{copy.attempt.notOpenTitle}</p>
+        <p className="mt-1.5 text-[14px] text-muted">{paper.opensOn ? copy.attempt.opensBody(localDate(lang, paper.opensOn)) : null}</p>
         <ButtonLink to="/app/mocks" className="mt-4">
           Back to mocks
         </ButtonLink>
@@ -57,8 +57,8 @@ export function MockAttempt() {
   if (!paper.sections.some((section) => section.questionIds.length > 0)) {
     return (
       <div className="card mx-auto max-w-md p-6 text-center">
-        <p className="text-[15px] font-semibold">{copy.attempt.alreadyTitle}</p>
-        <p className="mt-1.5 text-[12.5px] text-muted">
+        <p className="text-[16.5px] font-semibold">{copy.attempt.alreadyTitle}</p>
+        <p className="mt-1.5 text-[14px] text-muted">
           {copy.attempt.alreadyBody}
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -212,8 +212,8 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
       {paper.sections.map((section, sectionIndex) => (
         <div key={section.id} className={sectionIndex > 0 ? 'mt-4' : ''}>
           <div className="flex items-center justify-between">
-            <p className="text-[10.5px] font-medium text-ink-soft">{sectionName(lang, section.name)}</p>
-            <span className="text-[9.5px] text-muted">
+            <p className="text-[12px] font-medium text-ink-soft">{sectionName(lang, section.name)}</p>
+            <span className="text-[11px] text-muted">
               {section.questionIds.filter((id) => answers[id] !== undefined).length}/
               {section.questionIds.length}
             </span>
@@ -234,7 +234,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                   aria-label={copy.attempt.ariaQuestion(entryIndex + 1, status.replace('-', lang === 'hi' ? ' और ' : ' and '))}
                   aria-current={current}
                   className={cn(
-                    'relative grid h-7 place-items-center rounded-[5px] border text-[10.5px] font-medium transition',
+                    'relative grid h-7 place-items-center rounded-[5px] border text-[12px] font-medium transition',
                     status === 'blank' && 'border-line bg-surface text-muted hover:border-line-strong',
                     status === 'answered' && 'border-brand/25 bg-brand-soft text-brand-ink',
                     status === 'marked' && 'border-gold/40 bg-gold-soft text-gold',
@@ -253,7 +253,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
         </div>
       ))}
 
-      <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line pt-3 text-[9.5px] text-muted">
+      <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line pt-3 text-[11px] text-muted">
         <span className="inline-flex items-center gap-1.5">
           <i className="h-2.5 w-2.5 rounded-[3px] border border-brand/30 bg-brand-soft" /> {copy.attempt.answered}
         </span>
@@ -267,7 +267,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
           <i className="h-2.5 w-2.5 rounded-[3px] ring-2 ring-brand" /> {copy.attempt.current}
         </span>
       </div>
-      <p className="mt-2 text-[9.5px] leading-relaxed text-muted">
+      <p className="mt-2 text-[11px] leading-relaxed text-muted">
         {copy.attempt.paletteNote}
       </p>
     </div>
@@ -280,14 +280,14 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
           <button
             type="button"
             onClick={() => setConfirmExit(true)}
-            className="inline-flex items-center gap-1 rounded-md text-[11.5px] text-muted transition hover:text-ink"
+            className="inline-flex items-center gap-1 rounded-md text-[13px] text-muted transition hover:text-ink"
           >
             <ArrowLeft size={14} /> {copy.attempt.exit}
           </button>
           <span className="h-3 w-px bg-line" />
           <div className="min-w-0">
-            <p className="truncate text-[12px] font-medium">{paper.title}</p>
-            <p className="text-[10px] text-muted">
+            <p className="truncate text-[13.5px] font-medium">{paper.title}</p>
+            <p className="text-[11.5px] text-muted">
               {copy.attempt.meta(paper.sections.length, entries.length)}
             </p>
           </div>
@@ -303,8 +303,8 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
             )}
           >
             <Clock size={14} className={warning ? 'text-negative' : 'text-muted'} />
-            <span className="num text-[15px] font-semibold leading-none">{formatClock(remaining)}</span>
-            <span className="hidden text-[9.5px] text-muted sm:inline">{copy.attempt.left}</span>
+            <span className="num text-[16.5px] font-semibold leading-none">{formatClock(remaining)}</span>
+            <span className="hidden text-[11px] text-muted sm:inline">{copy.attempt.left}</span>
           </div>
           <Button size="sm" onClick={() => setConfirmSubmit(true)}>
             <Send size={13} /> {copy.attempt.submit}
@@ -323,20 +323,20 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
               onClick={() => sectionStart(section.id)}
               aria-pressed={active}
               className={cn(
-                'whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] transition',
+                'whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] transition',
                 active
                   ? 'bg-brand-soft font-medium text-brand-ink'
                   : 'text-muted hover:bg-surface-2 hover:text-ink',
               )}
             >
               {sectionShort(lang, section.name)}
-              <span className="ml-1.5 text-[9.5px] opacity-70">
+              <span className="ml-1.5 text-[11px] opacity-70">
                 {sectionAnswered}/{section.questionIds.length}
               </span>
             </button>
           )
         })}
-        <span className="ml-auto hidden items-center gap-1.5 pl-3 text-[10px] text-positive sm:inline-flex">
+        <span className="ml-auto hidden items-center gap-1.5 pl-3 text-[11.5px] text-positive sm:inline-flex">
           <Check size={11} /> {copy.attempt.allSaved}
         </span>
       </div>
@@ -345,13 +345,13 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
         <div className="card flex min-h-[calc(100dvh-320px)] flex-col overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <p className="text-[11px] font-medium text-ink-soft">
+              <p className="text-[12.5px] font-medium text-ink-soft">
                 {copy.attempt.questionOf(index + 1, entries.length)}
               </p>
               <span className="h-1 w-1 rounded-full bg-line-strong" />
-              <p className="text-[10.5px] text-muted">{sectionName(lang, currentEntry.sectionName)}</p>
+              <p className="text-[12px] text-muted">{sectionName(lang, currentEntry.sectionName)}</p>
             </div>
-            <div className="flex items-center gap-2 text-[10px] text-muted">
+            <div className="flex items-center gap-2 text-[11.5px] text-muted">
               <span
                 className={cn(
                   'inline-flex items-center gap-1 transition',
@@ -373,7 +373,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
           </div>
 
           <div className="flex-1 px-4 py-5 sm:px-5">
-            <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">
+            <p className="whitespace-pre-line text-[16.5px] leading-relaxed text-ink">
               {question.prompt[lang]}
             </p>
 
@@ -387,7 +387,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                     onClick={() => choose(optionIndex)}
                     aria-pressed={selected}
                     className={cn(
-                      'flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-[13.5px] transition',
+                      'flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-[15px] transition',
                       selected
                         ? 'border-brand bg-brand-soft text-brand-ink'
                         : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:bg-surface-2/60',
@@ -395,7 +395,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                   >
                     <span
                       className={cn(
-                        'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[10.5px] font-semibold',
+                        'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold',
                         selected
                           ? 'border-brand bg-brand text-white'
                           : 'border-line text-muted',
@@ -459,8 +459,8 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
         <aside className="hidden lg:block lg:sticky lg:top-24">
           <div className="card p-3.5">
             <div className="flex items-center justify-between">
-              <p className="text-[11.5px] font-semibold">{copy.attempt.paletteTitle}</p>
-              <span className="text-[9.5px] text-muted">
+              <p className="text-[13px] font-semibold">{copy.attempt.paletteTitle}</p>
+              <span className="text-[11px] text-muted">
                 {answeredCount}/{entries.length}
               </span>
             </div>
@@ -470,7 +470,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
         </aside>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted">
         <span>{copy.attempt.summary(answeredCount, markedCount, entries.length - answeredCount)}</span>
         <span className="lg:hidden">
           <Button variant="secondary" size="sm" onClick={() => setPaletteOpen(true)}>
@@ -512,12 +512,12 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
             { label: copy.attempt.notAnswered, value: entries.length - answeredCount, tone: 'text-muted' },
           ].map((item) => (
             <div key={item.label} className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2">
-              <p className="text-[10px] text-muted">{item.label}</p>
-              <p className={cn('num mt-0.5 text-[18px] font-semibold', item.tone)}>{item.value}</p>
+              <p className="text-[11.5px] text-muted">{item.label}</p>
+              <p className={cn('num mt-0.5 text-[20px] font-semibold', item.tone)}>{item.value}</p>
             </div>
           ))}
         </div>
-        <p className="mt-3 flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[11px] leading-relaxed text-warning">
+        <p className="mt-3 flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[12.5px] leading-relaxed text-warning">
           <AlertTriangle size={13} className="mt-0.5 shrink-0" />
           {entries.length - answeredCount > 0
             ? copy.attempt.unansweredWarn(entries.length - answeredCount)
@@ -541,13 +541,13 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
           </>
         }
       >
-        <div className="flex items-start gap-2 rounded-lg border border-line bg-surface-2/60 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
+        <div className="flex items-start gap-2 rounded-lg border border-line bg-surface-2/60 px-3 py-2.5 text-[13px] leading-relaxed text-muted">
           <Clock size={14} className="mt-0.5 shrink-0" />
           {copy.attempt.remainingBody(formatClock(remaining))}
         </div>
       </Dialog>
 
-      <p className="mt-6 hidden text-[9.5px] text-muted sm:block">{copy.attempt.sampleNote}</p>
+      <p className="mt-6 hidden text-[11px] text-muted sm:block">{copy.attempt.sampleNote}</p>
 
       <div className="sr-only" aria-live="polite">
         {saving ? copy.attempt.ariaSaving : copy.attempt.ariaSaved} · {copy.attempt.ariaOf(answeredCount, entries.length)}

@@ -112,8 +112,8 @@ export function PracticeSession() {
   if (!chapter || !subject || !question) {
     return (
       <div className="card mx-auto max-w-md p-6 text-center">
-        <p className="text-[15px] font-semibold">{copy.practice.notAvailableTitle}</p>
-        <p className="mt-1.5 text-[12.5px] text-muted">
+        <p className="text-[16.5px] font-semibold">{copy.practice.notAvailableTitle}</p>
+        <p className="mt-1.5 text-[14px] text-muted">
           {copy.practice.notAvailableBody}
         </p>
         <ButtonLink to="/app/practice" className="mt-4">
@@ -129,7 +129,7 @@ export function PracticeSession() {
         <div className="flex items-center justify-between gap-3">
           <Link
             to="/app/practice"
-            className="inline-flex items-center gap-1.5 text-[12px] text-muted hover:text-ink"
+            className="inline-flex items-center gap-1.5 text-[13.5px] text-muted hover:text-ink"
           >
             <ArrowLeft size={14} /> {copy.practice.backSetup}
           </Link>
@@ -140,7 +140,7 @@ export function PracticeSession() {
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
             <div>
               <p className="label">{copy.practice.sprintComplete}</p>
-              <p className="mt-1 text-[13px] font-medium">
+              <p className="mt-1 text-[14.5px] font-medium">
                 {chapter.title[lang]} · {lang === 'hi' ? subjectShortHindi(subject.id) : subject.short}
               </p>
             </div>
@@ -170,14 +170,14 @@ export function PracticeSession() {
                   },
                 ].map((item) => (
                   <div key={item.label} className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2">
-                    <dt className="text-[10px] text-muted">{item.label}</dt>
-                    <dd className={cn('num mt-0.5 text-[17px] font-semibold', item.tone)}>
+                    <dt className="text-[11.5px] text-muted">{item.label}</dt>
+                    <dd className={cn('num mt-0.5 text-[18.5px] font-semibold', item.tone)}>
                       {item.value}
                     </dd>
                   </div>
                 ))}
               </dl>
-              <p className="mt-3 flex items-start gap-2 text-[11.5px] leading-relaxed text-muted">
+              <p className="mt-3 flex items-start gap-2 text-[13px] leading-relaxed text-muted">
                 <RotateCcw size={13} className="mt-0.5 shrink-0 text-brand" />
                 {missed.length
                   ? copy.practice.missedReturn(missed.length)
@@ -218,14 +218,14 @@ export function PracticeSession() {
               {results.map((item) => (
                 <li key={item.question.id} className="px-5 py-3.5">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="text-[12.5px] leading-relaxed text-ink">
+                    <p className="text-[14px] leading-relaxed text-ink">
                       {item.question.prompt[lang]}
                     </p>
                     <Badge tone={item.correct ? 'positive' : item.attempted ? 'negative' : 'neutral'}>
                       {item.correct ? copy.practice.correct : item.attempted ? copy.practice.wrong : copy.practice.leftBlank}
                     </Badge>
                   </div>
-                  <p className="mt-2 text-[11.5px] text-muted">
+                  <p className="mt-2 text-[13px] text-muted">
                     {copy.practice.correctAnswer}:{' '}
                     <span className="font-medium text-ink-soft">
                       {item.question.options[lang][item.question.correct]}
@@ -234,7 +234,7 @@ export function PracticeSession() {
                       <>{copy.practice.youPicked(item.question.options[lang][item.pick as number])}</>
                     ) : null}
                   </p>
-                  <p className="mt-1.5 rounded-lg bg-surface-2/70 px-2.5 py-2 text-[11.5px] leading-relaxed text-muted">
+                  <p className="mt-1.5 rounded-lg bg-surface-2/70 px-2.5 py-2 text-[13px] leading-relaxed text-muted">
                     {item.question.explanation[lang]}
                   </p>
                 </li>
@@ -257,7 +257,7 @@ export function PracticeSession() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
         <Link
           to="/app/practice"
           className="inline-flex items-center gap-1.5 text-muted transition hover:text-ink"
@@ -275,21 +275,21 @@ export function PracticeSession() {
       <div className="mt-3 flex items-center gap-2.5">
         <span
           className={cn(
-            'grid h-8 w-8 place-items-center rounded-lg font-display text-[10px] font-bold',
+            'grid h-8 w-8 place-items-center rounded-lg font-display text-[11.5px] font-bold',
             tintTile[subject.tint],
           )}
         >
           {subject.code}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] font-medium">{chapter.title[lang]} · {copy.practice.sprintWord}</p>
-          <p className="text-[11px] text-muted">
+          <p className="truncate text-[15px] font-medium">{chapter.title[lang]} · {copy.practice.sprintWord}</p>
+          <p className="text-[12.5px] text-muted">
             {copy.practice.questionOf(index + 1, session.length, subject.name[lang])}
           </p>
         </div>
         <Link
           to={`/subjects/${subject.slug}/${chapter.slug}`}
-          className="hidden text-[11px] text-muted hover:text-ink sm:inline"
+          className="hidden text-[12.5px] text-muted hover:text-ink sm:inline"
         >
           {copy.practice.examPrimer}
         </Link>
@@ -305,12 +305,12 @@ export function PracticeSession() {
             {copy.practice.question(index + 1, session.length)} · {chapter.title[lang]}
           </p>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] text-muted">{question.difficulty}</span>
+            <span className="text-[11.5px] text-muted">{question.difficulty}</span>
           </div>
         </div>
 
         <div className="px-4 py-4 sm:px-5">
-          <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">
+          <p className="whitespace-pre-line text-[16.5px] leading-relaxed text-ink">
             {question.prompt[lang]}
           </p>
 
@@ -328,7 +328,7 @@ export function PracticeSession() {
                     setAnswers((current) => ({ ...current, [question.id]: optionIndex }))
                   }
                   className={cn(
-                    'flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-[13.5px] transition',
+                    'flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-[15px] transition',
                     showCorrect
                       ? 'border-positive/35 bg-positive-soft text-ink'
                       : showWrong
@@ -340,7 +340,7 @@ export function PracticeSession() {
                 >
                   <span
                     className={cn(
-                      'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[10.5px] font-semibold',
+                      'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold',
                       showCorrect
                         ? 'border-positive bg-positive text-white'
                         : showWrong
@@ -354,7 +354,7 @@ export function PracticeSession() {
                   </span>
                   <span className="flex-1">{option}</span>
                   {isSelected && !isChecked ? (
-                    <span className="text-[10px] font-medium text-brand-ink">{copy.practice.yourAnswer}</span>
+                    <span className="text-[11.5px] font-medium text-brand-ink">{copy.practice.yourAnswer}</span>
                   ) : null}
                 </button>
               )
@@ -372,7 +372,7 @@ export function PracticeSession() {
             >
               <p
                 className={cn(
-                  'flex items-center gap-1.5 text-[12px] font-semibold',
+                  'flex items-center gap-1.5 text-[13.5px] font-semibold',
                   isCorrect ? 'text-positive' : 'text-negative',
                 )}
               >
@@ -387,20 +387,20 @@ export function PracticeSession() {
                 </span>
               </p>
               {autoExplain || revealReasoning ? (
-                <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-soft">
+                <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">
                   {question.explanation[lang]}
                 </p>
               ) : (
                 <button
                   type="button"
                   onClick={() => setRevealReasoning(true)}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-[11px] font-medium text-ink-soft transition hover:border-line-strong"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-[12.5px] font-medium text-ink-soft transition hover:border-line-strong"
                 >
                   <Lightbulb size={12} /> {copy.practice.showReasoning}
                 </button>
               )}
               {!isCorrect && selected !== undefined ? (
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-surface/70 px-2 py-1 text-[10.5px] text-muted">
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-surface/70 px-2 py-1 text-[12px] text-muted">
                   <RotateCcw size={11} /> {copy.practice.addedRevision}
                 </p>
               ) : null}
@@ -421,14 +421,14 @@ export function PracticeSession() {
                   )
                 }}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11.5px] transition',
+                  'inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] transition',
                   shelf.has(question.id) ? 'text-brand-ink' : 'text-muted hover:text-ink',
                 )}
               >
                 {shelf.has(question.id) ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
                 {shelf.has(question.id) ? copy.practice.savedShelf : copy.practice.saveShelf}
               </button>
-              <span className="hidden text-[10px] text-muted sm:inline">·</span>
+              <span className="hidden text-[11.5px] text-muted sm:inline">·</span>
               <button
                 type="button"
                 onClick={() => {
@@ -439,7 +439,7 @@ export function PracticeSession() {
                   )
                 }}
                 className={cn(
-                  'hidden items-center gap-1.5 rounded-md px-1.5 py-1 text-[11.5px] transition sm:inline-flex',
+                  'hidden items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] transition sm:inline-flex',
                   marked.includes(question.id) ? 'text-gold' : 'text-muted hover:text-ink',
                 )}
               >
@@ -502,7 +502,7 @@ export function PracticeSession() {
                 aria-label={copy.practice.goTo(sessionIndex + 1)}
                 aria-current={sessionIndex === index}
                 className={cn(
-                  'grid h-6 w-6 place-items-center rounded-[5px] border text-[10px] font-medium transition',
+                  'grid h-6 w-6 place-items-center rounded-[5px] border text-[11.5px] font-medium transition',
                   state === 'correct' && 'border-positive/30 bg-positive-soft text-positive',
                   state === 'wrong' && 'border-negative/30 bg-negative-soft text-negative',
                   state === 'answered' && 'border-brand/30 bg-brand-soft text-brand-ink',
@@ -515,10 +515,10 @@ export function PracticeSession() {
             )
           })}
         </div>
-        <p className="text-[10.5px] text-muted">{copy.practice.tip}</p>
+        <p className="text-[12px] text-muted">{copy.practice.tip}</p>
       </div>
 
-      <p className="mt-5 text-[10.5px] leading-relaxed text-muted">{copy.practice.previewNote}</p>
+      <p className="mt-5 text-[12px] leading-relaxed text-muted">{copy.practice.previewNote}</p>
     </div>
   )
 }

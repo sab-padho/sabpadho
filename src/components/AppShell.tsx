@@ -5,6 +5,7 @@ import {
   ChartNoAxesColumn,
   ChevronRight,
   ClipboardList,
+  Globe,
   Home,
   KeyRound,
   LogOut,
@@ -38,16 +39,15 @@ type NavItem = {
   icon: typeof Home
   end?: boolean
   badge?: number
-  mobile?: boolean
 }
 
 const learnNav: NavItem[] = [
-  { to: '/app', label: 'desk', icon: Home, end: true, mobile: true },
-  { to: '/app/practice', label: 'practice', icon: PenLine, mobile: true },
-  { to: '/app/mocks', label: 'mocks', icon: ClipboardList, mobile: true },
-  { to: '/app/revision', label: 'revision', icon: RotateCcw, badge: revisionQueue.length, mobile: true },
+  { to: '/app', label: 'desk', icon: Home, end: true },
+  { to: '/app/practice', label: 'practice', icon: PenLine },
+  { to: '/app/mocks', label: 'mocks', icon: ClipboardList },
+  { to: '/app/revision', label: 'revision', icon: RotateCcw, badge: revisionQueue.length },
   { to: '/app/shelf', label: 'shelf', icon: Bookmark, badge: shelfItems.length },
-  { to: '/app/progress', label: 'progress', icon: ChartNoAxesColumn, mobile: true },
+  { to: '/app/progress', label: 'progress', icon: ChartNoAxesColumn },
 ]
 
 const spaceNav: NavItem[] = [{ to: '/app/settings', label: 'settings', icon: Settings }]
@@ -123,14 +123,25 @@ export function AppShell() {
             inExamHall && 'hidden',
           )}
         >
-          <div className="flex h-14 items-center gap-3 px-4 lg:h-16 lg:px-6">
+          <div className="flex h-14 items-center gap-2.5 px-4 lg:h-16 lg:gap-3 lg:px-6">
             {inSetupMode ? (
               <Logo size="sm" to="/app/onboarding" />
             ) : (
               <>
-                <Link to="/app" className="lg:hidden">
-                  <LogoMark size={28} />
-                </Link>
+                {showSidebar ? (
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen(true)}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-line bg-surface text-ink-soft transition hover:border-line-strong hover:text-ink lg:hidden"
+                    aria-label={copy.shell.openMenu}
+                    aria-expanded={menuOpen}
+                  >
+                    <Menu size={18} />
+                  </button>
+                ) : null}
+
+                <Logo size="sm" to="/app" className="lg:hidden" />
+
                 <div className="hidden items-center gap-2 text-[14px] lg:flex">
                   {sidebarCollapsed ? (
                     <button
@@ -149,7 +160,6 @@ export function AppShell() {
                   <ChevronRight size={13} className="text-line-strong" />
                   <span className="font-medium text-ink">{title}</span>
                 </div>
-                <span className="text-[14.5px] font-semibold text-ink lg:hidden">SabPadho</span>
               </>
             )}
 
@@ -158,27 +168,11 @@ export function AppShell() {
               <LangToggle className="hidden sm:inline-flex" />
               <ThemeToggle />
               <HeaderProfileMenu />
-              {showSidebar ? (
-                <button
-                  type="button"
-                  onClick={() => setMenuOpen(true)}
-                  className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface text-ink-soft lg:hidden"
-                  aria-label={copy.shell.openMenu}
-                  aria-expanded={menuOpen}
-                >
-                  <Menu size={17} />
-                </button>
-              ) : null}
             </div>
           </div>
         </div>
 
-        <main
-          className={cn(
-            'mx-auto w-full max-w-[1180px] px-4 pt-5 md:px-6 lg:pt-8',
-            inExamHall || inSetupMode ? 'pb-10' : 'pb-24 lg:pb-12',
-          )}
-        >
+        <main className="mx-auto w-full max-w-[1180px] px-4 pb-12 pt-5 md:px-6 lg:pt-8">
           {!inExamHall && !inSetupMode && user && !user.passwordSet ? (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand-soft/60 px-4 py-2.5 text-[14px]">
               <div className="flex items-center gap-2 text-ink">
@@ -202,8 +196,7 @@ export function AppShell() {
         </main>
       </div>
 
-      {showSidebar ? <MobileTabBar /> : null}
-      {showSidebar && menuOpen ? <MobileMenu onClose={() => setMenuOpen(false)} /> : null}
+      {showSidebar && menuOpen ? <MobileSidebar onClose={() => setMenuOpen(false)} /> : null}
     </div>
   )
 }
@@ -315,6 +308,109 @@ function navLinkClass(active: boolean, collapsed: boolean) {
   )
 }
 
+function SidebarNavContent({
+  collapsed = false,
+  onNavigate,
+}: {
+  collapsed?: boolean
+  onNavigate?: () => void
+}) {
+  const copy = useCopy()
+
+  return (
+    <nav className="flex-1 overflow-y-auto px-2.5 py-4" aria-label={copy.a11y.portal}>
+      {!collapsed ? (
+        <p className="px-2.5 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
+          {copy.shell.learn}
+        </p>
+      ) : null}
+      <ul className="space-y-0.5">
+        {learnNav.map((item) => {
+          const label = copy.nav[item.label]
+          return (
+            <li key={item.to}>
+              <NavLink
+                to={item.to}
+                end={item.end}
+                onClick={onNavigate}
+                title={collapsed ? label : undefined}
+                aria-label={collapsed ? label : undefined}
+                className={({ isActive }) => navLinkClass(isActive, collapsed)}
+              >
+                {({ isActive }) => (
+                  <>
+                    <item.icon
+                      size={16}
+                      className={
+                        isActive ? 'text-rail-ink' : 'text-rail-muted group-hover:text-rail-ink'
+                      }
+                      strokeWidth={1.9}
+                    />
+                    {!collapsed ? (
+                      <>
+                        <span className="flex-1 truncate">{label}</span>
+                        {item.badge ? (
+                          <span
+                            className={cn(
+                              'num rounded-md px-1.5 py-0.5 text-[12px] font-medium',
+                              isActive ? 'bg-white/15 text-rail-ink' : 'bg-white/8 text-rail-muted',
+                            )}
+                          >
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : item.badge ? (
+                      <span className="absolute right-2.5 top-2 h-1.5 w-1.5 rounded-full bg-rail-ink/80" />
+                    ) : null}
+                  </>
+                )}
+              </NavLink>
+            </li>
+          )
+        })}
+      </ul>
+
+      <div className={cn(collapsed ? 'mt-3 border-t border-rail-line pt-3' : 'mt-6')}>
+        {!collapsed ? (
+          <p className="px-2.5 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
+            {copy.shell.yourSpace}
+          </p>
+        ) : null}
+        <ul className="space-y-0.5">
+          {spaceNav.map((item) => {
+            const label = copy.nav[item.label]
+            return (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  onClick={onNavigate}
+                  title={collapsed ? label : undefined}
+                  aria-label={collapsed ? label : undefined}
+                  className={({ isActive }) => navLinkClass(isActive, collapsed)}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <item.icon
+                        size={16}
+                        className={
+                          isActive ? 'text-rail-ink' : 'text-rail-muted group-hover:text-rail-ink'
+                        }
+                        strokeWidth={1.9}
+                      />
+                      {!collapsed ? <span className="flex-1 truncate">{label}</span> : null}
+                    </>
+                  )}
+                </NavLink>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </nav>
+  )
+}
+
 function DesktopSidebar({
   collapsed,
   onToggleCollapse,
@@ -358,94 +454,7 @@ function DesktopSidebar({
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-2.5 py-4" aria-label={copy.a11y.portal}>
-        {!collapsed ? (
-          <p className="px-2.5 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
-            {copy.shell.learn}
-          </p>
-        ) : null}
-        <ul className="space-y-0.5">
-          {learnNav.map((item) => {
-            const label = copy.nav[item.label]
-            return (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  end={item.end}
-                  title={collapsed ? label : undefined}
-                  aria-label={collapsed ? label : undefined}
-                  className={({ isActive }) => navLinkClass(isActive, collapsed)}
-                >
-                  {({ isActive }) => (
-                    <>
-                      <item.icon
-                        size={16}
-                        className={
-                          isActive ? 'text-rail-ink' : 'text-rail-muted group-hover:text-rail-ink'
-                        }
-                        strokeWidth={1.9}
-                      />
-                      {!collapsed ? (
-                        <>
-                          <span className="flex-1 truncate">{label}</span>
-                          {item.badge ? (
-                            <span
-                              className={cn(
-                                'num rounded-md px-1.5 py-0.5 text-[12px] font-medium',
-                                isActive ? 'bg-white/15 text-rail-ink' : 'bg-white/8 text-rail-muted',
-                              )}
-                            >
-                              {item.badge}
-                            </span>
-                          ) : null}
-                        </>
-                      ) : item.badge ? (
-                        <span className="absolute right-2.5 top-2 h-1.5 w-1.5 rounded-full bg-rail-ink/80" />
-                      ) : null}
-                    </>
-                  )}
-                </NavLink>
-              </li>
-            )
-          })}
-        </ul>
-
-        <div className={cn(collapsed ? 'mt-3 border-t border-rail-line pt-3' : 'mt-6')}>
-          {!collapsed ? (
-            <p className="px-2.5 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
-              {copy.shell.yourSpace}
-            </p>
-          ) : null}
-          <ul className="space-y-0.5">
-            {spaceNav.map((item) => {
-              const label = copy.nav[item.label]
-              return (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    title={collapsed ? label : undefined}
-                    aria-label={collapsed ? label : undefined}
-                    className={({ isActive }) => navLinkClass(isActive, collapsed)}
-                  >
-                    {({ isActive }) => (
-                      <>
-                        <item.icon
-                          size={16}
-                          className={
-                            isActive ? 'text-rail-ink' : 'text-rail-muted group-hover:text-rail-ink'
-                          }
-                          strokeWidth={1.9}
-                        />
-                        {!collapsed ? <span className="flex-1 truncate">{label}</span> : null}
-                      </>
-                    )}
-                  </NavLink>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      </nav>
+      <SidebarNavContent collapsed={collapsed} />
 
       {collapsed ? (
         <div className="border-t border-rail-line p-2.5">
@@ -464,125 +473,78 @@ function DesktopSidebar({
   )
 }
 
-function MobileTabBar() {
+function MobileSidebar({ onClose }: { onClose: () => void }) {
   const copy = useCopy()
-  const tabs = learnNav.filter((item) => item.mobile)
-  return (
-    <nav
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
-      aria-label={copy.a11y.primary}
-    >
-      <ul className="flex items-stretch">
-        {tabs.map((tab) => (
-          <li key={tab.to} className="flex-1">
-            <NavLink
-              to={tab.to}
-              end={tab.end}
-              className={({ isActive }) =>
-                cn(
-                  'relative flex flex-col items-center gap-1 px-1 py-2.5 text-[11.5px] font-medium transition',
-                  isActive ? 'text-brand' : 'text-muted',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span className="relative">
-                    <tab.icon size={19} strokeWidth={isActive ? 2.2 : 1.8} />
-                    {tab.badge ? (
-                      <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-0.5 text-[9.5px] font-semibold text-white">
-                        {tab.badge}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="truncate">
-                    {tab.label === 'desk' ? copy.shell.home : copy.nav[tab.label]}
-                  </span>
-                </>
-              )}
-            </NavLink>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  )
-}
+  const { lang, setLang } = useLang()
 
-function MobileMenu({ onClose }: { onClose: () => void }) {
-  const copy = useCopy()
-  const { lang } = useLang()
-  const navigate = useNavigate()
-  const { notify } = useToast()
-  const { user, signOut } = useAuth()
-
-  function handleLogout() {
-    onClose()
-    signOut()
-    notify(copy.auth.signedOut)
-    navigate('/signin', { replace: true })
-  }
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden">
+    <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={copy.a11y.portal}>
       <button
         type="button"
-        className="absolute inset-0 bg-black/60 backdrop-blur-[2px] animate-fade"
+        className="animate-fade absolute inset-0 bg-black/60 backdrop-blur-[2px]"
         onClick={onClose}
         aria-label={copy.shell.closeMenu}
       />
-      <div className="animate-pop absolute inset-x-3 top-3 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-pop)]">
-        <div className="flex items-center justify-between">
-          <Logo size="sm" />
+
+      <aside className="animate-slide-in-left relative flex h-full w-[264px] max-w-[82vw] flex-col border-r border-rail-line bg-rail shadow-[var(--shadow-pop)]">
+        <div className="flex h-16 items-center justify-between border-b border-rail-line/70 px-4">
+          <div onClick={onClose}>
+            <Logo size="sm" tone="rail" to="/app" />
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
+            className="grid h-8 w-8 place-items-center rounded-lg text-rail-muted transition hover:bg-white/8 hover:text-rail-ink"
             aria-label={copy.shell.closeMenu}
           >
             <X size={17} />
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-1">
-          {[...learnNav, ...spaceNav].map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              onClick={onClose}
-              className="flex items-center gap-2 rounded-lg px-2.5 py-2.5 text-[14.5px] text-ink-soft hover:bg-surface-2"
-            >
-              <item.icon size={16} className="text-muted" />
-              {copy.nav[item.label]}
-              {item.badge ? <span className="ml-auto text-[12.5px] text-muted">{item.badge}</span> : null}
-            </Link>
-          ))}
-          <Link
-            to="/app/profile"
-            onClick={onClose}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2.5 text-[14.5px] text-ink-soft hover:bg-surface-2"
-          >
-            <User size={16} className="text-muted" />
-            {lang === 'hi' ? 'प्रोफ़ाइल' : 'Profile'}
-          </Link>
-        </div>
+        <SidebarNavContent onNavigate={onClose} />
 
-        <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
-          <div className="flex items-center gap-1.5">
-            <LangToggle />
-            <ThemeToggle />
-          </div>
-          {user ? (
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[14px] font-medium text-negative hover:bg-negative-soft/60"
+        <div className="border-t border-rail-line px-3.5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[13.5px] font-medium text-rail-muted">
+              <Globe size={15} />
+              {lang === 'hi' ? 'भाषा' : 'Language'}
+            </span>
+            <div
+              role="group"
+              aria-label={copy.marketing.questionLanguage}
+              className="inline-flex items-center rounded-[9px] border border-rail-line bg-white/5 p-0.5"
             >
-              <LogOut size={14} />
-              {copy.settings.signOut}
-            </button>
-          ) : null}
+              {(['en', 'hi'] as const).map((code) => {
+                const active = lang === code
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setLang(code)}
+                    aria-pressed={active}
+                    className={cn(
+                      'rounded-[7px] px-2.5 py-1 text-[13px] font-medium transition',
+                      active
+                        ? 'bg-rail-active text-rail-ink shadow-sm'
+                        : 'text-rail-muted hover:text-rail-ink',
+                    )}
+                  >
+                    {code === 'en' ? 'EN' : 'हिं'}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>
-      </div>
+      </aside>
     </div>
   )
 }

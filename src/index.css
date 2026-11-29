@@ -394,6 +394,15 @@
   }
 }
 
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
 @keyframes grow {
   from {
     transform: scaleY(0.02);
@@ -407,10 +416,13 @@
   animation: rise 0.5s cubic-bezier(0.22, 0.8, 0.3, 1) both;
 }
 .animate-fade {
-  animation: fade 0.4s ease both;
+  animation: fade 0.22s ease both;
 }
 .animate-pop {
   animation: pop 0.32s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+.animate-slide-in-left {
+  animation: slide-in-left 0.24s cubic-bezier(0.22, 0.8, 0.3, 1) both;
 }
 .chart-bar {
   transform-origin: bottom;

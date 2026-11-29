@@ -43,7 +43,7 @@ export function MockResult() {
   if (!paper) {
     return (
       <div className="card mx-auto max-w-md p-6 text-center">
-        <p className="text-[15px] font-semibold">{copy.result.notAvailable}</p>
+        <p className="text-[16.5px] font-semibold">{copy.result.notAvailable}</p>
         <ButtonLink to="/app/mocks" className="mt-4">
           {copy.result.backToMocks}
         </ButtonLink>
@@ -57,8 +57,8 @@ export function MockResult() {
         <span className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-surface-2 text-muted">
           <Trophy size={18} />
         </span>
-        <p className="mt-3 text-[15px] font-semibold">{copy.result.noSubmission}</p>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+        <p className="mt-3 text-[16.5px] font-semibold">{copy.result.noSubmission}</p>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
           {copy.result.noSubmissionBody(paper.title)}
         </p>
         <ButtonLink to={`/app/mocks/${paper.id}/instructions`} className="mt-4">
@@ -132,7 +132,7 @@ export function MockResult() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/app/mocks"
-          className="inline-flex items-center gap-1.5 text-[12px] text-muted transition hover:text-ink"
+          className="inline-flex items-center gap-1.5 text-[13.5px] text-muted transition hover:text-ink"
         >
           <ArrowLeft size={14} /> {copy.mock.label}
         </Link>
@@ -153,10 +153,10 @@ export function MockResult() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <SectionLabel>{copy.result.submittedMeta(paper.exam, submittedOn)}</SectionLabel>
-              <h1 className="mt-2 text-[24px] font-semibold leading-tight sm:text-[28px]">
+              <h1 className="mt-2 text-[26px] font-semibold leading-tight sm:text-[30px]">
                 {paper.title}
               </h1>
-              <p className="mt-1.5 max-w-md text-[12px] leading-relaxed text-muted">
+              <p className="mt-1.5 max-w-md text-[13.5px] leading-relaxed text-muted">
                 {copy.result.scoredFrom}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -170,9 +170,9 @@ export function MockResult() {
               <div className="text-right">
                 <p className="num font-display text-[34px] font-semibold leading-none sm:text-[40px]">
                   {formatScore(score)}
-                  <span className="text-[16px] font-normal text-muted"> / {maxScore}</span>
+                  <span className="text-[17.5px] font-normal text-muted"> / {maxScore}</span>
                 </p>
-                <p className="mt-1 text-[10.5px] text-muted">{copy.result.marksWord}</p>
+                <p className="mt-1 text-[12px] text-muted">{copy.result.marksWord}</p>
               </div>
               <AccuracyRing value={accuracy} size={76} label="" />
             </div>
@@ -180,7 +180,7 @@ export function MockResult() {
 
           <div className="mt-5 border-t border-line pt-4">
             <ScoreSplitBar correct={correct} wrong={wrong} unattempted={unattempted} />
-            <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">
+            <p className="mt-2.5 text-[13px] leading-relaxed text-muted">
               {copy.result.splitBody(correct, wrong, unattempted)}{' '}
               {copy.result.negativesLost(wrong * 0.5)}
             </p>
@@ -194,8 +194,8 @@ export function MockResult() {
               { label: copy.result.timeUsed, value: timeUsed, tone: 'text-ink' },
             ].map((item) => (
               <div key={item.label} className="rounded-lg border border-line bg-surface/70 px-2.5 py-2">
-                <dt className="text-[10px] text-muted">{item.label}</dt>
-                <dd className={`num mt-0.5 font-display text-[17px] font-semibold leading-none ${item.tone}`}>
+                <dt className="text-[11.5px] text-muted">{item.label}</dt>
+                <dd className={`num mt-0.5 font-display text-[18.5px] font-semibold leading-none ${item.tone}`}>
                   {item.value}
                 </dd>
               </div>
@@ -209,12 +209,12 @@ export function MockResult() {
           <section className="card p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <p className="label">{copy.result.bySection}</p>
-              <span className="text-[10px] text-muted">{copy.result.correctPerQ}</span>
+              <span className="text-[11.5px] text-muted">{copy.result.correctPerQ}</span>
             </div>
             <div className="mt-4">
               <SectionScoreBars sections={sections.map((section) => ({ ...section, name: sectionName(lang, section.name) }))} />
             </div>
-            <p className="mt-4 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
+            <p className="mt-4 border-t border-line pt-3 text-[12.5px] leading-relaxed text-muted">
               {copy.result.additive}
             </p>
           </section>
@@ -222,8 +222,8 @@ export function MockResult() {
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
               <div>
-                <p className="text-[14px] font-semibold">{copy.result.reviewTitle}</p>
-                <p className="mt-0.5 text-[11px] text-muted">
+                <p className="text-[15.5px] font-semibold">{copy.result.reviewTitle}</p>
+                <p className="mt-0.5 text-[12.5px] text-muted">
                   {copy.result.reviewSub}
                 </p>
               </div>
@@ -243,15 +243,15 @@ export function MockResult() {
                         <Badge tone="negative">
                           <X size={10} /> {copy.result.wrongBadge}
                         </Badge>
-                        <span className="text-[10.5px] text-muted">
+                        <span className="text-[12px] text-muted">
                           {subject ? subjectShortByLabel(lang, subject.short) : null} ·{' '}
                           {chapter?.title[lang]}
                         </span>
                       </div>
-                      <p className="mt-2 text-[12.5px] leading-relaxed text-ink">
+                      <p className="mt-2 text-[14px] leading-relaxed text-ink">
                         {question.prompt[lang]}
                       </p>
-                      <div className="mt-1.5 grid gap-1 text-[11.5px] sm:grid-cols-2">
+                      <div className="mt-1.5 grid gap-1 text-[13px] sm:grid-cols-2">
                         <p className="text-negative">
                           {copy.result.yourAnswer}:{' '}
                           <span className="text-ink-soft">
@@ -266,10 +266,10 @@ export function MockResult() {
                         </p>
                       </div>
                       <details className="group mt-2">
-                        <summary className="cursor-pointer text-[11px] font-medium text-brand-ink marker:hidden [&::-webkit-details-marker]:hidden">
+                        <summary className="cursor-pointer text-[12.5px] font-medium text-brand-ink marker:hidden [&::-webkit-details-marker]:hidden">
                           {copy.result.showReasoning}
                         </summary>
-                        <p className="mt-1.5 rounded-lg bg-surface-2/70 px-2.5 py-2 text-[11.5px] leading-relaxed text-muted">
+                        <p className="mt-1.5 rounded-lg bg-surface-2/70 px-2.5 py-2 text-[13px] leading-relaxed text-muted">
                           {question.explanation[lang]}
                         </p>
                       </details>
@@ -279,8 +279,8 @@ export function MockResult() {
               </ul>
             ) : (
               <div className="px-5 py-6 text-center">
-                <p className="text-[12.5px] font-medium text-positive">{copy.result.noneIncorrect}</p>
-                <p className="mt-1 text-[11.5px] text-muted">
+                <p className="text-[14px] font-medium text-positive">{copy.result.noneIncorrect}</p>
+                <p className="mt-1 text-[13px] text-muted">
                   {copy.result.noneIncorrectBody}
                 </p>
               </div>
@@ -291,25 +291,25 @@ export function MockResult() {
         <aside className="space-y-3">
           <section className="card p-4">
             <p className="label">{copy.result.pulse}</p>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-muted">
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">
               {copy.result.pulseSub}
             </p>
             <ul className="mt-3 space-y-2.5">
               {pulse.map((item) => (
                 <li key={item.chapter} className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-[12px] text-ink-soft">
+                    <p className="truncate text-[13.5px] text-ink-soft">
                       {lang === 'hi' ? chapterHindi(item.chapter) : item.chapter}
                     </p>
-                    <p className="text-[10px] text-muted">
+                    <p className="text-[11.5px] text-muted">
                       {item.attempts} {item.attempts === 1 ? copy.result.attempt1 : copy.result.attemptsN}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="num text-[12px] font-medium">
+                    <p className="num text-[13.5px] font-medium">
                       {item.accuracy === null ? copy.result.missing : `${item.accuracy}%`}
                     </p>
-                    <p className="text-[9.5px] text-muted">
+                    <p className="text-[11px] text-muted">
                       {item.status === 'Practise next'
                         ? copy.result.practiseNext
                         : item.status === 'Steady'
@@ -322,22 +322,22 @@ export function MockResult() {
                 </li>
               ))}
               {!isDemoFullMock && wrongChapterIds.length === 0 ? (
-                <li className="text-[11.5px] text-muted">{copy.result.noChapter}</li>
+                <li className="text-[13px] text-muted">{copy.result.noChapter}</li>
               ) : null}
             </ul>
             <Link
               to="/app/progress"
-              className="mt-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-brand-ink hover:underline"
+              className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
             >
               {copy.result.allDetail} <ArrowRight size={12} />
             </Link>
           </section>
 
           <section className="card p-4">
-            <p className="flex items-center gap-2 text-[12px] font-medium">
+            <p className="flex items-center gap-2 text-[13.5px] font-medium">
               <Flag size={13} className="text-brand" /> {copy.result.nextTitle}
             </p>
-            <ul className="mt-2 space-y-2 text-[11px] leading-relaxed text-muted">
+            <ul className="mt-2 space-y-2 text-[12.5px] leading-relaxed text-muted">
               <li className="flex gap-2">
                 <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-brand" />
                 {copy.result.nextSpend(firstWeakChapter ?? (lang === 'hi' ? chapterHindi('Percentages') : 'Percentages'))}
@@ -357,10 +357,10 @@ export function MockResult() {
           </section>
 
           <section className="rounded-xl border border-line bg-surface-2/50 p-4">
-            <p className="flex items-center gap-2 text-[11.5px] font-medium">
+            <p className="flex items-center gap-2 text-[13px] font-medium">
               <Clock size={13} className="text-muted" /> {copy.result.timeCheck}
             </p>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
               {copy.result.timeUsedOf(timeUsed, paper.durationMinutes)}{' '}
               {paper.kind === 'Full length' ? copy.result.perQuestion : '.'}
             </p>
@@ -377,7 +377,7 @@ export function MockResult() {
         </aside>
       </div>
 
-      <p className="px-1 text-[10px] text-muted">
+      <p className="px-1 text-[11.5px] text-muted">
         {copy.result.footer(paperQuestionCount(paper), paper.sections.length)}
       </p>
     </div>

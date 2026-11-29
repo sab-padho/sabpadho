@@ -126,19 +126,19 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
         <aside className="order-2 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/60 px-6 py-9 text-center md:order-1 sm:px-8">
           <BrandLockup emblemWidth={90} />
 
-          <h2 className="mt-6 max-w-[300px] font-display text-[20px] font-semibold leading-snug text-ink sm:text-[22px]">
+          <h2 className="mt-6 max-w-[300px] font-display text-[22px] font-semibold leading-snug text-ink sm:text-[24px]">
             {lang === 'hi'
               ? 'आपकी परीक्षा के लिए व्यवस्थित तैयारी।'
               : 'Focused preparation for your target exam.'}
           </h2>
 
-          <p className="mt-2.5 max-w-[310px] text-[13px] leading-relaxed text-muted">
+          <p className="mt-2.5 max-w-[310px] text-[14.5px] leading-relaxed text-muted">
             {lang === 'hi'
               ? 'अंग्रेज़ी और हिंदी में अध्यायवार अभ्यास, टाइम्ड मॉक टेस्ट और गलतियों का समयबद्ध दोहराव।'
               : 'Chapter-wise practice sprints, timed mock papers, and spaced revision in English and हिंदी.'}
           </p>
 
-          <ul className="mt-6 space-y-2 text-left text-[12.5px] text-ink-soft">
+          <ul className="mt-6 space-y-2 text-left text-[14px] text-ink-soft">
             {[
               lang === 'hi' ? 'विस्तृत हल के साथ टॉपिक स्प्रिंट' : 'Topic sprints with worked solutions',
               lang === 'hi' ? 'परीक्षा पैटर्न पर आधारित मॉक टेस्ट' : 'Exam-pattern timed mock tests',
@@ -165,7 +165,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                     : 'Get started'
                   : copy.auth.welcome}
               </SectionLabel>
-              <div className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5 text-[12px]">
+              <div className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5 text-[13.5px]">
                 <button
                   type="button"
                   onClick={() => switchMode('signin')}
@@ -190,7 +190,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
             </div>
 
             {reason ? (
-              <div className="mt-4 flex items-start gap-2 rounded-xl border border-brand/25 bg-brand-soft/60 px-3.5 py-2.5 text-[12px] leading-relaxed text-brand-ink">
+              <div className="mt-4 flex items-start gap-2 rounded-xl border border-brand/25 bg-brand-soft/60 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-brand-ink">
                 <Sparkles size={14} className="mt-0.5 shrink-0" />
                 <span>{reason}</span>
               </div>
@@ -198,10 +198,10 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
 
             {mode === 'signin' ? (
               <>
-                <h1 className="mt-3 text-[24px] font-semibold leading-tight sm:text-[28px]">
+                <h1 className="mt-3 text-[26px] font-semibold leading-tight sm:text-[30px]">
                   {lang === 'hi' ? 'साइन इन करें' : 'Sign in'}
                 </h1>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">
                   {lang === 'hi'
                     ? 'अपने अध्ययन डेस्क पर जारी रखने के लिए साइन इन करें।'
                     : 'Sign in to continue to your study desk.'}
@@ -223,7 +223,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
 
                 <div className="my-5 flex items-center gap-3">
                   <div className="h-px flex-1 bg-line" />
-                  <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+                  <span className="text-[12.5px] font-medium uppercase tracking-[0.08em] text-muted">
                     {lang === 'hi' ? 'या' : 'or'}
                   </span>
                   <div className="h-px flex-1 bg-line" />
@@ -233,7 +233,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                   <div>
                     <label
                       htmlFor="signin-username"
-                      className="mb-1.5 block text-[12px] font-medium text-ink-soft"
+                      className="mb-1.5 block text-[13.5px] font-medium text-ink-soft"
                     >
                       {lang === 'hi' ? 'यूज़रनेम' : 'Username'}
                     </label>
@@ -259,7 +259,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                   <div>
                     <label
                       htmlFor="signin-password"
-                      className="mb-1.5 block text-[12px] font-medium text-ink-soft"
+                      className="mb-1.5 block text-[13.5px] font-medium text-ink-soft"
                     >
                       {copy.auth.password}
                     </label>
@@ -293,7 +293,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                   {displayError ? (
                     <div
                       role="alert"
-                      className="rounded-lg border border-negative/25 bg-negative-soft px-3 py-2 text-[12px] leading-relaxed text-negative"
+                      className="rounded-lg border border-negative/25 bg-negative-soft px-3 py-2 text-[13.5px] leading-relaxed text-negative"
                     >
                       <p>{displayError}</p>
                       {oauthNotFound ? (
@@ -314,7 +314,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                   </Button>
                 </form>
 
-                <p className="mt-5 text-[12.5px] text-muted">
+                <p className="mt-5 text-[14px] text-muted">
                   {lang === 'hi' ? 'खाता नहीं है?' : 'Don’t have an account?'}{' '}
                   <button
                     type="button"
@@ -327,17 +327,17 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
               </>
             ) : (
               <>
-                <h1 className="mt-3 text-[24px] font-semibold leading-tight sm:text-[28px]">
+                <h1 className="mt-3 text-[26px] font-semibold leading-tight sm:text-[30px]">
                   {lang === 'hi' ? 'अपना खाता बनाएँ' : 'Create your account'}
                 </h1>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">
                   {lang === 'hi'
                     ? 'अपनी लक्ष्य परीक्षा चुनें और Google के साथ जारी रखें।'
                     : 'Choose your target exam and continue with Google.'}
                 </p>
 
                 <div className="mt-6">
-                  <p className="mb-2 text-[12px] font-medium text-ink-soft">
+                  <p className="mb-2 text-[13.5px] font-medium text-ink-soft">
                     {lang === 'hi' ? 'लक्ष्य परीक्षा' : 'Target exam'}
                   </p>
                   <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Target exam">
@@ -351,7 +351,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                           aria-checked={active}
                           onClick={() => setPreferredExam(exam.id)}
                           className={cn(
-                            'rounded-lg border px-3 py-1.5 text-[12px] font-medium transition',
+                            'rounded-lg border px-3 py-1.5 text-[13.5px] font-medium transition',
                             active
                               ? 'border-brand bg-brand-soft text-brand-ink'
                               : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
@@ -382,13 +382,13 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                 {displayError ? (
                   <p
                     role="alert"
-                    className="mt-4 rounded-lg border border-negative/25 bg-negative-soft px-3 py-2 text-[12px] leading-relaxed text-negative"
+                    className="mt-4 rounded-lg border border-negative/25 bg-negative-soft px-3 py-2 text-[13.5px] leading-relaxed text-negative"
                   >
                     {displayError}
                   </p>
                 ) : null}
 
-                <p className="mt-6 text-[12.5px] text-muted">
+                <p className="mt-6 text-[14px] text-muted">
                   {lang === 'hi' ? 'पहले से खाता है?' : 'Already have an account?'}{' '}
                   <button
                     type="button"
@@ -401,7 +401,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
               </>
             )}
 
-            <p className="mt-5 border-t border-line pt-4 text-[11px] leading-relaxed text-muted">
+            <p className="mt-5 border-t border-line pt-4 text-[12.5px] leading-relaxed text-muted">
               {lang === 'hi' ? (
                 <>
                   जारी रखकर आप SabPadho की{' '}

@@ -79,7 +79,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-5',
+        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12.5px] font-medium leading-5',
         toneClass[tone],
         className,
       )}
@@ -160,7 +160,7 @@ export function Segmented<T extends string | number>({
             onClick={() => onChange(option.value)}
             className={cn(
               'rounded-[8px] font-medium transition',
-              size === 'sm' ? 'px-2 py-1 text-[12px]' : 'px-2.5 py-1.5 text-[13px]',
+              size === 'sm' ? 'px-2 py-1 text-[13.5px]' : 'px-2.5 py-1.5 text-[14.5px]',
               active
                 ? 'bg-surface text-ink shadow-[0_1px_2px_rgba(23,19,31,0.08)]'
                 : 'text-muted hover:text-ink',
@@ -289,7 +289,7 @@ export function EmptyState({
       <div className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface-2 text-muted">
         {icon}
       </div>
-      <h3 className="mt-4 text-[15px] font-semibold">{title}</h3>
+      <h3 className="mt-4 text-[16.5px] font-semibold">{title}</h3>
       <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted">{body}</p>
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
@@ -310,9 +310,9 @@ export function Switch({
   return (
     <div className="flex items-start justify-between gap-4 py-2.5">
       <div className="min-w-0">
-        <p className="text-[12.5px] font-medium text-ink">{label}</p>
+        <p className="text-[14px] font-medium text-ink">{label}</p>
         {description ? (
-          <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{description}</p>
+          <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">{description}</p>
         ) : null}
       </div>
       <button

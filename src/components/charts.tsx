@@ -20,7 +20,7 @@ export function WeeklyActivityChart({
 
   return (
     <div className={cn('flex gap-3', className)}>
-      <div className="flex h-[152px] flex-col justify-between pb-6 text-[10.5px] text-muted">
+      <div className="flex h-[152px] flex-col justify-between pb-6 text-[12px] text-muted">
         <span className="num">{ceiling}</span>
         <span className="num">{Math.round(ceiling / 2)}</span>
         <span className="num">0</span>
@@ -51,7 +51,7 @@ export function WeeklyActivityChart({
                     >
                       <span
                         className={cn(
-                          'pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-1.5 py-1 text-[10px] font-medium text-canvas opacity-0 shadow-md transition-opacity',
+                          'pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-1.5 py-1 text-[11.5px] font-medium text-canvas opacity-0 shadow-md transition-opacity',
                           active ? 'opacity-100' : 'group-hover:opacity-100',
                         )}
                       >
@@ -71,7 +71,7 @@ export function WeeklyActivityChart({
             <div
               key={item.label}
               className={cn(
-                'flex-1 text-center text-[10.5px] leading-tight',
+                'flex-1 text-center text-[12px] leading-tight',
                 index === activeIndex ? 'font-semibold text-ink' : 'text-muted',
               )}
             >
@@ -128,12 +128,12 @@ export function AccuracyRing({
         <span
           className={cn(
             'num font-display font-semibold leading-none text-ink',
-            size < 80 ? 'text-[13px]' : 'text-[28px]',
+            size < 80 ? 'text-[14.5px]' : 'text-[30px]',
           )}
         >
           {value}%
         </span>
-        {label && size >= 80 ? <span className="mt-1 text-[11px] text-muted">{label}</span> : null}
+        {label && size >= 80 ? <span className="mt-1 text-[12.5px] text-muted">{label}</span> : null}
       </div>
       <span className="sr-only">
         {value} percent {label}
@@ -211,7 +211,7 @@ export function TrendChart({ data }: { data: Array<{ label: string; value: numbe
           aria-hidden
         />
       </div>
-      <div className="mt-2 flex justify-between text-[10.5px] text-muted">
+      <div className="mt-2 flex justify-between text-[12px] text-muted">
         {data.map((d, i) => (
           <span key={d.label} className={i === data.length - 1 ? 'font-semibold text-ink' : undefined}>
             {d.label}
@@ -233,7 +233,7 @@ export function SectionScoreBars({
         const value = Math.round((section.correct / section.total) * 100)
         return (
           <li key={section.name}>
-            <div className="flex items-baseline justify-between gap-3 text-[13px]">
+            <div className="flex items-baseline justify-between gap-3 text-[14.5px]">
               <span className="truncate text-ink-soft">{section.name}</span>
               <span className="num shrink-0 font-medium text-ink">
                 {section.correct}
@@ -271,7 +271,7 @@ export function ScoreSplitBar({
         <div className="bg-negative/70" style={{ width: `${(wrong / total) * 100}%` }} />
         <div className="bg-surface-3" style={{ width: `${(unattempted / total) * 100}%` }} />
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[11.5px] text-muted">
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-muted">
         <span className="inline-flex items-center gap-1.5">
           <i className="h-2 w-2 rounded-[2px] bg-positive" /> {correct} {copy.result.correct.toLowerCase()}
         </span>

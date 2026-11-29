@@ -52,7 +52,7 @@ export function SubjectPage() {
 
   return (
     <div className="container-page pb-16 pt-8 md:pt-12">
-      <nav className="flex items-center gap-1.5 text-[12px] text-muted" aria-label={copy.a11y.breadcrumb}>
+      <nav className="flex items-center gap-1.5 text-[13.5px] text-muted" aria-label={copy.a11y.breadcrumb}>
         <Link to="/subjects" className="hover:text-ink">
           {copy.subjectPage.crumbSubjects}
         </Link>
@@ -64,7 +64,7 @@ export function SubjectPage() {
         <div className="flex items-start gap-4">
           <span
             className={cn(
-              'grid h-14 w-14 shrink-0 place-items-center rounded-2xl font-display text-[15px] font-bold',
+              'grid h-14 w-14 shrink-0 place-items-center rounded-2xl font-display text-[16.5px] font-bold',
               tintTile[subject.tint],
             )}
           >
@@ -75,11 +75,11 @@ export function SubjectPage() {
               <SectionLabel>{copy.subjectPage.tierSection}</SectionLabel>
               {isSignedIn ? <Badge tone="brand">{preferredExam}</Badge> : null}
             </div>
-            <h1 className="mt-1.5 text-[30px] font-semibold leading-tight sm:text-[38px]">
+            <h1 className="mt-1.5 text-[32px] font-semibold leading-tight sm:text-[38px]">
               {lang === 'hi' ? subject.name.hi : subject.name.en}
             </h1>
-            <p className="mt-0.5 text-[14px] text-muted">{lang === 'hi' ? subject.name.en : subject.name.hi}</p>
-            <p className="mt-3 max-w-xl text-[13.5px] leading-relaxed text-muted">
+            <p className="mt-0.5 text-[15.5px] text-muted">{lang === 'hi' ? subject.name.en : subject.name.hi}</p>
+            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">
               {subject.description}
             </p>
           </div>
@@ -115,8 +115,8 @@ export function SubjectPage() {
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_0.8fr] lg:gap-12">
         <div>
           <div className="flex items-baseline justify-between">
-            <h2 className="text-[19px] font-semibold">{copy.subjectPage.chapters}</h2>
-            <span className="text-[11.5px] text-muted">
+            <h2 className="text-[21px] font-semibold">{copy.subjectPage.chapters}</h2>
+            <span className="text-[13px] text-muted">
               {isSignedIn
                 ? `${preferredExam}`
                 : lang === 'hi'
@@ -144,26 +144,26 @@ export function SubjectPage() {
                                   reason: `Sign up for free to unlock "${chapter.title.en}" and all chapters for your target exam.`,
                                 }
                           }
-                          className="text-[14.5px] font-medium text-ink hover:text-brand-ink"
+                          className="text-[16px] font-medium text-ink hover:text-brand-ink"
                         >
                           {lang === 'hi' ? chapter.title.hi : chapter.title.en}
-                          <span className="ml-2 text-[12px] font-normal text-muted">
+                          <span className="ml-2 text-[13.5px] font-normal text-muted">
                             {lang === 'hi' ? chapter.title.en : chapter.title.hi}
                           </span>
                         </Link>
                         {!isSignedIn && unlocked ? (
-                          <Badge tone="positive" className="px-1.5 py-0 text-[9.5px]">
+                          <Badge tone="positive" className="px-1.5 py-0 text-[11px]">
                             {lang === 'hi' ? 'निःशुल्क' : 'Free primer'}
                           </Badge>
                         ) : null}
                         {!unlocked ? (
-                          <Badge tone="outline" className="px-1.5 py-0 text-[9.5px]">
+                          <Badge tone="outline" className="px-1.5 py-0 text-[11px]">
                             <Lock size={9} /> {lang === 'hi' ? 'लॉक्ड' : 'Sign up required'}
                           </Badge>
                         ) : null}
                       </div>
-                      <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{chapter.blurb}</p>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+                      <p className="mt-1 text-[14px] leading-relaxed text-muted">{chapter.blurb}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
                         <span className="inline-flex items-center gap-1">
                           <Clock size={11} /> {copy.subjectPage.minN(chapter.minutes)}
                         </span>
@@ -187,7 +187,7 @@ export function SubjectPage() {
                       {unlocked ? (
                         <Link
                           to={`/subjects/${subject.slug}/${chapter.slug}`}
-                          className="inline-flex items-center gap-1 text-[12px] font-medium text-brand-ink hover:underline"
+                          className="inline-flex items-center gap-1 text-[13.5px] font-medium text-brand-ink hover:underline"
                         >
                           {copy.subjectPage.primer} <ArrowRight size={13} />
                         </Link>
@@ -198,7 +198,7 @@ export function SubjectPage() {
                             from: `/subjects/${subject.slug}/${chapter.slug}`,
                             reason: `Create a free account to unlock "${chapter.title.en}".`,
                           }}
-                          className="inline-flex items-center gap-1 text-[12px] font-medium text-muted hover:text-brand-ink"
+                          className="inline-flex items-center gap-1 text-[13.5px] font-medium text-muted hover:text-brand-ink"
                         >
                           <Lock size={12} /> {lang === 'hi' ? 'अनलॉक करें' : 'Unlock'}
                         </Link>
@@ -206,7 +206,7 @@ export function SubjectPage() {
                       {isSignedIn ? (
                         <Link
                           to={`/app/practice/${chapter.slug}`}
-                          className="text-[11.5px] text-muted hover:text-ink"
+                          className="text-[13px] text-muted hover:text-ink"
                         >
                           {copy.subjectPage.practise}
                         </Link>
@@ -217,7 +217,7 @@ export function SubjectPage() {
                             from: `/app/practice/${chapter.slug}`,
                             reason: 'Practice sprints unlock right after you sign up and select your exam.',
                           }}
-                          className="text-[11.5px] text-muted hover:text-ink"
+                          className="text-[13px] text-muted hover:text-ink"
                         >
                           {lang === 'hi' ? 'अभ्यास (साइन अप)' : 'Practise (Sign up)'}
                         </Link>
@@ -233,7 +233,7 @@ export function SubjectPage() {
         <aside className="space-y-3">
           <div className="card p-4">
             <p className="label">{copy.subjectPage.scoredTitle}</p>
-            <ul className="mt-3 space-y-2 text-[12.5px] text-ink-soft">
+            <ul className="mt-3 space-y-2 text-[14px] text-ink-soft">
               <li className="flex justify-between gap-3">
                 <span className="text-muted">{copy.subjectPage.section}</span>
                 <span className="text-right">{sectionName(lang, subject.paperSection)}</span>
@@ -252,13 +252,13 @@ export function SubjectPage() {
           {isSignedIn ? (
             <div className="card p-4">
               <p className="label">{copy.subjectPage.yourAccuracy}</p>
-              <p className="num mt-2 font-display text-[30px] font-semibold leading-none">
+              <p className="num mt-2 font-display text-[32px] font-semibold leading-none">
                 {subject.accuracy}%
               </p>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
                 <div className="h-full rounded-full bg-brand" style={{ width: `${subject.accuracy}%` }} />
               </div>
-              <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
+              <p className="mt-2 text-[13px] leading-relaxed text-muted">
                 {copy.subjectPage.acrossAttempts(
                   subject.chapters.reduce((sum, chapter) => sum + (chapter.attempts ?? 0), 0),
                 )}
@@ -266,10 +266,10 @@ export function SubjectPage() {
             </div>
           ) : (
             <div className="card border-brand/25 bg-brand-soft/35 p-4">
-              <p className="text-[12.5px] font-semibold text-ink">
+              <p className="text-[14px] font-semibold text-ink">
                 {lang === 'hi' ? 'खाता बनाएँ और अभ्यास शुरू करें' : 'Sign up for full syllabus'}
               </p>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+              <p className="mt-1 text-[13px] leading-relaxed text-muted">
                 {lang === 'hi'
                   ? 'मेहमान के रूप में पहला अध्याय खुला है। साइन अप कर अपनी परीक्षा चुनें और सभी अध्याय व मॉक पाएँ।'
                   : 'Visitors can preview the first chapter per subject. Sign up with Google and pick your target exam to unlock all chapters, sprints, and mocks.'}

@@ -49,10 +49,10 @@ export function PublicMocks() {
               </Badge>
             )}
           </div>
-          <h1 className="mt-3 text-[32px] font-semibold leading-[1.08] sm:text-[44px]">
+          <h1 className="mt-3 text-[34px] font-semibold leading-[1.08] sm:text-[44px]">
             {copy.pmocks.heading}
           </h1>
-          <p className="mt-3 max-w-xl text-[14.5px] leading-relaxed text-muted">
+          <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-muted">
             {isSignedIn
               ? copy.pmocks.intro
               : lang === 'hi'
@@ -63,9 +63,9 @@ export function PublicMocks() {
         <div className="grid grid-cols-3 gap-2">
           {['100', '60', '4'].map((value, index) => (
             <div key={value} className="rounded-xl border border-line bg-surface px-3 py-3">
-              <p className="num font-display text-[21px] font-semibold leading-none">{value}</p>
-              <p className="mt-1 text-[11px] text-ink-soft">{copy.pmocks.statLabels[index]}</p>
-              <p className="text-[10px] text-muted">{copy.pmocks.statSubs[index]}</p>
+              <p className="num font-display text-[23px] font-semibold leading-none">{value}</p>
+              <p className="mt-1 text-[12.5px] text-ink-soft">{copy.pmocks.statLabels[index]}</p>
+              <p className="text-[11.5px] text-muted">{copy.pmocks.statSubs[index]}</p>
             </div>
           ))}
         </div>
@@ -79,7 +79,7 @@ export function PublicMocks() {
             onClick={() => setFilter(item)}
             aria-pressed={filter === item}
             className={cn(
-              'rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition',
+              'rounded-lg px-3 py-1.5 text-[14px] font-medium transition',
               filter === item ? 'bg-brand-soft text-brand-ink' : 'text-muted hover:text-ink',
             )}
           >
@@ -100,10 +100,10 @@ export function PublicMocks() {
                       <Badge tone={paper.kind === 'Full length' ? 'brand' : 'neutral'}>
                         {mockKindLabel(lang, paper.kind)}
                       </Badge>
-                      <span className="text-[11px] text-muted">{copy.pmocks.examTier(paper.exam)}</span>
+                      <span className="text-[12.5px] text-muted">{copy.pmocks.examTier(paper.exam)}</span>
                     </div>
-                    <h2 className="mt-2 text-[17px] font-semibold leading-snug">{paper.title}</h2>
-                    <p className="mt-1.5 max-w-lg text-[12.5px] leading-relaxed text-muted">
+                    <h2 className="mt-2 text-[18.5px] font-semibold leading-snug">{paper.title}</h2>
+                    <p className="mt-1.5 max-w-lg text-[14px] leading-relaxed text-muted">
                       {lang === 'hi' ? paper.descriptionHi : paper.description}
                     </p>
                   </div>
@@ -141,7 +141,7 @@ export function PublicMocks() {
                   )}
                 </div>
 
-                <dl className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-[11.5px] text-muted">
+                <dl className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-[13px] text-muted">
                   <div className="inline-flex items-center gap-1.5">
                     <ListIcon /> {copy.pmocks.questionsN(count)}
                   </div>
@@ -166,7 +166,7 @@ export function PublicMocks() {
         <aside className="space-y-3">
           <div className="card p-4" id="marking">
             <p className="label">{copy.pmocks.markingTitle}</p>
-            <dl className="mt-3 space-y-2 text-[12.5px]">
+            <dl className="mt-3 space-y-2 text-[14px]">
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">{copy.pmocks.correct}</dt>
                 <dd className="font-medium text-positive">+2</dd>
@@ -186,27 +186,27 @@ export function PublicMocks() {
             </dl>
             <Link
               to="/how-it-works#marking"
-              className="mt-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-brand-ink hover:underline"
+              className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
             >
               {copy.pmocks.howScoring} <ArrowRight size={12} />
             </Link>
           </div>
 
           <div className="card border-dashed p-4">
-            <p className="flex items-center gap-2 text-[12.5px] font-medium">
+            <p className="flex items-center gap-2 text-[14px] font-medium">
               <Lock size={13} className="text-muted" /> {copy.pmocks.sundayTitle}
             </p>
-            <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+            <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
               {copy.pmocks.sundayBody}
             </p>
           </div>
 
           {!isSignedIn ? (
             <div className="rounded-xl border border-brand/25 bg-brand-soft/35 p-4">
-              <p className="text-[12.5px] font-semibold text-ink">
+              <p className="text-[14px] font-semibold text-ink">
                 {lang === 'hi' ? 'अपनी परीक्षा चुनें' : 'Focus on your target exam'}
               </p>
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
                 {lang === 'hi'
                   ? 'साइन अप करते समय SSC CGL, CHSL, GD, Railways या Banking चुनें — बाकी परीक्षाओं के मॉक Others में रहेंगे।'
                   : 'Pick SSC CGL, CHSL, GD, Railways, or Banking at signup so your mock feed stays clutter-free.'}
@@ -219,7 +219,7 @@ export function PublicMocks() {
         </aside>
       </div>
 
-      <p className="mt-8 text-[11px] text-muted">
+      <p className="mt-8 text-[12.5px] text-muted">
         {copy.pmocks.disclaimer}
       </p>
     </div>

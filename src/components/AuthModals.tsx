@@ -137,7 +137,7 @@ function SessionConflictDialog() {
       <div className="space-y-3">
         <div className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning-soft/70 p-3.5">
           <AlertTriangle size={18} className="mt-0.5 shrink-0 text-warning" />
-          <div className="min-w-0 text-[12.5px] leading-relaxed text-ink">
+          <div className="min-w-0 text-[14px] leading-relaxed text-ink">
             <p className="font-medium">
               {lang === 'hi'
                 ? `@${pendingConflict.username} पहले से सक्रिय है`
@@ -151,7 +151,7 @@ function SessionConflictDialog() {
           </div>
         </div>
 
-        <p className="text-[12.5px] leading-relaxed text-muted">
+        <p className="text-[14px] leading-relaxed text-muted">
           {lang === 'hi'
             ? 'यदि आप यहाँ जारी रखते हैं, तो दूसरे डिवाइस से यह खाता तुरंत लॉग आउट हो जाएगा। अन्यथा बाहर निकलने के लिए "Exit" चुनें।'
             : 'Continuing here will immediately sign out the other device. Choose “Exit” if you want to keep the other device signed in.'}
@@ -211,7 +211,7 @@ function DisplacedSessionDialog() {
     >
       <div className="flex items-start gap-3 rounded-xl border border-line bg-surface-2/80 p-3.5">
         <MonitorSmartphone size={18} className="mt-0.5 shrink-0 text-brand" />
-        <div className="text-[12.5px] leading-relaxed text-ink-soft">
+        <div className="text-[14px] leading-relaxed text-ink-soft">
           {lang === 'hi' ? (
             <p>
               खाता <strong className="text-ink">@{displacedSession.username}</strong> अब{' '}
@@ -332,13 +332,13 @@ function SetPasswordDialog() {
       <form onSubmit={handleSave} className="space-y-4">
         <div className="flex items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand-soft/50 px-3.5 py-2.5">
           <div className="min-w-0">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">
               {lang === 'hi' ? 'आपका यूज़रनेम' : 'Username'}
             </p>
-            <p className="truncate font-display text-[15px] font-semibold text-brand-ink">
+            <p className="truncate font-display text-[16.5px] font-semibold text-brand-ink">
               {user.username}
             </p>
-            <p className="truncate text-[11px] text-muted">{user.email}</p>
+            <p className="truncate text-[12.5px] text-muted">{user.email}</p>
           </div>
           <Badge tone="brand">
             <KeyRound size={11} />
@@ -347,7 +347,7 @@ function SetPasswordDialog() {
         </div>
 
         <div>
-          <label htmlFor="dir-new-password" className="mb-1.5 block text-[12px] font-medium text-ink-soft">
+          <label htmlFor="dir-new-password" className="mb-1.5 block text-[13.5px] font-medium text-ink-soft">
             {lang === 'hi' ? 'नया पासवर्ड' : 'Account password'}
           </label>
           <div className="relative">
@@ -379,7 +379,7 @@ function SetPasswordDialog() {
         <div>
           <label
             htmlFor="dir-confirm-password"
-            className="mb-1.5 block text-[12px] font-medium text-ink-soft"
+            className="mb-1.5 block text-[13.5px] font-medium text-ink-soft"
           >
             {lang === 'hi' ? 'पासवर्ड की पुष्टि करें' : 'Confirm password'}
           </label>
@@ -404,7 +404,7 @@ function SetPasswordDialog() {
         {error ? (
           <p
             role="alert"
-            className="rounded-lg border border-negative/25 bg-negative-soft px-3 py-2 text-[12px] leading-relaxed text-negative"
+            className="rounded-lg border border-negative/25 bg-negative-soft px-3 py-2 text-[13.5px] leading-relaxed text-negative"
           >
             {error}
           </p>

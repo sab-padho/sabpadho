@@ -46,14 +46,14 @@ export function SubjectsPage() {
             </Badge>
           )}
         </div>
-        <h1 className="mt-3 text-[32px] font-semibold leading-[1.1] sm:text-[44px]">
+        <h1 className="mt-3 text-[34px] font-semibold leading-[1.1] sm:text-[44px]">
           {isSignedIn
             ? lang === 'hi'
               ? `${preferredExam} का पाठ्यक्रम, अध्याय दर अध्याय।`
               : `${preferredExam} syllabus, chapter by chapter.`
             : copy.library.heading}
         </h1>
-        <p className="mt-3 text-[14.5px] leading-relaxed text-muted">
+        <p className="mt-3 text-[16px] leading-relaxed text-muted">
           {isSignedIn
             ? lang === 'hi'
               ? `आपकी चुनी हुई ${preferredExam} परीक्षा के सभी विषय नीचे खुले हैं। अन्य परीक्षाओं के अध्याय नीचे "Others" में व्यवस्थित हैं।`
@@ -71,12 +71,12 @@ export function SubjectsPage() {
               <Sparkles size={15} />
             </span>
             <div>
-              <p className="text-[13.5px] font-semibold text-ink">
+              <p className="text-[15px] font-semibold text-ink">
                 {lang === 'hi'
                   ? 'सीमित निःशुल्क एक्सेस सक्रिय है'
                   : 'Visiting on limited free access'}
               </p>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
+              <p className="mt-0.5 text-[13.5px] leading-relaxed text-muted">
                 {lang === 'hi'
                   ? 'निःशुल्क साइन अप करें और अपनी परीक्षा (SSC CGL, CHSL, GD, Railways या Banking) चुनकर पूरा सिलेबस अनलॉक करें।'
                   : 'Sign up for free and pick your target exam (SSC CGL, CHSL, GD, Railways, or Banking) to unlock locked primers, practice sprints, and mocks.'}
@@ -97,7 +97,7 @@ export function SubjectsPage() {
             className="chip transition hover:border-line-strong hover:text-ink"
           >
             {subjectShortByLabel(lang, subject.short)}
-            <span className="text-[10px] text-muted">{questionsForSubject(subject.id).length}</span>
+            <span className="text-[11.5px] text-muted">{questionsForSubject(subject.id).length}</span>
           </a>
         ))}
       </div>
@@ -115,14 +115,14 @@ export function SubjectsPage() {
 
       <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-6 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-[18px] font-semibold">
+          <h2 className="text-[20px] font-semibold">
             {isSignedIn
               ? copy.library.alreadyTitle
               : lang === 'hi'
                 ? 'सभी 25 अध्याय और प्रैक्टिस सेट अनलॉक करना चाहते हैं?'
                 : 'Want access to all chapters, practice sprints & mocks?'}
           </h2>
-          <p className="mt-1 text-[13px] text-muted">
+          <p className="mt-1 text-[14.5px] text-muted">
             {isSignedIn
               ? copy.library.alreadyBody
               : lang === 'hi'
@@ -161,17 +161,17 @@ function SubjectBlock({
         <div className="flex items-start gap-3">
           <span
             className={cn(
-              'grid h-11 w-11 shrink-0 place-items-center rounded-xl font-display text-[13px] font-bold',
+              'grid h-11 w-11 shrink-0 place-items-center rounded-xl font-display text-[14.5px] font-bold',
               tintTile[subject.tint],
             )}
           >
             {subject.code}
           </span>
           <div>
-            <h2 className="text-[20px] font-semibold leading-tight">
+            <h2 className="text-[22px] font-semibold leading-tight">
               {lang === 'hi' ? subject.name.hi : subject.name.en}
             </h2>
-            <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-muted">
+            <p className="mt-1 max-w-xl text-[14px] leading-relaxed text-muted">
               {subject.description}
             </p>
           </div>
@@ -182,7 +182,7 @@ function SubjectBlock({
           </Badge>
           <Link
             to={`/subjects/${subject.slug}`}
-            className="inline-flex items-center gap-1 text-[12.5px] font-medium text-brand-ink hover:underline"
+            className="inline-flex items-center gap-1 text-[14px] font-medium text-brand-ink hover:underline"
           >
             {copy.library.overview} <ArrowRight size={13} />
           </Link>
@@ -217,25 +217,25 @@ function SubjectBlock({
             >
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
-                  <span className="truncate text-[13.5px] font-medium text-ink">
+                  <span className="truncate text-[15px] font-medium text-ink">
                     {lang === 'hi' ? chapter.title.hi : chapter.title.en}
                   </span>
                   {!isSignedIn && unlocked ? (
-                    <Badge tone="positive" className="px-1.5 py-0 text-[9.5px]">
+                    <Badge tone="positive" className="px-1.5 py-0 text-[11px]">
                       {lang === 'hi' ? 'निःशुल्क' : 'Free'}
                     </Badge>
                   ) : null}
                   {!unlocked ? (
-                    <Badge tone="outline" className="px-1.5 py-0 text-[9.5px]">
+                    <Badge tone="outline" className="px-1.5 py-0 text-[11px]">
                       <Lock size={9} /> {lang === 'hi' ? 'साइन अप' : 'Sign up'}
                     </Badge>
                   ) : null}
                 </span>
-                <span className="mt-0.5 block truncate text-[11.5px] text-muted">
+                <span className="mt-0.5 block truncate text-[13px] text-muted">
                   {chapter.blurb}
                 </span>
               </span>
-              <span className="hidden shrink-0 items-center gap-1 text-[10.5px] text-muted sm:inline-flex">
+              <span className="hidden shrink-0 items-center gap-1 text-[12px] text-muted sm:inline-flex">
                 <Clock size={11} /> {copy.library.minN(chapter.minutes)}
               </span>
               {unlocked ? (

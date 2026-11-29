@@ -51,7 +51,7 @@ export function MarketingLayout() {
                 to={link.to}
                 className={({ isActive }) =>
                   cn(
-                    'rounded-lg px-3 py-3 text-[13.5px] font-medium transition',
+                    'rounded-lg px-3 py-3 text-[15px] font-medium transition',
                     isActive ? 'text-ink' : 'text-muted hover:text-ink',
                   )
                 }
@@ -73,7 +73,7 @@ export function MarketingLayout() {
               <>
                 <Link
                   to="/signin"
-                  className="hidden rounded-lg px-3 py-2 text-[13.5px] font-medium text-ink-soft transition hover:text-ink sm:inline-flex"
+                  className="hidden rounded-lg px-3 py-2 text-[15px] font-medium text-ink-soft transition hover:text-ink sm:inline-flex"
                 >
                   {copy.marketing.signIn}
                 </Link>
@@ -105,7 +105,7 @@ export function MarketingLayout() {
                   to={link.to}
                   className={({ isActive }) =>
                     cn(
-                      'rounded-lg px-3 py-3 text-[15px] font-medium',
+                      'rounded-lg px-3 py-3 text-[16.5px] font-medium',
                       isActive ? 'bg-surface-2 text-ink' : 'text-ink-soft',
                     )
                   }
@@ -151,7 +151,7 @@ export function MarketingLayout() {
 
 function FooterLink({ to, children }: { to: string; children: React.ReactNode }) {
   return (
-    <Link to={to} className="text-[13px] text-muted transition hover:text-ink">
+    <Link to={to} className="text-[14.5px] text-muted transition hover:text-ink">
       {children}
     </Link>
   )
@@ -167,14 +167,14 @@ export function Footer() {
       <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <Logo />
-          <p className="mt-4 max-w-xs text-[13px] leading-relaxed text-muted">
+          <p className="mt-4 max-w-xs text-[14.5px] leading-relaxed text-muted">
             {copy.footer.tagline}
           </p>
           {canInstall ? (
             <button
               type="button"
               onClick={() => void promptInstall()}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-soft transition hover:border-brand/40 hover:text-brand-ink"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[13.5px] font-medium text-ink-soft transition hover:border-brand/40 hover:text-brand-ink"
             >
               <Download size={13} />
               {lang === 'hi' ? 'ऐप इंस्टॉल करें' : 'Install app'}
@@ -207,14 +207,14 @@ export function Footer() {
           <FooterLink to="/terms">
             {lang === 'hi' ? 'सेवा की शर्तें' : 'Terms of Service'}
           </FooterLink>
-          <a href="mailto:hello@sabpadho.in" className="text-[13px] text-muted transition hover:text-ink">
+          <a href="mailto:hello@sabpadho.in" className="text-[14.5px] text-muted transition hover:text-ink">
             hello@sabpadho.in
           </a>
         </div>
       </div>
 
       <div className="border-t border-line">
-        <div className="container-page flex flex-col gap-2 py-5 text-[11.5px] leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="container-page flex flex-col gap-2 py-5 text-[13px] leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <p>{copy.footer.copyright}</p>
             <Link to="/privacy" className="hover:text-ink">

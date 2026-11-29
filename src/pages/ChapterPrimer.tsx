@@ -55,7 +55,7 @@ export function ChapterPrimer() {
   if (!unlocked) {
     return (
       <div className="container-page pb-16 pt-8 md:pt-12">
-        <nav className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted" aria-label={copy.a11y.breadcrumb}>
+        <nav className="flex flex-wrap items-center gap-1.5 text-[13.5px] text-muted" aria-label={copy.a11y.breadcrumb}>
           <Link to="/" className="hover:text-ink">
             {copy.primerPage.home}
           </Link>
@@ -77,22 +77,22 @@ export function ChapterPrimer() {
               <Badge tone="brand">
                 <Lock size={11} /> {lang === 'hi' ? 'साइन अप आवश्यक' : 'Members-only chapter'}
               </Badge>
-              <span className="text-[11.5px] text-muted">{subject.name[lang]}</span>
+              <span className="text-[13px] text-muted">{subject.name[lang]}</span>
             </div>
 
-            <h1 className="mt-4 text-[28px] font-semibold leading-tight sm:text-[34px]">
+            <h1 className="mt-4 text-[30px] font-semibold leading-tight sm:text-[34px]">
               {chapter.title[lang]}
             </h1>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted">{chapter.blurb}</p>
+            <p className="mt-2 text-[15.5px] leading-relaxed text-muted">{chapter.blurb}</p>
 
             <div className="mt-5 rounded-xl border border-line bg-surface-2/60 p-4">
-              <p className="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
+              <p className="flex items-center gap-2 text-[14px] font-semibold text-ink">
                 <Sparkles size={14} className="text-brand" />
                 {lang === 'hi'
                   ? 'Google से साइन अप करें और अपनी परीक्षा चुनें'
                   : 'Sign up with Google to unlock this chapter & full practice'}
               </p>
-              <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
                 {lang === 'hi'
                   ? 'साइन अप के दौरान अपनी परीक्षा (SSC CGL, CHSL, GD, Railways या Banking) चुनें और सभी अध्याय, स्प्रिंट व मॉक टेस्ट अनलॉक करें।'
                   : 'Sign up with Google, select which exam you are preparing for, and unlock every chapter primer, topic sprint, and mock test tailored to your exam.'}
@@ -121,7 +121,7 @@ export function ChapterPrimer() {
             </div>
 
             {freeTwin ? (
-              <p className="mt-5 border-t border-line pt-4 text-[12px] text-muted">
+              <p className="mt-5 border-t border-line pt-4 text-[13.5px] text-muted">
                 {lang === 'hi' ? 'पहले सैंपल देखना चाहते हैं?' : 'Want to read the free sample chapter in this subject first?'}{' '}
                 <Link
                   to={`/subjects/${subject.slug}/${freeTwin.slug}`}
@@ -139,7 +139,7 @@ export function ChapterPrimer() {
 
   return (
     <div className="container-page pb-16 pt-8 md:pt-12">
-      <nav className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted" aria-label={copy.a11y.breadcrumb}>
+      <nav className="flex flex-wrap items-center gap-1.5 text-[13.5px] text-muted" aria-label={copy.a11y.breadcrumb}>
         <Link to="/" className="hover:text-ink">
           {copy.primerPage.home}
         </Link>
@@ -166,23 +166,23 @@ export function ChapterPrimer() {
                   : 'Free starter primer'
                 : copy.primerPage.badge}
             </Badge>
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted">
+            <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
               <Clock size={12} /> {copy.primerPage.minRead(chapter.minutes)}
             </span>
           </div>
 
-          <h1 className="mt-4 text-[32px] font-semibold leading-[1.08] sm:text-[42px]">
+          <h1 className="mt-4 text-[34px] font-semibold leading-[1.08] sm:text-[42px]">
             {lang === 'hi' ? chapter.title.hi : chapter.title.en}
           </h1>
-          <p className="mt-1.5 text-[14px] text-muted">
+          <p className="mt-1.5 text-[15.5px] text-muted">
             {lang === 'hi' ? chapter.title.en : chapter.title.hi} ·{' '}
             {lang === 'hi' ? subject.name.hi : subject.name.en}
           </p>
-          <p className="mt-4 max-w-[600px] text-[14.5px] leading-relaxed text-muted">
+          <p className="mt-4 max-w-[600px] text-[16px] leading-relaxed text-muted">
             {chapter.blurb} {copy.primerPage.blurbLead}
           </p>
 
-          <div className="mt-6 flex flex-wrap gap-2 text-[11.5px]">
+          <div className="mt-6 flex flex-wrap gap-2 text-[13px]">
             <span className="chip">{copy.primerPage.questionsIn(bank.length)}</span>
             <span className="chip">
               <Languages size={11} /> English &amp; हिंदी
@@ -195,10 +195,10 @@ export function ChapterPrimer() {
             <ol className="mt-4 space-y-3">
               {chapter.outline.map((item, index) => (
                 <li key={item} className="flex gap-3.5">
-                  <span className="num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line bg-surface text-[11px] font-semibold text-muted">
+                  <span className="num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line bg-surface text-[12.5px] font-semibold text-muted">
                     {index + 1}
                   </span>
-                  <p className="text-[13.5px] leading-relaxed text-ink-soft">{item}</p>
+                  <p className="text-[15px] leading-relaxed text-ink-soft">{item}</p>
                 </li>
               ))}
             </ol>
@@ -213,15 +213,15 @@ export function ChapterPrimer() {
                 <div key={note.id} className="card p-4 sm:p-5">
                   <div className="flex items-center gap-2">
                     <FileText size={14} className="text-brand" />
-                    <h3 className="text-[14.5px] font-semibold text-ink">{note.title}</h3>
+                    <h3 className="text-[16px] font-semibold text-ink">{note.title}</h3>
                   </div>
                   {note.summary ? (
-                    <p className="mt-2 text-[13px] leading-relaxed text-muted">{note.summary}</p>
+                    <p className="mt-2 text-[14.5px] leading-relaxed text-muted">{note.summary}</p>
                   ) : null}
                   {note.keyPoints.length > 0 ? (
                     <ul className="mt-3 space-y-1.5">
                       {note.keyPoints.map((pt) => (
-                        <li key={pt} className="flex gap-2 text-[12.5px] leading-relaxed text-ink-soft">
+                        <li key={pt} className="flex gap-2 text-[14px] leading-relaxed text-ink-soft">
                           <Check size={13} className="mt-0.5 shrink-0 text-positive" />
                           <span>{pt}</span>
                         </li>
@@ -237,21 +237,21 @@ export function ChapterPrimer() {
             <section className="mt-10">
               <div className="flex items-center justify-between gap-3">
                 <SectionLabel>{copy.primerPage.workedExample}</SectionLabel>
-                <span className="text-[11px] text-muted">
+                <span className="text-[12.5px] text-muted">
                   {copy.primerPage.difficulty(example.difficulty ?? 'Medium')} ·{' '}
                   {copy.primerPage.optionsN(example.options.en.length)}
                 </span>
               </div>
               <div className="card mt-4 overflow-hidden">
                 <div className="border-b border-line px-4 py-3 sm:px-5">
-                  <p className="text-[14px] leading-relaxed text-ink">{example.prompt[lang]}</p>
+                  <p className="text-[15.5px] leading-relaxed text-ink">{example.prompt[lang]}</p>
                 </div>
                 <div className="grid gap-1.5 px-4 py-4 sm:grid-cols-2 sm:px-5">
                   {example.options[lang].map((option, index) => (
                     <div
                       key={option}
                       className={cn(
-                        'flex items-center gap-2.5 rounded-lg border px-3 py-2 text-[13px]',
+                        'flex items-center gap-2.5 rounded-lg border px-3 py-2 text-[14.5px]',
                         index === example.correct
                           ? 'border-positive/25 bg-positive-soft text-ink'
                           : 'border-line bg-surface text-muted',
@@ -259,7 +259,7 @@ export function ChapterPrimer() {
                     >
                       <span
                         className={cn(
-                          'grid h-5 w-5 place-items-center rounded-full border text-[10px] font-semibold',
+                          'grid h-5 w-5 place-items-center rounded-full border text-[11.5px] font-semibold',
                           index === example.correct
                             ? 'border-positive bg-positive text-white'
                             : 'border-line text-muted',
@@ -276,7 +276,7 @@ export function ChapterPrimer() {
                 </div>
                 <div className="border-t border-line bg-surface-2/60 px-4 py-4 sm:px-5">
                   <p className="label">{copy.primerPage.reasoning}</p>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+                  <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-soft">
                     {example.explanation[lang]}
                   </p>
                 </div>
@@ -286,7 +286,7 @@ export function ChapterPrimer() {
 
           <section className="mt-10">
             <SectionLabel>{copy.primerPage.beforeBegin}</SectionLabel>
-            <ul className="mt-3 space-y-2 text-[13px] text-ink-soft">
+            <ul className="mt-3 space-y-2 text-[14.5px] text-ink-soft">
               {copy.primerPage.beforeLines.map((line) => (
                 <li key={line} className="flex gap-2.5">
                   <Check size={14} className="mt-0.5 shrink-0 text-brand" />
@@ -302,26 +302,26 @@ export function ChapterPrimer() {
             <div className="flex items-center gap-2.5">
               <span
                 className={cn(
-                  'grid h-9 w-9 place-items-center rounded-lg font-display text-[11px] font-bold',
+                  'grid h-9 w-9 place-items-center rounded-lg font-display text-[12.5px] font-bold',
                   tintTile[subject.tint],
                 )}
               >
                 {subject.code}
               </span>
               <div>
-                <p className="text-[12px] font-medium">{lang === 'hi' ? subject.name.hi : subject.name.en}</p>
-                <p className="text-[11px] text-muted">{lang === 'hi' ? chapter.title.hi : chapter.title.en} · {copy.primerPage.practiceSet}</p>
+                <p className="text-[13.5px] font-medium">{lang === 'hi' ? subject.name.hi : subject.name.en}</p>
+                <p className="text-[12.5px] text-muted">{lang === 'hi' ? chapter.title.hi : chapter.title.en} · {copy.primerPage.practiceSet}</p>
               </div>
             </div>
 
-            <h2 className="mt-4 font-display text-[19px] font-semibold leading-snug">
+            <h2 className="mt-4 font-display text-[21px] font-semibold leading-snug">
               {isSignedIn
                 ? copy.primerPage.readyTitle
                 : lang === 'hi'
                   ? 'प्रैक्टिस स्प्रिंट अनलॉक करें'
                   : 'Sign up to start this sprint'}
             </h2>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+            <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
               {isSignedIn
                 ? copy.primerPage.readyBody
                 : lang === 'hi'
@@ -329,7 +329,7 @@ export function ChapterPrimer() {
                   : 'Practice sprints, mocks, and other chapters require a free account. Choose your target exam at signup!'}
             </p>
 
-            <div className="mt-3 space-y-1.5 text-[12px] text-ink-soft">
+            <div className="mt-3 space-y-1.5 text-[13.5px] text-ink-soft">
               <p className="flex items-center justify-between gap-2">
                 <span className="text-muted">{copy.primerPage.questions}</span>
                 <span>{copy.primerPage.of5(bank.length)}</span>
@@ -364,14 +364,14 @@ export function ChapterPrimer() {
                 <Link
                   to="/signin"
                   state={{ from: `/app/practice/${chapter.slug}` }}
-                  className="mt-2 block text-center text-[11.5px] text-muted hover:text-ink"
+                  className="mt-2 block text-center text-[13px] text-muted hover:text-ink"
                 >
                   {copy.primerPage.signinKeep}
                 </Link>
               </>
             )}
 
-            <p className="mt-4 border-t border-line pt-3 text-[10.5px] leading-relaxed text-muted">
+            <p className="mt-4 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">
               {isSignedIn
                 ? copy.primerPage.primersNote
                 : lang === 'hi'
@@ -397,7 +397,7 @@ export function ChapterPrimer() {
                               reason: `Sign up for free to unlock "${item.title.en}" and all chapters for your target exam.`,
                             }
                       }
-                      className="group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[12.5px] text-ink-soft transition hover:bg-surface-2"
+                      className="group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[14px] text-ink-soft transition hover:bg-surface-2"
                     >
                       <span className="truncate">{lang === 'hi' ? item.title.hi : item.title.en}</span>
                       {itemUnlocked ? (
@@ -413,7 +413,7 @@ export function ChapterPrimer() {
           </div>
 
           <div className="mt-3 rounded-xl border border-line bg-surface-2/50 p-4">
-            <p className="flex items-center gap-2 text-[11.5px] font-medium text-ink-soft">
+            <p className="flex items-center gap-2 text-[13px] font-medium text-ink-soft">
               <ListChecks size={13} className="text-brand" /> {copy.primerPage.otherSubjects}
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -423,7 +423,7 @@ export function ChapterPrimer() {
                   <Link
                     key={item.id}
                     to={`/subjects/${item.slug}`}
-                    className="rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-muted transition hover:text-ink"
+                    className="rounded-md border border-line bg-surface px-2 py-1 text-[12.5px] text-muted transition hover:text-ink"
                   >
                     {subjectShortByLabel(lang, item.short)}
                   </Link>

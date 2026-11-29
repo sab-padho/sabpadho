@@ -34,18 +34,18 @@ export function TermsPage() {
               <FileCheck2 size={11} /> {lang === 'hi' ? 'प्रभावी तिथि:' : 'Effective:'} {EFFECTIVE_DATE}
             </Badge>
           </div>
-          <h1 className="mt-3 text-[32px] font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[40px]">
+          <h1 className="mt-3 text-[34px] font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[40px]">
             {lang === 'hi' ? 'सेवा की शर्तें (Terms of Service)' : 'Terms of Service'}
           </h1>
-          <p className="mt-3 text-[14.5px] leading-relaxed text-muted">
+          <p className="mt-3 text-[16px] leading-relaxed text-muted">
             Welcome to SabPadho. By accessing our website, installing our web application, or
             creating an account, you agree to be bound by these Terms of Service (“Terms”).
           </p>
         </header>
 
-        <div className="mt-8 space-y-8 text-[14px] leading-relaxed text-ink-soft">
+        <div className="mt-8 space-y-8 text-[15.5px] leading-relaxed text-ink-soft">
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">
+            <h2 className="text-[20px] font-semibold text-ink">
               1. Service Overview &amp; Independent Platform Disclaimer
             </h2>
             <p>
@@ -62,7 +62,7 @@ export function TermsPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">
+            <h2 className="text-[20px] font-semibold text-ink">
               2. Account Registration &amp; Access
             </h2>
             <ul className="list-disc space-y-1.5 pl-5">
@@ -87,7 +87,7 @@ export function TermsPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">3. Acceptable Use</h2>
+            <h2 className="text-[20px] font-semibold text-ink">3. Acceptable Use</h2>
             <p>When using SabPadho, you agree not to:</p>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
@@ -107,7 +107,7 @@ export function TermsPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">4. Intellectual Property</h2>
+            <h2 className="text-[20px] font-semibold text-ink">4. Intellectual Property</h2>
             <p>
               All software, interface designs, brand marks, compiled chapter notes, worked
               bilingual explanations, and curated mock test sets on SabPadho are owned by SabPadho
@@ -118,7 +118,7 @@ export function TermsPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">5. Plans &amp; Features</h2>
+            <h2 className="text-[20px] font-semibold text-ink">5. Plans &amp; Features</h2>
             <p>
               SabPadho may offer both free study features and optional paid plans. Any applicable
               pricing, billing cycle, and included features will be clearly displayed prior to
@@ -128,7 +128,7 @@ export function TermsPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">
+            <h2 className="text-[20px] font-semibold text-ink">
               6. Educational Disclaimer &amp; Limitation of Liability
             </h2>
             <p>
@@ -142,7 +142,7 @@ export function TermsPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold text-ink">
+            <h2 className="text-[20px] font-semibold text-ink">
               7. Account Suspension &amp; Termination
             </h2>
             <p>
@@ -153,7 +153,7 @@ export function TermsPage() {
           </section>
 
           <section className="space-y-2.5 border-t border-line pt-6">
-            <h2 className="text-[18px] font-semibold text-ink">8. Governing Law &amp; Contact</h2>
+            <h2 className="text-[20px] font-semibold text-ink">8. Governing Law &amp; Contact</h2>
             <p>
               These Terms are governed by the laws of India, with exclusive jurisdiction in the
               courts of Maharashtra, India. For questions regarding these Terms, write to us at{' '}
@@ -162,7 +162,7 @@ export function TermsPage() {
               </a>
               .
             </p>
-            <p className="text-[12.5px] text-muted">
+            <p className="text-[14px] text-muted">
               Please also review our{' '}
               <Link to="/privacy" className="link-underline font-medium text-ink-soft">
                 Privacy Policy

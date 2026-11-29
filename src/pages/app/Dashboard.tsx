@@ -86,10 +86,10 @@ export function Dashboard() {
               <Badge tone="outline">{copy.dashboard.preview}</Badge>
             )}
           </div>
-          <h1 className="mt-1.5 text-[26px] font-semibold leading-tight sm:text-[30px]">
+          <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
             {copy.dashboard.title}
           </h1>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-muted">
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] text-muted">
             <span className="inline-flex items-center gap-1.5">
               <CalendarDays size={13} /> {copy.dashboard.date}
             </span>
@@ -117,17 +117,17 @@ export function Dashboard() {
         <div className="grid items-center gap-5 lg:grid-cols-[1.6fr_1fr]">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-[9.5px] font-semibold uppercase tracking-[0.13em] text-brand-ink/75">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.13em] text-brand-ink/75">
                 {copy.dashboard.continueLabel}
               </p>
-              <span className="rounded-full bg-white/60 px-1.5 py-0.5 text-[9.5px] font-medium text-brand-ink dark:bg-black/25">
+              <span className="rounded-full bg-white/60 px-1.5 py-0.5 text-[11px] font-medium text-brand-ink dark:bg-black/25">
                 {preferredExam} · {copy.dashboard.sprintBadge}
               </span>
             </div>
-            <h2 className="mt-2 font-display text-[19px] font-semibold leading-snug text-brand-ink sm:text-[22px]">
+            <h2 className="mt-2 font-display text-[21px] font-semibold leading-snug text-brand-ink sm:text-[24px]">
               {copy.dashboard.resumeTitle(resumeChapter, resumeSprint.answered, resumeSprint.total)}
             </h2>
-            <p className="mt-1 text-[12px] text-brand-ink/75">
+            <p className="mt-1 text-[13.5px] text-brand-ink/75">
               {copy.dashboard.resumeSub(resumeSubject, resumeSprint.minutesLeft, resumeQuestions)}
             </p>
             <div className="mt-3.5 flex flex-wrap gap-1.5">
@@ -144,10 +144,10 @@ export function Dashboard() {
           </div>
           <div className="lg:w-full lg:max-w-[260px] lg:justify-self-end">
             <div className="flex items-baseline justify-between gap-2">
-              <p className="text-[11px] font-medium text-brand-ink/75">
+              <p className="text-[12.5px] font-medium text-brand-ink/75">
                 {copy.dashboard.sprintProgress}
               </p>
-              <p className="num font-display text-[26px] font-semibold leading-none text-brand-ink">
+              <p className="num font-display text-[28px] font-semibold leading-none text-brand-ink">
                 {resumePct}%
               </p>
             </div>
@@ -215,8 +215,8 @@ export function Dashboard() {
           <section className="card p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-[15px] font-semibold">{copy.dashboard.activity}</h2>
-                <p className="mt-0.5 text-[11.5px] text-muted">{copy.dashboard.activitySub}</p>
+                <h2 className="text-[16.5px] font-semibold">{copy.dashboard.activity}</h2>
+                <p className="mt-0.5 text-[13px] text-muted">{copy.dashboard.activitySub}</p>
               </div>
               <div className="flex items-center gap-2">
                 <Badge tone="neutral">
@@ -235,13 +235,13 @@ export function Dashboard() {
               <div className="flex items-center gap-2.5">
                 <AccuracyRing value={weekAccuracy} size={60} label="" />
                 <div>
-                  <p className="text-[12px] font-medium">{copy.dashboard.weeklyAccuracy}</p>
-                  <p className="text-[11px] text-muted">{copy.dashboard.highestLowest}</p>
+                  <p className="text-[13.5px] font-medium">{copy.dashboard.weeklyAccuracy}</p>
+                  <p className="text-[12.5px] text-muted">{copy.dashboard.highestLowest}</p>
                 </div>
               </div>
               <Link
                 to="/app/progress"
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-brand-ink hover:underline"
+                className="inline-flex items-center gap-1 text-[13.5px] font-medium text-brand-ink hover:underline"
               >
                 {copy.dashboard.fullProgress} <ArrowRight size={13} />
               </Link>
@@ -251,18 +251,18 @@ export function Dashboard() {
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
               <div>
-                <h2 className="text-[15px] font-semibold">{copy.dashboard.attempts}</h2>
-                <p className="mt-0.5 text-[11.5px] text-muted">{copy.dashboard.attemptsSub}</p>
+                <h2 className="text-[16.5px] font-semibold">{copy.dashboard.attempts}</h2>
+                <p className="mt-0.5 text-[13px] text-muted">{copy.dashboard.attemptsSub}</p>
               </div>
               <Link
                 to="/app/mocks"
-                className="hidden items-center gap-1 text-[12px] font-medium text-brand-ink hover:underline sm:inline-flex"
+                className="hidden items-center gap-1 text-[13.5px] font-medium text-brand-ink hover:underline sm:inline-flex"
               >
                 {copy.dashboard.allMocks} <ArrowRight size={13} />
               </Link>
             </div>
 
-            <div className="hidden grid-cols-[1.6fr_1fr_0.8fr_1fr_auto] gap-3 border-b border-line px-5 py-2 text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted sm:grid">
+            <div className="hidden grid-cols-[1.6fr_1fr_0.8fr_1fr_auto] gap-3 border-b border-line px-5 py-2 text-[12px] font-medium uppercase tracking-[0.08em] text-muted sm:grid">
               <span>{copy.dashboard.paper}</span>
               <span>{copy.dashboard.section}</span>
               <span>{copy.dashboard.dateLabel}</span>
@@ -277,21 +277,21 @@ export function Dashboard() {
                     className="group grid gap-2 px-4 py-3 transition hover:bg-surface-2/60 sm:grid-cols-[1.6fr_1fr_0.8fr_1fr_auto] sm:items-center sm:gap-3 sm:px-5"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-[12.5px] font-medium text-ink">
+                      <span className="block truncate text-[14px] font-medium text-ink">
                         {attempt.paper}
                       </span>
-                      <span className="mt-0.5 block text-[11px] text-muted sm:hidden">
+                      <span className="mt-0.5 block text-[12.5px] text-muted sm:hidden">
                         {localDate(lang, attempt.date)} · {attempt.score}
                       </span>
                     </span>
-                    <span className="hidden truncate text-[11.5px] text-muted sm:block">
+                    <span className="hidden truncate text-[13px] text-muted sm:block">
                       {mockKindLabel(lang, attempt.subjectLabel)}
                     </span>
-                    <span className="hidden text-[11.5px] text-muted sm:block">
+                    <span className="hidden text-[13px] text-muted sm:block">
                       {localDate(lang, attempt.date)}
                     </span>
                     <span className="hidden items-center gap-2 sm:flex">
-                      <span className="num text-[12px] font-medium">{attempt.score}</span>
+                      <span className="num text-[13.5px] font-medium">{attempt.score}</span>
                       <span className="hidden h-1 w-10 overflow-hidden rounded-full bg-surface-3 lg:block">
                         <span
                           className="block h-full rounded-full bg-brand"
@@ -314,11 +314,11 @@ export function Dashboard() {
           <section className="card p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h2 className="text-[14.5px] font-semibold">
+                <h2 className="text-[16px] font-semibold">
                   {preferredExam} · {copy.dashboard.subjects}
                 </h2>
               </div>
-              <Link to="/app/practice" className="text-[11px] text-muted hover:text-ink">
+              <Link to="/app/practice" className="text-[12.5px] text-muted hover:text-ink">
                 {copy.dashboard.practise}
               </Link>
             </div>
@@ -331,7 +331,7 @@ export function Dashboard() {
                   >
                     <span
                       className={cn(
-                        'grid h-7 w-7 shrink-0 place-items-center rounded-md font-display text-[9.5px] font-bold',
+                        'grid h-7 w-7 shrink-0 place-items-center rounded-md font-display text-[11px] font-bold',
                         tintTile[subject.tint],
                       )}
                     >
@@ -339,10 +339,10 @@ export function Dashboard() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-[12px] text-ink-soft">
+                        <span className="truncate text-[13.5px] text-ink-soft">
                           {subjectLabel(lang, subject)}
                         </span>
-                        <span className="num text-[11px] font-medium text-ink">
+                        <span className="num text-[12.5px] font-medium text-ink">
                           {subject.accuracy}%
                         </span>
                       </span>
@@ -353,7 +353,7 @@ export function Dashboard() {
                             style={{ width: `${subject.accuracy}%` }}
                           />
                         </span>
-                        <span className="text-[9.5px] text-muted">
+                        <span className="text-[11px] text-muted">
                           {copy.dashboard.chapterCount(subject.chapters.length)}
                         </span>
                       </span>
@@ -366,8 +366,8 @@ export function Dashboard() {
 
           <section className="card p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[14.5px] font-semibold">{copy.dashboard.revision}</h2>
-              <span className="num text-[11px] text-muted">
+              <h2 className="text-[16px] font-semibold">{copy.dashboard.revision}</h2>
+              <span className="num text-[12.5px] text-muted">
                 {copy.dashboard.dueCount(revisionQueue.length)}
               </span>
             </div>
@@ -378,17 +378,17 @@ export function Dashboard() {
                   <li key={item.questionId} className="flex items-center gap-2.5 py-2">
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[12px] text-ink-soft">
+                      <span className="block truncate text-[13.5px] text-ink-soft">
                         {question && lang === 'hi'
                           ? (chapterById(question.chapterId)?.title.hi ?? item.chapter)
                           : truncate(item.chapter, 34)}
                       </span>
-                      <span className="text-[10.5px] text-muted">
+                      <span className="text-[12px] text-muted">
                         {lang === 'hi' ? subjectHindi(item.subject) : item.subject} ·{' '}
                         {lang === 'hi' ? lastSeenHindi(item.lastSeen) : item.lastSeen}
                       </span>
                     </span>
-                    <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[9px] font-medium text-brand-ink">
+                    <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10.5px] font-medium text-brand-ink">
                       {copy.dashboard.due}
                     </span>
                   </li>
@@ -407,13 +407,13 @@ export function Dashboard() {
                   <ClipboardList size={15} />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[12.5px] font-medium">
+                  <p className="text-[14px] font-medium">
                     {preferredExam} · {copy.dashboard.ready}
                   </p>
-                  <p className="truncate text-[11px] text-muted">{availablePaper.title}</p>
+                  <p className="truncate text-[12.5px] text-muted">{availablePaper.title}</p>
                 </div>
               </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-muted">
+              <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                 {copy.dashboard.readySub(
                   availablePaper.sections.length,
                   availablePaper.sections.reduce((sum, section) => sum + section.questionIds.length, 0),
@@ -421,7 +421,7 @@ export function Dashboard() {
               </p>
               <Link
                 to={`/app/mocks/${availablePaper.id}/instructions`}
-                className="mt-2.5 inline-flex items-center gap-1 text-[12px] font-medium text-brand-ink hover:underline"
+                className="mt-2.5 inline-flex items-center gap-1 text-[13.5px] font-medium text-brand-ink hover:underline"
               >
                 {copy.dashboard.openPaper} <ArrowRight size={12} />
               </Link>
@@ -437,8 +437,8 @@ export function Dashboard() {
               <Clock size={16} />
             </span>
             <div>
-              <p className="text-[13px] font-medium">{copy.dashboard.nextRehearsal}: {nextPaper.title}</p>
-              <p className="mt-0.5 text-[11.5px] text-muted">
+              <p className="text-[14.5px] font-medium">{copy.dashboard.nextRehearsal}: {nextPaper.title}</p>
+              <p className="mt-0.5 text-[13px] text-muted">
                 {nextPaper.opensOn ? copy.dashboard.opensLine(localDate(lang, nextPaper.opensOn)) : null}
               </p>
             </div>
@@ -449,7 +449,7 @@ export function Dashboard() {
         </section>
       ) : null}
 
-      <p className="px-1 text-[10.5px] leading-relaxed text-muted">
+      <p className="px-1 text-[12px] leading-relaxed text-muted">
         {preferredExam} track · {copy.dashboard.chaptersAcross(allChapters.length, subjects.length)}{' '}
         {copy.dashboard.footerTail}
       </p>
@@ -489,11 +489,11 @@ function StatCell({
 }) {
   return (
     <div className="flex min-h-[138px] flex-col bg-surface p-4">
-      <p className="num font-display text-[27px] font-semibold leading-none">{value}</p>
-      <p className="mt-1.5 text-[11.5px] leading-snug text-muted">{label}</p>
+      <p className="num font-display text-[29px] font-semibold leading-none">{value}</p>
+      <p className="mt-1.5 text-[13px] leading-snug text-muted">{label}</p>
       <div className="mt-auto pt-2.5">
-        <div className="text-[11px]">{foot}</div>
-        <p className="mt-1.5 truncate text-[10px] text-muted">{hint}</p>
+        <div className="text-[12.5px]">{foot}</div>
+        <p className="mt-1.5 truncate text-[11.5px] text-muted">{hint}</p>
       </div>
     </div>
   )

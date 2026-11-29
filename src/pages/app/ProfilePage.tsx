@@ -35,7 +35,7 @@ export function ProfilePage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <SectionLabel>{lang === 'hi' ? 'खाता' : 'Account'}</SectionLabel>
-          <h1 className="mt-1.5 text-[26px] font-semibold leading-tight sm:text-[30px]">
+          <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
             {lang === 'hi' ? 'आपकी प्रोफ़ाइल' : 'Profile'}
           </h1>
         </div>
@@ -50,51 +50,51 @@ export function ProfilePage() {
           <Avatar initials={initials} size={56} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-[18px] font-semibold text-ink">{displayName}</h2>
+              <h2 className="truncate text-[20px] font-semibold text-ink">{displayName}</h2>
               <Badge tone="brand">{planLabel(lang, plan)}</Badge>
             </div>
             {user?.username ? (
-              <p className="mt-0.5 truncate text-[13px] font-medium text-brand-ink">
+              <p className="mt-0.5 truncate text-[14.5px] font-medium text-brand-ink">
                 @{user.username}
               </p>
             ) : null}
             {user?.email ? (
-              <p className="mt-0.5 truncate text-[12.5px] text-muted">{user.email}</p>
+              <p className="mt-0.5 truncate text-[14px] text-muted">{user.email}</p>
             ) : null}
           </div>
         </div>
 
         <dl className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
           <div className="rounded-xl border border-line bg-surface-2/50 p-3.5">
-            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+            <dt className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted">
               <User size={13} />
               {lang === 'hi' ? 'यूज़रनेम' : 'Username'}
             </dt>
-            <dd className="mt-1 text-[14px] font-semibold text-ink">
+            <dd className="mt-1 text-[15.5px] font-semibold text-ink">
               {user?.username ? `@${user.username}` : '—'}
             </dd>
           </div>
 
           <div className="rounded-xl border border-line bg-surface-2/50 p-3.5">
-            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+            <dt className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted">
               <Mail size={13} />
               {lang === 'hi' ? 'ईमेल' : 'Email'}
             </dt>
-            <dd className="mt-1 truncate text-[14px] font-semibold text-ink">
+            <dd className="mt-1 truncate text-[15.5px] font-semibold text-ink">
               {user?.email || '—'}
             </dd>
           </div>
 
           <div className="rounded-xl border border-line bg-surface-2/50 p-3.5">
-            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+            <dt className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted">
               <GraduationCap size={13} />
               {copy.settings.target}
             </dt>
             <dd className="mt-1 flex items-center justify-between gap-2">
-              <span className="text-[14px] font-semibold text-ink">{examInfo.targetDisplay}</span>
+              <span className="text-[15.5px] font-semibold text-ink">{examInfo.targetDisplay}</span>
               <Link
                 to="/app/settings"
-                className="inline-flex items-center gap-1 text-[11.5px] font-medium text-brand-ink hover:underline"
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
               >
                 {lang === 'hi' ? 'बदलें' : 'Change'} <ArrowRight size={11} />
               </Link>
@@ -102,11 +102,11 @@ export function ProfilePage() {
           </div>
 
           <div className="rounded-xl border border-line bg-surface-2/50 p-3.5">
-            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+            <dt className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted">
               <CalendarDays size={13} />
               {copy.settings.joined}
             </dt>
-            <dd className="mt-1 text-[14px] font-semibold text-ink">
+            <dd className="mt-1 text-[15.5px] font-semibold text-ink">
               {localDate(lang, joined)}
             </dd>
           </div>
@@ -120,7 +120,7 @@ export function ProfilePage() {
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[14.5px] font-semibold text-ink">
+              <h2 className="text-[16px] font-semibold text-ink">
                 {lang === 'hi' ? 'खाता पासवर्ड' : 'Account password'}
               </h2>
               {user?.passwordSet ? (
@@ -129,7 +129,7 @@ export function ProfilePage() {
                 <Badge tone="warning">{lang === 'hi' ? 'लंबित' : 'Not set'}</Badge>
               )}
             </div>
-            <p className="mt-0.5 text-[12px] text-muted">
+            <p className="mt-0.5 text-[13.5px] text-muted">
               {lang === 'hi'
                 ? 'Google के साथ-साथ अपने यूज़रनेम और पासवर्ड से साइन इन करने के लिए पासवर्ड प्रबंधित करें।'
                 : 'Manage the password used when signing in with your username.'}

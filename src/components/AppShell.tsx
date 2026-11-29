@@ -114,7 +114,7 @@ export function AppShell() {
       <div
         className={cn(
           'transition-[padding-left] duration-200 ease-out',
-          showSidebar && (sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[232px]'),
+          showSidebar && (sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[244px]'),
         )}
       >
         <div
@@ -131,7 +131,7 @@ export function AppShell() {
                 <Link to="/app" className="lg:hidden">
                   <LogoMark size={28} />
                 </Link>
-                <div className="hidden items-center gap-2 text-[12.5px] lg:flex">
+                <div className="hidden items-center gap-2 text-[14px] lg:flex">
                   {sidebarCollapsed ? (
                     <button
                       type="button"
@@ -149,7 +149,7 @@ export function AppShell() {
                   <ChevronRight size={13} className="text-line-strong" />
                   <span className="font-medium text-ink">{title}</span>
                 </div>
-                <span className="text-[13px] font-semibold text-ink lg:hidden">SabPadho</span>
+                <span className="text-[14.5px] font-semibold text-ink lg:hidden">SabPadho</span>
               </>
             )}
 
@@ -180,7 +180,7 @@ export function AppShell() {
           )}
         >
           {!inExamHall && !inSetupMode && user && !user.passwordSet ? (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand-soft/60 px-4 py-2.5 text-[12.5px]">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand-soft/60 px-4 py-2.5 text-[14px]">
               <div className="flex items-center gap-2 text-ink">
                 <KeyRound size={15} className="shrink-0 text-brand" />
                 <span>
@@ -266,12 +266,12 @@ function HeaderProfileMenu() {
       {open ? (
         <div
           role="menu"
-          className="animate-pop absolute right-0 top-11 z-50 w-56 overflow-hidden rounded-xl border border-line bg-surface p-1.5 shadow-[var(--shadow-pop)]"
+          className="animate-pop absolute right-0 top-11 z-50 w-60 overflow-hidden rounded-xl border border-line bg-surface p-1.5 shadow-[var(--shadow-pop)]"
         >
           {user ? (
             <div className="border-b border-line px-2.5 py-2">
-              <p className="truncate text-[13px] font-semibold text-ink">{user.name}</p>
-              <p className="truncate text-[11.5px] text-muted">
+              <p className="truncate text-[14.5px] font-semibold text-ink">{user.name}</p>
+              <p className="truncate text-[13px] text-muted">
                 {user.username ? `@${user.username}` : user.email}
               </p>
             </div>
@@ -283,7 +283,7 @@ function HeaderProfileMenu() {
                 to="/app/profile"
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14.5px] font-medium text-ink-soft transition hover:bg-surface-2 hover:text-ink"
               >
                 <User size={15} className="text-muted" />
                 <span>{lang === 'hi' ? 'प्रोफ़ाइल' : 'Profile'}</span>
@@ -293,7 +293,7 @@ function HeaderProfileMenu() {
               type="button"
               role="menuitem"
               onClick={handleLogout}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-negative transition hover:bg-negative-soft/60"
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[14.5px] font-medium text-negative transition hover:bg-negative-soft/60"
             >
               <LogOut size={15} />
               <span>{copy.settings.signOut}</span>
@@ -307,7 +307,7 @@ function HeaderProfileMenu() {
 
 function navLinkClass(active: boolean, collapsed: boolean) {
   return cn(
-    'group relative flex items-center rounded-[9px] text-[13.5px] transition',
+    'group relative flex items-center rounded-[9px] text-[15px] transition',
     collapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-2.5 py-2',
     active
       ? 'bg-rail-active font-medium text-rail-ink'
@@ -329,7 +329,7 @@ function DesktopSidebar({
     <aside
       className={cn(
         'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-rail-line bg-rail transition-[width] duration-200 ease-out lg:flex',
-        collapsed ? 'w-[68px]' : 'w-[232px]',
+        collapsed ? 'w-[68px]' : 'w-[244px]',
       )}
     >
       <div
@@ -360,7 +360,7 @@ function DesktopSidebar({
 
       <nav className="flex-1 overflow-y-auto px-2.5 py-4" aria-label={copy.a11y.portal}>
         {!collapsed ? (
-          <p className="px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
+          <p className="px-2.5 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
             {copy.shell.learn}
           </p>
         ) : null}
@@ -391,7 +391,7 @@ function DesktopSidebar({
                           {item.badge ? (
                             <span
                               className={cn(
-                                'num rounded-md px-1.5 py-0.5 text-[10.5px] font-medium',
+                                'num rounded-md px-1.5 py-0.5 text-[12px] font-medium',
                                 isActive ? 'bg-white/15 text-rail-ink' : 'bg-white/8 text-rail-muted',
                               )}
                             >
@@ -412,7 +412,7 @@ function DesktopSidebar({
 
         <div className={cn(collapsed ? 'mt-3 border-t border-rail-line pt-3' : 'mt-6')}>
           {!collapsed ? (
-            <p className="px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
+            <p className="px-2.5 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-rail-muted/75">
               {copy.shell.yourSpace}
             </p>
           ) : null}
@@ -480,7 +480,7 @@ function MobileTabBar() {
               end={tab.end}
               className={({ isActive }) =>
                 cn(
-                  'relative flex flex-col items-center gap-1 px-1 py-2.5 text-[10px] font-medium transition',
+                  'relative flex flex-col items-center gap-1 px-1 py-2.5 text-[11.5px] font-medium transition',
                   isActive ? 'text-brand' : 'text-muted',
                 )
               }
@@ -490,7 +490,7 @@ function MobileTabBar() {
                   <span className="relative">
                     <tab.icon size={19} strokeWidth={isActive ? 2.2 : 1.8} />
                     {tab.badge ? (
-                      <span className="absolute -right-2 -top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-brand px-0.5 text-[8px] font-semibold text-white">
+                      <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-0.5 text-[9.5px] font-semibold text-white">
                         {tab.badge}
                       </span>
                     ) : null}
@@ -549,17 +549,17 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
               key={item.to}
               to={item.to}
               onClick={onClose}
-              className="flex items-center gap-2 rounded-lg px-2.5 py-2.5 text-[13px] text-ink-soft hover:bg-surface-2"
+              className="flex items-center gap-2 rounded-lg px-2.5 py-2.5 text-[14.5px] text-ink-soft hover:bg-surface-2"
             >
               <item.icon size={16} className="text-muted" />
               {copy.nav[item.label]}
-              {item.badge ? <span className="ml-auto text-[11px] text-muted">{item.badge}</span> : null}
+              {item.badge ? <span className="ml-auto text-[12.5px] text-muted">{item.badge}</span> : null}
             </Link>
           ))}
           <Link
             to="/app/profile"
             onClick={onClose}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2.5 text-[13px] text-ink-soft hover:bg-surface-2"
+            className="flex items-center gap-2 rounded-lg px-2.5 py-2.5 text-[14.5px] text-ink-soft hover:bg-surface-2"
           >
             <User size={16} className="text-muted" />
             {lang === 'hi' ? 'प्रोफ़ाइल' : 'Profile'}
@@ -575,7 +575,7 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-negative hover:bg-negative-soft/60"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[14px] font-medium text-negative hover:bg-negative-soft/60"
             >
               <LogOut size={14} />
               {copy.settings.signOut}
@@ -664,9 +664,9 @@ function SearchBox() {
           onBlur={() => window.setTimeout(() => setOpen(false), 140)}
           placeholder={copy.shell.search}
           aria-label={copy.shell.search}
-          className="h-9 w-[184px] rounded-[10px] border border-line bg-surface pl-8 pr-11 text-[12.5px] text-ink placeholder:text-muted transition-[width,border-color,box-shadow] focus:w-[240px] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+          className="h-9 w-[200px] rounded-[10px] border border-line bg-surface pl-8 pr-11 text-[14px] text-ink placeholder:text-muted transition-[width,border-color,box-shadow] focus:w-[260px] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
         />
-        <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-line bg-surface-2 px-1 py-0.5 text-[10px] text-muted">
+        <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-line bg-surface-2 px-1 py-0.5 text-[11.5px] text-muted">
           ⌘K
         </kbd>
       </form>
@@ -686,14 +686,14 @@ function SearchBox() {
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-surface-2"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12.5px] text-ink">{result.label}</span>
-                  <span className="block truncate text-[11px] text-muted">{result.meta}</span>
+                  <span className="block truncate text-[14px] text-ink">{result.label}</span>
+                  <span className="block truncate text-[12.5px] text-muted">{result.meta}</span>
                 </span>
                 <ChevronRight size={13} className="text-muted" />
               </button>
             ))
           ) : (
-            <p className="px-3 py-4 text-center text-[12px] text-muted">{copy.shell.noResults}</p>
+            <p className="px-3 py-4 text-center text-[13.5px] text-muted">{copy.shell.noResults}</p>
           )}
         </div>
       ) : null}

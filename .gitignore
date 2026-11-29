@@ -7,5 +7,4 @@ dist-ssr/
 shots/
 .env
 .env.local
-.env.example
 .cache/

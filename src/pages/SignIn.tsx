@@ -19,7 +19,14 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const { notify } = useToast()
-  const { email: sessionEmail, signInWithUsername, startGoogleAuth } = useAuth()
+  const {
+    email: sessionEmail,
+    signInWithUsername,
+    startGoogleAuth,
+    oauthError,
+    oauthNotFound,
+    clearOAuthError,
+  } = useAuth()
 
   const modeFromQuery = searchParams.get('mode')
   const defaultMode: 'signin' | 'signup' =
@@ -70,6 +77,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
   function switchMode(next: 'signin' | 'signup') {
     setMode(next)
     setError(null)
+    clearOAuthError()
     const deviceParam = searchParams.get('device')
     const suffix = deviceParam ? `?device=${encodeURIComponent(deviceParam)}` : ''
     navigate(next === 'signup' ? `/signup${suffix}` : `/signin${suffix}`, {
@@ -82,6 +90,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
     event.preventDefault()
     setBusy(true)
     setError(null)
+    clearOAuthError()
     try {
       const res = await signInWithUsername(username, password, { from })
       if (res.conflict) {
@@ -100,12 +109,15 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
 
   async function handleGoogleClick(authMode: 'signin' | 'signup') {
     setError(null)
+    clearOAuthError()
     await startGoogleAuth({
       mode: authMode,
       preferredExam,
       from,
     })
   }
+
+  const displayError = error || oauthError
 
   return (
     <div className="container-page py-10 md:py-16">
@@ -236,6 +248,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                         onChange={(event) => {
                           setUsername(event.target.value)
                           setError(null)
+                          clearOAuthError()
                         }}
                         className="field pl-9"
                         required
@@ -261,6 +274,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                         onChange={(event) => {
                           setPassword(event.target.value)
                           setError(null)
+                          clearOAuthError()
                         }}
                         className="field pl-9 pr-10"
                         required
@@ -276,13 +290,22 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                     </div>
                   </div>
 
-                  {error ? (
-                    <p
+                  {displayError ? (
+                    <div
                       role="alert"
                       className="rounded-lg border border-negative/25 bg-negative-soft px-3 py-2 text-[12px] leading-relaxed text-negative"
                     >
-                      {error}
-                    </p>
+                      <p>{displayError}</p>
+                      {oauthNotFound ? (
+                        <button
+                          type="button"
+                          onClick={() => switchMode('signup')}
+                          className="mt-1.5 font-semibold underline underline-offset-2"
+                        >
+                          {lang === 'hi' ? 'अभी Google से साइन अप करें →' : 'Sign up with Google instead →'}
+                        </button>
+                      ) : null}
+                    </div>
                   ) : null}
 
                   <Button type="submit" className="w-full" size="lg" disabled={busy}>
@@ -355,6 +378,15 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                     </span>
                   </button>
                 </div>
+
+                {displayError ? (
+                  <p
+                    role="alert"
+                    className="mt-4 rounded-lg border border-negative/25 bg-negative-soft px-3 py-2 text-[12px] leading-relaxed text-negative"
+                  >
+                    {displayError}
+                  </p>
+                ) : null}
 
                 <p className="mt-6 text-[12.5px] text-muted">
                   {lang === 'hi' ? 'पहले से खाता है?' : 'Already have an account?'}{' '}

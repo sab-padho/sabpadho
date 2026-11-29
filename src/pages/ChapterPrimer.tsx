@@ -66,13 +66,13 @@ export function ChapterPrimer() {
               <p className="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
                 <Sparkles size={14} className="text-brand" />
                 {lang === 'hi'
-                  ? 'निःशुल्क खाता बनाएँ और अपनी परीक्षा चुनें'
-                  : 'Create a free account to unlock this chapter & full practice'}
+                  ? 'Google से साइन अप करें और अपनी परीक्षा चुनें'
+                  : 'Sign up with Google to unlock this chapter & full practice'}
               </p>
               <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
                 {lang === 'hi'
-                  ? 'बिना खाते के केवल सीमित सैंपल सामग्री उपलब्ध है। साइन अप के दौरान अपनी परीक्षा (SSC CGL, CHSL, GD, Railways या Banking) चुनें और सभी अध्याय, स्प्रिंट व मॉक टेस्ट अनलॉक करें।'
-                  : 'Guest visitors have limited access to starter primers only. Sign up for free, tell us which exam you are preparing for, and unlock every chapter primer, topic sprint, and mock test tailored to your exam.'}
+                  ? 'साइन अप के दौरान अपनी परीक्षा (SSC CGL, CHSL, GD, Railways या Banking) चुनें और सभी अध्याय, स्प्रिंट व मॉक टेस्ट अनलॉक करें।'
+                  : 'Sign up with Google, select which exam you are preparing for, and unlock every chapter primer, topic sprint, and mock test tailored to your exam.'}
               </p>
             </div>
 
@@ -85,7 +85,7 @@ export function ChapterPrimer() {
                 }}
                 size="lg"
               >
-                {lang === 'hi' ? 'निःशुल्क साइन अप करें' : 'Sign up free & unlock'} <ArrowRight size={16} />
+                {lang === 'hi' ? 'साइन अप करें' : 'Sign up & unlock'} <ArrowRight size={16} />
               </ButtonLink>
               <ButtonLink
                 to="/signin"

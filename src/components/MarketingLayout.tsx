@@ -71,7 +71,7 @@ export function MarketingLayout() {
                   {copy.marketing.signIn}
                 </Link>
                 <ButtonLink to="/signup" size="sm" className="hidden sm:inline-flex">
-                  {lang === 'hi' ? 'निःशुल्क साइन अप' : 'Sign up free'}
+                  {lang === 'hi' ? 'साइन अप' : 'Sign up'}
                   <ArrowRight size={15} />
                 </ButtonLink>
               </>
@@ -115,7 +115,7 @@ export function MarketingLayout() {
                 ) : (
                   <>
                     <ButtonLink to="/signup" size="lg" className="w-full">
-                      {lang === 'hi' ? 'निःशुल्क साइन अप' : 'Sign up free'}
+                      {lang === 'hi' ? 'साइन अप' : 'Sign up'}
                       <ArrowRight size={16} />
                     </ButtonLink>
                     <ButtonLink to="/signin" variant="secondary" size="lg" className="w-full">

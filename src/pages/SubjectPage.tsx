@@ -246,15 +246,15 @@ export function SubjectPage() {
           ) : (
             <div className="card border-brand/25 bg-brand-soft/35 p-4">
               <p className="text-[12.5px] font-semibold text-ink">
-                {lang === 'hi' ? 'निःशुल्क साइन अप करें' : 'Unlock full access for free'}
+                {lang === 'hi' ? 'खाता बनाएँ और अभ्यास शुरू करें' : 'Sign up for full syllabus'}
               </p>
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
                 {lang === 'hi'
-                  ? 'मेहमान के रूप में केवल पहला अध्याय खुला है। साइन अप कर अपनी परीक्षा चुनें और सभी अध्याय व मॉक पाएँ।'
-                  : 'Visitors get 1 free chapter primer per subject. Sign up and pick your target exam to unlock all chapters, sprints, and mocks.'}
+                  ? 'मेहमान के रूप में पहला अध्याय खुला है। साइन अप कर अपनी परीक्षा चुनें और सभी अध्याय व मॉक पाएँ।'
+                  : 'Visitors can preview the first chapter per subject. Sign up with Google and pick your target exam to unlock all chapters, sprints, and mocks.'}
               </p>
               <ButtonLink to="/signup" size="sm" className="mt-3 w-full">
-                {lang === 'hi' ? 'खाता बनाएँ' : 'Sign up free'} <ArrowRight size={13} />
+                {lang === 'hi' ? 'साइन अप करें' : 'Sign up'} <ArrowRight size={13} />
               </ButtonLink>
             </div>
           )}

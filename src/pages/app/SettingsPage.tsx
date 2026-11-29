@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Check, Crown, GraduationCap, LogOut, Trash2 } from 'lucide-react'
+import { ArrowRight, Check, Crown, GraduationCap, KeyRound, LogOut, MonitorSmartphone, Trash2 } from 'lucide-react'
 import { Avatar, Badge, Button, SectionLabel, Segmented, Switch } from '../../components/ui'
 import { learner } from '../../data/learner'
 import { EXAM_OPTIONS, getExamConfig } from '../../data/exams'
@@ -18,7 +18,7 @@ export function SettingsPage() {
   const navigate = useNavigate()
   const { resolved, setMode } = useTheme()
   const { notify } = useToast()
-  const { user, preferredExam, setPreferredExam, signOut } = useAuth()
+  const { user, preferredExam, setPreferredExam, signOut, deviceLabel, openPasswordModal } = useAuth()
   const examInfo = getExamConfig(preferredExam)
   const [defaultLength, setDefaultLength] = useLocalStorage('sabpadho-default-length', 5)
   const [showExplanation, setShowExplanation] = useLocalStorage('sabpadho-auto-explain', true)
@@ -36,7 +36,9 @@ export function SettingsPage() {
         key !== 'sabpadho-theme' &&
         key !== 'sabpadho-lang' &&
         key !== 'sabpadho-auth-v2' &&
-        key !== 'sabpadho-accounts-v1'
+        key !== 'sabpadho-device-id' &&
+        key !== 'sabpadho-password-directory-v1' &&
+        key !== 'sabpadho-active-sessions-v1'
       ) {
         keys.push(key)
       }
@@ -290,11 +292,15 @@ export function SettingsPage() {
               <Avatar initials={user?.initials ?? learner.initials} size={44} />
               <div className="min-w-0">
                 <p className="truncate text-[14px] font-semibold">{user?.name ?? learner.name}</p>
-                <p className="truncate text-[11.5px] text-muted">{user?.email ?? learner.email}</p>
+                <p className="truncate text-[11.5px] font-medium text-brand-ink">
+                  @{user?.username ?? 'test'}
+                </p>
+                <p className="truncate text-[11px] text-muted">{user?.email ?? learner.email}</p>
               </div>
             </div>
             <dl className="mt-3 space-y-2 border-t border-line pt-3 text-[11.5px]">
               {[
+                [lang === 'hi' ? 'यूज़रनेम' : 'Username', user?.username ?? 'test'],
                 [copy.settings.target, examInfo.targetDisplay],
                 [copy.settings.examDate, `${localDate(lang, examInfo.targetDate)} · ${copy.settings.daysN(examInfo.daysToExam)}`],
                 [copy.settings.joined, localDate(lang, user?.joined ?? learner.joined)],
@@ -306,6 +312,42 @@ export function SettingsPage() {
                 </div>
               ))}
             </dl>
+
+            <div className="mt-3 space-y-2.5 border-t border-line pt-3">
+              <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                <span className="inline-flex items-center gap-1.5 text-muted">
+                  <KeyRound size={12} className="text-brand" />
+                  {lang === 'hi' ? 'खाता पासवर्ड' : 'Account password'}
+                </span>
+                {user?.passwordSet ? (
+                  <Badge tone="positive">{lang === 'hi' ? 'सेट है' : 'Set'}</Badge>
+                ) : (
+                  <Badge tone="warning">{lang === 'hi' ? 'लंबित' : 'Not set'}</Badge>
+                )}
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full"
+                onClick={() => openPasswordModal(user?.passwordSet ? 'change' : 'setup')}
+              >
+                <KeyRound size={13} />
+                {user?.passwordSet
+                  ? lang === 'hi'
+                    ? 'पासवर्ड बदलें'
+                    : 'Update password'
+                  : lang === 'hi'
+                    ? 'पासवर्ड सेट करें'
+                    : 'Set account password'}
+              </Button>
+
+              <p className="flex items-center gap-1.5 pt-1 text-[10.5px] text-muted">
+                <MonitorSmartphone size={12} className="shrink-0 text-positive" />
+                <span className="truncate">
+                  {lang === 'hi' ? `सक्रिय डिवाइस: ${deviceLabel}` : `Active device: ${deviceLabel}`}
+                </span>
+              </p>
+            </div>
           </div>
 
           <div className="card p-4">

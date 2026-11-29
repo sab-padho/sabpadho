@@ -5,6 +5,7 @@ import { useAuth } from './lib/auth'
 import type { ReactNode } from 'react'
 import { MarketingLayout } from './components/MarketingLayout'
 import { AppShell } from './components/AppShell'
+import { AuthModals } from './components/AuthModals'
 import { Home } from './pages/Home'
 import { SubjectsPage } from './pages/SubjectsPage'
 import { SubjectPage } from './pages/SubjectPage'
@@ -34,42 +35,45 @@ export function App() {
   }, [])
 
   return (
-    <Routes>
-      <Route element={<MarketingLayout />}>
-        <Route path="/" element={<Home />} />
-        <Route path="/subjects" element={<SubjectsPage />} />
-        <Route path="/subjects/:subjectSlug" element={<SubjectPage />} />
-        <Route path="/subjects/:subjectSlug/:chapterSlug" element={<ChapterPrimer />} />
-        <Route path="/mocks" element={<PublicMocks />} />
-        <Route path="/how-it-works" element={<HowItWorks />} />
-        <Route path="/signin" element={<SignIn />} />
-        <Route path="/signup" element={<SignIn initialMode="signup" />} />
-      </Route>
+    <>
+      <Routes>
+        <Route element={<MarketingLayout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/subjects" element={<SubjectsPage />} />
+          <Route path="/subjects/:subjectSlug" element={<SubjectPage />} />
+          <Route path="/subjects/:subjectSlug/:chapterSlug" element={<ChapterPrimer />} />
+          <Route path="/mocks" element={<PublicMocks />} />
+          <Route path="/how-it-works" element={<HowItWorks />} />
+          <Route path="/signin" element={<SignIn />} />
+          <Route path="/signup" element={<SignIn initialMode="signup" />} />
+        </Route>
 
-      <Route
-        path="/app"
-        element={
-          <RequireAuth>
-            <AppShell />
-          </RequireAuth>
-        }
-      >
-        <Route index element={<Dashboard />} />
-        <Route path="practice" element={<PracticeSetup />} />
-        <Route path="practice/:chapterSlug" element={<PracticeSession />} />
-        <Route path="mocks" element={<MockList />} />
-        <Route path="mocks/:mockId/instructions" element={<MockInstructions />} />
-        <Route path="mocks/:mockId/attempt" element={<MockAttempt />} />
-        <Route path="mocks/:mockId/result" element={<MockResult />} />
-        <Route path="revision" element={<Revision />} />
-        <Route path="shelf" element={<Shelf />} />
-        <Route path="progress" element={<Progress />} />
-        <Route path="settings" element={<SettingsPage />} />
-        <Route path="onboarding" element={<Onboarding />} />
-      </Route>
+        <Route
+          path="/app"
+          element={
+            <RequireAuth>
+              <AppShell />
+            </RequireAuth>
+          }
+        >
+          <Route index element={<Dashboard />} />
+          <Route path="practice" element={<PracticeSetup />} />
+          <Route path="practice/:chapterSlug" element={<PracticeSession />} />
+          <Route path="mocks" element={<MockList />} />
+          <Route path="mocks/:mockId/instructions" element={<MockInstructions />} />
+          <Route path="mocks/:mockId/attempt" element={<MockAttempt />} />
+          <Route path="mocks/:mockId/result" element={<MockResult />} />
+          <Route path="revision" element={<Revision />} />
+          <Route path="shelf" element={<Shelf />} />
+          <Route path="progress" element={<Progress />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="onboarding" element={<Onboarding />} />
+        </Route>
 
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      <AuthModals />
+    </>
   )
 }
 

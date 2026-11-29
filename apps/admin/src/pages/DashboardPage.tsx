@@ -12,7 +12,6 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react'
-import { TOTAL_LEARNERS } from '../data'
 import { hasAdminPermission, ROLE_DEFINITIONS, type AdminPage } from '../rbac'
 import { useAdmin } from '../store'
 import { Badge, Bars, PageHeader, Progress, Sparkline, formatDate, number, relativeTime } from '../ui'
@@ -21,7 +20,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (page: AdminPage) =>
   const { data, razorpay, admin, syncing, lastSyncedAt, refreshState } = useAdmin()
 
   const activeLearners = data.learners.filter((l) => l.status === 'Active')
-  const totalLearnerCount = Math.max(TOTAL_LEARNERS, data.learners.length)
+  const totalLearnerCount = data.learners.length
   const publishedExams = data.exams.filter((e) => e.status === 'Published')
   const totalChapters = data.subjects.reduce((sum, s) => sum + s.chapters.length, 0)
   const publishedChapters = data.subjects.reduce(
@@ -44,7 +43,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (page: AdminPage) =>
   const prevWeekAttempts = recent14.slice(0, 7).reduce((s, d) => s + d.attempts, 0)
   const weekDelta = prevWeekAttempts
     ? Math.round(((weekAttempts - prevWeekAttempts) / prevWeekAttempts) * 100)
-    : 8
+    : 0
 
   const draftExams = data.exams.filter((e) => e.status === 'Draft').length
   const draftChapters = data.subjects.reduce(
@@ -115,15 +114,13 @@ export function DashboardPage({ onNavigate }: { onNavigate: (page: AdminPage) =>
             <strong className="num font-display text-[30px] font-bold leading-none text-ink">
               {number(totalLearnerCount)}
             </strong>
-            <span className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-positive">
-              <TrendingUp size={13} /> +9%
-            </span>
+            <Badge tone="positive">{activeLearners.length} Active</Badge>
           </div>
           <div className="mt-3">
             <Sparkline values={recent14.map((d) => d.learners)} tone="positive" />
           </div>
           <p className="mt-2 text-[12.5px] text-muted">
-            {activeLearners.length} synced directory profiles · {paidSubscribers} Pro members
+            {totalLearnerCount} registered learners · {paidSubscribers} Pro members
           </p>
         </div>
 
@@ -430,19 +427,24 @@ export function DashboardPage({ onNavigate }: { onNavigate: (page: AdminPage) =>
             ) : null}
           </div>
 
-          <ul className="mt-4 divide-y divide-line">
-            {data.activity.slice(0, 5).map((entry) => (
-              <li key={entry.id} className="py-2.5 first:pt-0 last:pb-0">
-                <p className="text-[13.5px] text-ink">
-                  <strong className="font-semibold">@{entry.actor}</strong> {entry.action}
-                </p>
-                <div className="mt-0.5 flex items-center justify-between gap-2 text-[12px] text-muted">
-                  <span className="truncate">{entry.target}</span>
-                  <span className="shrink-0">{relativeTime(entry.at)}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {data.activity.length === 0 ? (
+            <p className="mt-4 text-[13px] text-muted">No admin audit events recorded yet.</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-line">
+              {data.activity.slice(0, 5).map((entry) => (
+                <li key={entry.id} className="py-2.5 first:pt-0 last:pb-0">
+                  <p className="text-[13.5px] text-ink">
+                    <strong className="font-mono text-[12.5px] font-semibold">{entry.actor}</strong>{' '}
+                    {entry.action}
+                  </p>
+                  <div className="mt-0.5 flex items-center justify-between gap-2 text-[12px] text-muted">
+                    <span className="truncate">{entry.target}</span>
+                    <span className="shrink-0">{relativeTime(entry.at)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </div>

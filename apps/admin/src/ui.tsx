@@ -302,6 +302,13 @@ export function Sparkline({
 }
 
 export function Bars({ points }: { points: DayPoint[] }) {
+  if (!points.length) {
+    return (
+      <div className="flex h-44 items-center justify-center rounded-xl border border-dashed border-line bg-surface-2/40 text-[13px] text-muted">
+        No daily practice metrics recorded in database yet.
+      </div>
+    )
+  }
   const max = Math.max(1, ...points.map((p) => p.attempts))
   return (
     <div

@@ -7,6 +7,9 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const PLATFORM_FILE = path.resolve(REPO_ROOT, '.cache', 'sabpadho-platform.json')
 const LEARNER_AUTH_FILE = path.resolve(REPO_ROOT, '.cache', 'sabpadho-auth-directory.json')
 
+const STAFF_DOMAIN = 'sabpadho.com'
+const SUPER_ADMIN_USERNAME = `superadmin@${STAFF_DOMAIN}`
+
 const ROLE_PRESETS = {
   super_admin: {
     label: 'Super Admin',
@@ -95,32 +98,53 @@ function generateTempPassword() {
   return `SP-${pick(4)}-${pick(4)}`
 }
 
-function sanitizeUsername(raw, fallbackEmail = '') {
-  const base = String(raw || fallbackEmail.split('@')[0] || '')
+/**
+ * Normalizes any staff username input into `<handle>@sabpadho.com`.
+ */
+function normalizeStaffUsername(raw, fallbackEmail = '') {
+  const source = String(raw || fallbackEmail || '')
     .trim()
     .toLowerCase()
+    .replace(/^@+/, '')
+  const localPart = source
+    .split('@')[0]
     .replace(/[^a-z0-9._-]/g, '')
-  return base || `staff${Math.floor(100 + Math.random() * 900)}`
+    .replace(/^[._-]+|[._-]+$/g, '')
+  const handle = localPart || `staff${Math.floor(100 + Math.random() * 900)}`
+  return `${handle}@${STAFF_DOMAIN}`
+}
+
+function normalizeLearnerHandle(raw, fallbackEmail = '') {
+  const source = String(raw || fallbackEmail || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^@+/, '')
+  return (
+    source
+      .split('@')[0]
+      .replace(/[^a-z0-9._-]/g, '')
+      .replace(/^[._-]+|[._-]+$/g, '') || `learner${Math.floor(1000 + Math.random() * 9000)}`
+  )
 }
 
 function defaultState() {
   const now = new Date().toISOString()
   return {
-    version: 1,
-    catalogHydrated: false,
+    version: 2,
+    catalogHydrated: true,
     staff: {
-      superadmin: {
+      [SUPER_ADMIN_USERNAME]: {
         id: 'ADM-0001',
-        username: 'superadmin',
+        username: SUPER_ADMIN_USERNAME,
         name: 'Super Admin',
-        email: 'superadmin@sabpadho.in',
+        email: SUPER_ADMIN_USERNAME,
         passwordHash: hashPassword('SuperAdmin@123'),
         role: 'super_admin',
         permissions: ['*'],
         allowedExams: ['*'],
         mustChangePassword: false,
         status: 'Active',
-        invitedBy: 'System Seed',
+        invitedBy: SUPER_ADMIN_USERNAME,
         createdAt: now,
         updatedAt: now,
         lastLoginAt: null,
@@ -139,8 +163,8 @@ function defaultState() {
       brandName: 'SabPadho',
       checkoutDescription: 'SabPadho Pro Exam Preparation Pass',
       themeColor: '#5b4585',
-      supportEmail: 'support@sabpadho.in',
-      supportPhone: '+91 98765 43210',
+      supportEmail: `support@${STAFF_DOMAIN}`,
+      supportPhone: '',
       allowedMethods: {
         upi: true,
         card: true,
@@ -156,7 +180,7 @@ function defaultState() {
         'refund.processed',
       ],
       lastVerifiedAt: null,
-      updatedBy: 'superadmin',
+      updatedBy: SUPER_ADMIN_USERNAME,
       updatedAt: now,
     },
     catalog: {
@@ -180,13 +204,44 @@ function loadPlatformState() {
     if (fs.existsSync(PLATFORM_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(PLATFORM_FILE, 'utf8'))
       if (parsed && typeof parsed === 'object' && parsed.staff) {
-        if (!parsed.staff.superadmin) {
-          const seed = defaultState()
-          parsed.staff.superadmin = seed.staff.superadmin
+        // Migrate any legacy staff usernames (e.g. "superadmin") to <handle>@sabpadho.com
+        const migratedStaff = {}
+        for (const [key, acc] of Object.entries(parsed.staff)) {
+          if (!acc || typeof acc !== 'object') continue
+          const canonical = normalizeStaffUsername(acc.username || key, acc.email)
+          const cleanEmail =
+            acc.email && !String(acc.email).endsWith('@sabpadho.in')
+              ? String(acc.email).toLowerCase()
+              : canonical
+          migratedStaff[canonical] = {
+            ...acc,
+            username: canonical,
+            email: cleanEmail,
+            invitedBy: acc.invitedBy
+              ? normalizeStaffUsername(acc.invitedBy)
+              : SUPER_ADMIN_USERNAME,
+          }
         }
-        parsed.staffTokens = parsed.staffTokens || {}
+        if (!migratedStaff[SUPER_ADMIN_USERNAME]) {
+          migratedStaff[SUPER_ADMIN_USERNAME] = defaultState().staff[SUPER_ADMIN_USERNAME]
+        }
+        parsed.staff = migratedStaff
+
+        const migratedTokens = {}
+        for (const [tok, sess] of Object.entries(parsed.staffTokens || {})) {
+          if (!sess || typeof sess !== 'object') continue
+          const canonical = normalizeStaffUsername(sess.username)
+          if (migratedStaff[canonical]) {
+            migratedTokens[tok] = { ...sess, username: canonical }
+          }
+        }
+        parsed.staffTokens = migratedTokens
+
         parsed.inviteDispatches = Array.isArray(parsed.inviteDispatches)
-          ? parsed.inviteDispatches
+          ? parsed.inviteDispatches.map((d) => ({
+              ...d,
+              username: normalizeStaffUsername(d.username, d.email),
+            }))
           : []
         parsed.razorpay = { ...defaultState().razorpay, ...(parsed.razorpay || {}) }
         parsed.catalog = { ...defaultState().catalog, ...(parsed.catalog || {}) }
@@ -194,7 +249,7 @@ function loadPlatformState() {
       }
     }
   } catch {
-    // Fallback to clean seed
+    // Fallback to clean DB state
   }
   const initial = defaultState()
   savePlatformState(initial)
@@ -210,29 +265,102 @@ function savePlatformState(state) {
   }
 }
 
-function readRegisteredLearners() {
+function loadLearnerAuthStore() {
   try {
-    if (!fs.existsSync(LEARNER_AUTH_FILE)) return []
-    const parsed = JSON.parse(fs.readFileSync(LEARNER_AUTH_FILE, 'utf8'))
-    const directory = parsed?.directory || {}
-    return Object.values(directory).map((entry) => ({
-      id: entry.id || `L-${entry.username}`,
-      username: entry.username,
-      name: entry.name || entry.username,
-      email: entry.email || `${entry.username}@gmail.com`,
-      status: 'Active',
-      target: entry.preferredExam || 'SSC CGL',
-      plan: entry.plan || 'Free Starter',
-      joined: entry.joinedAt || new Date().toISOString(),
-      lastActive: entry.updatedAt || entry.joinedAt || new Date().toISOString(),
-      attempts: Number(entry.attempts || 0),
-      accuracy: Number(entry.accuracy || 0),
-      streak: Number(entry.streak || 1),
-      saved: Number(entry.saved || 0),
-    }))
+    if (fs.existsSync(LEARNER_AUTH_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(LEARNER_AUTH_FILE, 'utf8'))
+      if (parsed && typeof parsed === 'object') {
+        return {
+          directory: parsed.directory || {},
+          sessions: parsed.sessions || {},
+        }
+      }
+    }
   } catch {
-    return []
+    // Fallback
   }
+  return { directory: {}, sessions: {} }
+}
+
+function saveLearnerAuthStore(store) {
+  try {
+    fs.mkdirSync(path.dirname(LEARNER_AUTH_FILE), { recursive: true })
+    fs.writeFileSync(LEARNER_AUTH_FILE, JSON.stringify(store, null, 2), 'utf8')
+  } catch {
+    // Ignore read-only filesystem errors
+  }
+}
+
+function buildLearnersFromStores(state) {
+  const authStore = loadLearnerAuthStore()
+  const directoryEntries = Object.values(authStore.directory || {})
+  const sessions = authStore.sessions || {}
+  const catalogLearners = Array.isArray(state.catalog.learners) ? state.catalog.learners : []
+
+  const byUsername = new Map()
+  for (const item of catalogLearners) {
+    if (!item || typeof item !== 'object') continue
+    const handle = normalizeLearnerHandle(item.username, item.email)
+    byUsername.set(handle, item)
+  }
+
+  const merged = []
+  const seenIds = new Set()
+
+  for (const entry of directoryEntries) {
+    const handle = normalizeLearnerHandle(entry.username, entry.email)
+    const extra = byUsername.get(handle) || {}
+    const activeSession = sessions[handle] || null
+    const id = entry.id || extra.id || `L-${handle}`
+    seenIds.add(id)
+    merged.push({
+      id,
+      username: handle,
+      name: entry.name || extra.name || handle,
+      email: entry.email || extra.email || `${handle}@gmail.com`,
+      status: entry.status || extra.status || 'Active',
+      target: entry.preferredExam || extra.target || 'SSC CGL',
+      plan: entry.plan || extra.plan || 'Free plan',
+      passwordSet: Boolean(entry.passwordSet && entry.passwordHash),
+      activeDevice: activeSession ? activeSession.deviceLabel || 'Active Browser' : null,
+      joined: entry.createdAt || extra.joined || new Date().toISOString(),
+      lastActive:
+        activeSession?.lastSeenAt ||
+        entry.updatedAt ||
+        extra.lastActive ||
+        entry.createdAt ||
+        new Date().toISOString(),
+      attempts: Number(entry.attempts ?? extra.attempts ?? 0),
+      accuracy: Number(entry.accuracy ?? extra.accuracy ?? 0),
+      streak: Number(entry.streak ?? extra.streak ?? 0),
+      saved: Number(entry.saved ?? extra.saved ?? 0),
+    })
+  }
+
+  for (const extra of catalogLearners) {
+    if (!extra || seenIds.has(extra.id)) continue
+    const handle = normalizeLearnerHandle(extra.username, extra.email)
+    if (authStore.directory?.[handle]) continue
+    merged.push({
+      id: extra.id,
+      username: handle,
+      name: extra.name || handle,
+      email: extra.email || `${handle}@gmail.com`,
+      status: extra.status || 'Active',
+      target: extra.target || 'SSC CGL',
+      plan: extra.plan || 'Free plan',
+      passwordSet: Boolean(extra.passwordSet),
+      activeDevice: null,
+      joined: extra.joined || new Date().toISOString(),
+      lastActive: extra.lastActive || extra.joined || new Date().toISOString(),
+      attempts: Number(extra.attempts ?? 0),
+      accuracy: Number(extra.accuracy ?? 0),
+      streak: Number(extra.streak ?? 0),
+      saved: Number(extra.saved ?? 0),
+    })
+  }
+
+  return merged
 }
 
 function sanitizeStaffAccount(account) {
@@ -246,7 +374,7 @@ function sanitizeStaffAccount(account) {
     allowedExams: Array.isArray(account.allowedExams) ? account.allowedExams : ['*'],
     mustChangePassword: Boolean(account.mustChangePassword),
     status: account.status || 'Active',
-    invitedBy: account.invitedBy || 'superadmin',
+    invitedBy: account.invitedBy || SUPER_ADMIN_USERNAME,
     createdAt: account.createdAt,
     updatedAt: account.updatedAt,
     lastLoginAt: account.lastLoginAt || null,
@@ -272,7 +400,7 @@ function sanitizeRazorpayForAdmin(rzp) {
     brandName: rzp.brandName || 'SabPadho',
     checkoutDescription: rzp.checkoutDescription || 'SabPadho Pro Exam Preparation Pass',
     themeColor: rzp.themeColor || '#5b4585',
-    supportEmail: rzp.supportEmail || 'support@sabpadho.in',
+    supportEmail: rzp.supportEmail || `support@${STAFF_DOMAIN}`,
     supportPhone: rzp.supportPhone || '',
     allowedMethods: rzp.allowedMethods || {
       upi: true,
@@ -282,7 +410,7 @@ function sanitizeRazorpayForAdmin(rzp) {
     },
     webhookEvents: Array.isArray(rzp.webhookEvents) ? rzp.webhookEvents : [],
     lastVerifiedAt: rzp.lastVerifiedAt || null,
-    updatedBy: rzp.updatedBy || 'superadmin',
+    updatedBy: rzp.updatedBy || SUPER_ADMIN_USERNAME,
     updatedAt: rzp.updatedAt || null,
   }
 }
@@ -296,7 +424,7 @@ function sanitizeRazorpayForPublic(rzp) {
     brandName: rzp.brandName || 'SabPadho',
     checkoutDescription: rzp.checkoutDescription || 'SabPadho Pro Exam Preparation Pass',
     themeColor: rzp.themeColor || '#5b4585',
-    supportEmail: rzp.supportEmail || 'support@sabpadho.in',
+    supportEmail: rzp.supportEmail || `support@${STAFF_DOMAIN}`,
     allowedMethods: rzp.allowedMethods || {
       upi: true,
       card: true,
@@ -354,38 +482,49 @@ function appendAudit(state, actor, actorRole, action, target) {
   return entry
 }
 
-async function dispatchStaffOnboardingEmail({ name, email, username, tempPassword, roleLabel, invitedBy }) {
-  const subject = 'Your SabPadho Admin Portal Login Credentials'
+async function dispatchStaffOnboardingEmail({
+  name,
+  email,
+  username,
+  tempPassword,
+  roleLabel,
+  invitedBy,
+  mustChangePassword = true,
+}) {
+  const subject = `Your SabPadho Admin Login Credentials (${roleLabel})`
   const bodyText = [
     `Hello ${name},`,
     '',
-    `You have been invited by ${invitedBy} to manage SabPadho on the Admin Portal (${roleLabel}).`,
+    `${invitedBy} has configured your SabPadho Admin Console account.`,
     '',
-    `Username: ${username}`,
-    `One-Time Temporary Password: ${tempPassword}`,
+    `Staff Username: ${username}`,
+    `${mustChangePassword ? 'One-Time Temporary Password' : 'Password'}: ${tempPassword}`,
+    `Assigned Role: ${roleLabel}`,
     '',
-    'Important: This temporary password is valid for your first sign-in only. Immediately upon logging in, you will be prompted to set your permanent password.',
+    mustChangePassword
+      ? 'Sign in with this temporary password — you will be prompted immediately to set your permanent password.'
+      : 'You can sign in immediately and change your password anytime from your profile menu.',
     '',
-    '— SabPadho Security & Operations',
+    '— SabPadho Platform Security',
   ].join('\n')
 
   const resendKey = process.env.RESEND_API_KEY
   if (resendKey) {
     try {
-      const response = await fetch('https://api.resend.com/emails', {
+      const resp = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${resendKey}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: process.env.ADMIN_FROM_EMAIL || 'SabPadho Admin <no-reply@sabpadho.in>',
+          from: process.env.ADMIN_FROM_EMAIL || `SabPadho Admin <no-reply@${STAFF_DOMAIN}>`,
           to: [email],
           subject,
           text: bodyText,
         }),
       })
-      if (response.ok) {
+      if (resp.ok) {
         return {
           channel: 'resend_api',
           status: 'sent',
@@ -394,7 +533,7 @@ async function dispatchStaffOnboardingEmail({ name, email, username, tempPasswor
         }
       }
     } catch {
-      // Fall through to local transactional outbox record
+      // Fall back to outbox log
     }
   }
 
@@ -433,13 +572,11 @@ function createPlatformMiddleware() {
       return next()
     }
 
-    // Reload from disk on every request so port 5173 (Learner) and port 5174 (Admin)
-    // always see each other's writes immediately!
     const state = loadPlatformState()
 
     try {
       // ======================================================================
-      // PUBLIC LEARNER SYNC ENDPOINT (SabPadho <-> Admin Live Sync)
+      // PUBLIC LEARNER SYNC ENDPOINT
       // ======================================================================
       if (req.method === 'GET' && url === '/api/platform/catalog') {
         const exams = (state.catalog.exams || []).filter((e) => e.status === 'Published')
@@ -486,7 +623,8 @@ function createPlatformMiddleware() {
         }
         if (!state.razorpay.enabled || !state.razorpay.keyId) {
           return sendJson(res, 400, {
-            error: 'Razorpay checkout is not enabled yet. Configure keys in Admin → Subscriptions & Razorpay.',
+            error:
+              'Razorpay checkout is not enabled yet. Configure keys in Admin → Subscriptions & Razorpay.',
           })
         }
 
@@ -536,7 +674,10 @@ function createPlatformMiddleware() {
         const signature = String(body.razorpay_signature || '')
 
         if (!orderId || !paymentId || !signature || !state.razorpay.keySecret) {
-          return sendJson(res, 400, { verified: false, error: 'Missing payment verification fields.' })
+          return sendJson(res, 400, {
+            verified: false,
+            error: 'Missing payment verification fields.',
+          })
         }
 
         const expected = crypto
@@ -549,7 +690,10 @@ function createPlatformMiddleware() {
           crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))
 
         if (!valid) {
-          return sendJson(res, 400, { verified: false, error: 'Invalid Razorpay payment signature.' })
+          return sendJson(res, 400, {
+            verified: false,
+            error: 'Invalid Razorpay payment signature.',
+          })
         }
 
         return sendJson(res, 200, { verified: true })
@@ -560,31 +704,37 @@ function createPlatformMiddleware() {
       // ======================================================================
       if (req.method === 'POST' && url === '/api/admin/auth/login') {
         const body = await readJsonBody(req)
-        const rawIdentifier = String(body.identifier || body.username || '')
+        const rawInput = String(body.identifier || body.username || '')
           .trim()
           .toLowerCase()
-          .replace(/^@/, '')
+          .replace(/^@+/, '')
         const password = String(body.password || '')
 
-        if (!rawIdentifier || !password) {
-          return sendJson(res, 400, { error: 'Enter both username (or email) and password.' })
+        if (!rawInput || !password) {
+          return sendJson(res, 400, {
+            error: `Enter your @${STAFF_DOMAIN} staff username and password.`,
+          })
         }
+
+        const normalizedStaffId = rawInput.includes('@')
+          ? rawInput
+          : `${rawInput}@${STAFF_DOMAIN}`
 
         const account = Object.values(state.staff).find(
           (item) =>
-            String(item.username || '').toLowerCase() === rawIdentifier ||
-            String(item.email || '').toLowerCase() === rawIdentifier,
+            String(item.username || '').toLowerCase() === normalizedStaffId ||
+            String(item.email || '').toLowerCase() === rawInput,
         )
 
         if (!account || !verifyPassword(password, account.passwordHash)) {
           return sendJson(res, 401, {
-            error: 'Invalid username or password.',
+            error: 'Invalid staff username or password.',
           })
         }
 
         if (account.status === 'Suspended') {
           return sendJson(res, 403, {
-            error: 'This admin account has been suspended. Contact the Super Admin.',
+            error: 'This staff account has been suspended. Contact a Super Admin.',
           })
         }
 
@@ -600,8 +750,8 @@ function createPlatformMiddleware() {
           account.role,
           account.mustChangePassword
             ? 'Signed in with one-time temporary password'
-            : 'Signed in to Admin Portal',
-          account.email,
+            : 'Signed in to Admin Console',
+          account.username,
         )
         savePlatformState(state)
 
@@ -611,7 +761,7 @@ function createPlatformMiddleware() {
         })
       }
 
-      // All remaining /api/admin/* endpoints require a valid admin session token
+      // Remaining /api/admin/* endpoints require a valid admin session token
       const auth = getAuthenticatedAdmin(req, state)
       if (!auth) {
         return sendJson(res, 401, { error: 'Your admin session expired. Please sign in again.' })
@@ -643,15 +793,22 @@ function createPlatformMiddleware() {
           })
         }
 
-        if (currentPassword && !verifyPassword(currentPassword, actorAccount.passwordHash)) {
+        // Require current password verification when changing an already-active permanent password
+        if (!actorAccount.mustChangePassword) {
+          if (!currentPassword || !verifyPassword(currentPassword, actorAccount.passwordHash)) {
+            return sendJson(res, 400, {
+              error: 'Current password is incorrect.',
+            })
+          }
+        } else if (currentPassword && !verifyPassword(currentPassword, actorAccount.passwordHash)) {
           return sendJson(res, 400, {
-            error: 'Current / temporary password did not match.',
+            error: 'Temporary password did not match.',
           })
         }
 
         if (verifyPassword(newPassword, actorAccount.passwordHash)) {
           return sendJson(res, 400, {
-            error: 'Choose a new permanent password different from your temporary password.',
+            error: 'Choose a new password different from your current password.',
           })
         }
 
@@ -664,8 +821,8 @@ function createPlatformMiddleware() {
           state,
           actorAccount.username,
           actorAccount.role,
-          'Set permanent admin password',
-          `@${actorAccount.username}`,
+          'Updated account password',
+          actorAccount.username,
         )
         savePlatformState(state)
 
@@ -674,7 +831,27 @@ function createPlatformMiddleware() {
         })
       }
 
-      // If mustChangePassword is still true, block all other admin APIs until password is updated!
+      if (req.method === 'PATCH' && url === '/api/admin/auth/profile') {
+        const body = await readJsonBody(req)
+        if (typeof body.name === 'string' && body.name.trim()) {
+          actorAccount.name = body.name.trim()
+        }
+        if (typeof body.email === 'string' && body.email.includes('@')) {
+          actorAccount.email = body.email.trim().toLowerCase()
+        }
+        actorAccount.updatedAt = new Date().toISOString()
+        appendAudit(
+          state,
+          actorAccount.username,
+          actorAccount.role,
+          'Updated own profile details',
+          actorAccount.username,
+        )
+        savePlatformState(state)
+        return sendJson(res, 200, { admin: sanitizeStaffAccount(actorAccount) })
+      }
+
+      // Block access to workspace endpoints until first-login permanent password is set
       if (actorAccount.mustChangePassword) {
         return sendJson(res, 403, {
           error: 'Please set your permanent password before accessing the portal.',
@@ -683,7 +860,7 @@ function createPlatformMiddleware() {
       }
 
       // ======================================================================
-      // STAFF & RBAC MANAGEMENT ENDPOINTS
+      // STAFF & RBAC MANAGEMENT ENDPOINTS (username@sabpadho.com)
       // ======================================================================
       if (req.method === 'GET' && url === '/api/admin/staff') {
         if (!hasPermission(actorAccount, 'staff.manage')) {
@@ -697,34 +874,34 @@ function createPlatformMiddleware() {
 
       if (req.method === 'POST' && url === '/api/admin/staff/invite') {
         if (!hasPermission(actorAccount, 'staff.manage')) {
-          return sendJson(res, 403, { error: 'Only Super Admin or Staff Managers can add accounts.' })
+          return sendJson(res, 403, {
+            error: 'Only Super Admin or Staff Managers can create staff accounts.',
+          })
         }
         const body = await readJsonBody(req)
         const name = String(body.name || '').trim()
-        const email = String(body.email || '').trim().toLowerCase()
-        const requestedUsername = sanitizeUsername(body.username, email)
+        const requestedUsername = normalizeStaffUsername(body.username || name, body.email)
+        const email = String(body.email || requestedUsername).trim().toLowerCase()
         const role = ROLE_PRESETS[body.role] ? body.role : 'content_editor'
 
         if (!name || !email || !email.includes('@')) {
           return sendJson(res, 400, { error: 'Enter a valid full name and email address.' })
         }
 
-        const duplicateEmail = Object.values(state.staff).find(
-          (item) => String(item.email || '').toLowerCase() === email,
-        )
-        if (duplicateEmail) {
-          return sendJson(res, 409, {
-            error: `An admin account with email ${email} already exists (@${duplicateEmail.username}).`,
-          })
-        }
-
         let username = requestedUsername
-        let suffix = 1
-        while (
-          Object.keys(state.staff).some((k) => k.toLowerCase() === username.toLowerCase())
-        ) {
-          suffix += 1
-          username = `${requestedUsername}${suffix}`
+        if (body.username) {
+          if (state.staff[username]) {
+            return sendJson(res, 409, {
+              error: `Staff username ${username} already exists.`,
+            })
+          }
+        } else {
+          const baseHandle = username.split('@')[0]
+          let suffix = 1
+          while (state.staff[username]) {
+            suffix += 1
+            username = `${baseHandle}${suffix}@${STAFF_DOMAIN}`
+          }
         }
 
         const permissions =
@@ -739,10 +916,13 @@ function createPlatformMiddleware() {
             ? body.allowedExams
             : ['*']
 
-        const tempPassword =
-          typeof body.tempPassword === 'string' && body.tempPassword.trim().length >= 8
-            ? body.tempPassword.trim()
-            : generateTempPassword()
+        const hasCustomPassword =
+          typeof body.customPassword === 'string' && body.customPassword.trim().length >= 8
+        const initialPassword = hasCustomPassword
+          ? body.customPassword.trim()
+          : generateTempPassword()
+        const mustChangePassword =
+          typeof body.mustChangePassword === 'boolean' ? body.mustChangePassword : !hasCustomPassword
 
         const now = new Date().toISOString()
         const newAccount = {
@@ -750,12 +930,12 @@ function createPlatformMiddleware() {
           username,
           name,
           email,
-          passwordHash: hashPassword(tempPassword),
+          passwordHash: hashPassword(initialPassword),
           role,
           permissions,
           allowedExams,
-          mustChangePassword: true,
-          status: 'Invited',
+          mustChangePassword,
+          status: mustChangePassword ? 'Invited' : 'Active',
           invitedBy: actorAccount.username,
           createdAt: now,
           updatedAt: now,
@@ -768,9 +948,10 @@ function createPlatformMiddleware() {
           name,
           email,
           username,
-          tempPassword,
+          tempPassword: initialPassword,
           roleLabel: ROLE_PRESETS[role]?.label || role,
           invitedBy: actorAccount.name || actorAccount.username,
+          mustChangePassword,
         })
 
         const dispatchRecord = {
@@ -792,15 +973,70 @@ function createPlatformMiddleware() {
           state,
           actorAccount.username,
           actorAccount.role,
-          `Invited admin (${ROLE_PRESETS[role]?.label || role})`,
-          `${name} <${email}> (@${username})`,
+          `Created staff account (${ROLE_PRESETS[role]?.label || role})`,
+          `${name} · ${username}`,
         )
         savePlatformState(state)
 
         return sendJson(res, 201, {
           account: sanitizeStaffAccount(newAccount),
-          tempPassword,
+          tempPassword: initialPassword,
           dispatch: dispatchRecord,
+        })
+      }
+
+      if (req.method === 'POST' && url === '/api/admin/staff/set-password') {
+        if (!hasPermission(actorAccount, 'staff.manage')) {
+          return sendJson(res, 403, { error: 'Insufficient permissions.' })
+        }
+        const body = await readJsonBody(req)
+        const targetUsername = normalizeStaffUsername(body.username)
+        const newPassword = String(body.newPassword || '')
+        const mustChangePassword = Boolean(body.mustChangePassword)
+
+        if (newPassword.length < 8) {
+          return sendJson(res, 400, { error: 'Password must be at least 8 characters long.' })
+        }
+
+        const target = state.staff[targetUsername]
+        if (!target) {
+          return sendJson(res, 404, { error: 'Staff account not found.' })
+        }
+        if (
+          target.username === SUPER_ADMIN_USERNAME &&
+          actorAccount.username !== SUPER_ADMIN_USERNAME
+        ) {
+          return sendJson(res, 403, {
+            error: 'Only the primary Super Admin can change this account password.',
+          })
+        }
+
+        target.passwordHash = hashPassword(newPassword)
+        target.mustChangePassword =
+          target.username === SUPER_ADMIN_USERNAME ? false : mustChangePassword
+        target.status = target.mustChangePassword ? 'Invited' : 'Active'
+        target.updatedAt = new Date().toISOString()
+
+        for (const [tok, sess] of Object.entries(state.staffTokens)) {
+          if (sess.username === target.username && tok !== actorToken) {
+            delete state.staffTokens[tok]
+          }
+        }
+
+        appendAudit(
+          state,
+          actorAccount.username,
+          actorAccount.role,
+          target.mustChangePassword
+            ? 'Set temporary password for staff account'
+            : 'Changed password for staff account',
+          target.username,
+        )
+        savePlatformState(state)
+
+        return sendJson(res, 200, {
+          ok: true,
+          account: sanitizeStaffAccount(target),
         })
       }
 
@@ -809,13 +1045,18 @@ function createPlatformMiddleware() {
           return sendJson(res, 403, { error: 'Insufficient permissions.' })
         }
         const body = await readJsonBody(req)
-        const targetUsername = String(body.username || '').trim()
+        const targetUsername = normalizeStaffUsername(body.username)
         const target = state.staff[targetUsername]
         if (!target) {
-          return sendJson(res, 404, { error: 'Admin account not found.' })
+          return sendJson(res, 404, { error: 'Staff account not found.' })
         }
-        if (target.username === 'superadmin' && actorAccount.username !== 'superadmin') {
-          return sendJson(res, 403, { error: 'Cannot reset the seeded Super Admin password.' })
+        if (
+          target.username === SUPER_ADMIN_USERNAME &&
+          actorAccount.username !== SUPER_ADMIN_USERNAME
+        ) {
+          return sendJson(res, 403, {
+            error: 'Only the primary Super Admin can reset this account password.',
+          })
         }
 
         const tempPassword = generateTempPassword()
@@ -825,7 +1066,6 @@ function createPlatformMiddleware() {
         target.status = 'Invited'
         target.updatedAt = now
 
-        // Invalidate existing sessions for target user so they log in with temp password
         for (const [tok, sess] of Object.entries(state.staffTokens)) {
           if (sess.username === target.username && tok !== actorToken) {
             delete state.staffTokens[tok]
@@ -839,6 +1079,7 @@ function createPlatformMiddleware() {
           tempPassword,
           roleLabel: ROLE_PRESETS[target.role]?.label || target.role,
           invitedBy: actorAccount.name || actorAccount.username,
+          mustChangePassword: true,
         })
 
         const dispatchRecord = {
@@ -860,8 +1101,8 @@ function createPlatformMiddleware() {
           state,
           actorAccount.username,
           actorAccount.role,
-          'Issued new one-time temporary password',
-          `@${target.username} (${target.email})`,
+          'Issued one-time temporary password',
+          target.username,
         )
         savePlatformState(state)
 
@@ -872,22 +1113,26 @@ function createPlatformMiddleware() {
         })
       }
 
-      if (url.startsWith('/api/admin/staff/') && (req.method === 'PATCH' || req.method === 'DELETE')) {
+      if (
+        url.startsWith('/api/admin/staff/') &&
+        (req.method === 'PATCH' || req.method === 'DELETE')
+      ) {
         if (!hasPermission(actorAccount, 'staff.manage')) {
           return sendJson(res, 403, { error: 'Insufficient permissions.' })
         }
-        const targetUsername = decodeURIComponent(url.slice('/api/admin/staff/'.length))
+        const rawParam = decodeURIComponent(url.slice('/api/admin/staff/'.length))
+        const targetUsername = normalizeStaffUsername(rawParam)
         const target = state.staff[targetUsername]
         if (!target) {
-          return sendJson(res, 404, { error: 'Admin account not found.' })
-        }
-        if (target.username === 'superadmin') {
-          return sendJson(res, 400, {
-            error: 'The seeded Super Admin account cannot be modified or deleted.',
-          })
+          return sendJson(res, 404, { error: 'Staff account not found.' })
         }
 
         if (req.method === 'DELETE') {
+          if (target.username === SUPER_ADMIN_USERNAME) {
+            return sendJson(res, 400, {
+              error: 'The primary Super Admin account cannot be deleted.',
+            })
+          }
           delete state.staff[targetUsername]
           for (const [tok, sess] of Object.entries(state.staffTokens)) {
             if (sess.username === targetUsername) delete state.staffTokens[tok]
@@ -896,32 +1141,63 @@ function createPlatformMiddleware() {
             state,
             actorAccount.username,
             actorAccount.role,
-            'Removed admin account',
-            `@${targetUsername} (${target.email})`,
+            'Deleted staff account',
+            targetUsername,
           )
           savePlatformState(state)
           return sendJson(res, 200, { ok: true })
         }
 
         const body = await readJsonBody(req)
-        if (typeof body.name === 'string' && body.name.trim()) target.name = body.name.trim()
+        if (typeof body.name === 'string' && body.name.trim()) {
+          target.name = body.name.trim()
+        }
         if (typeof body.email === 'string' && body.email.includes('@')) {
           target.email = body.email.trim().toLowerCase()
         }
-        if (typeof body.role === 'string' && ROLE_PRESETS[body.role]) {
-          target.role = body.role
+
+        // Allow renaming non-primary staff username while keeping @sabpadho.com format
+        if (
+          typeof body.newUsername === 'string' &&
+          body.newUsername.trim() &&
+          target.username !== SUPER_ADMIN_USERNAME
+        ) {
+          const nextUname = normalizeStaffUsername(body.newUsername)
+          if (nextUname !== target.username) {
+            if (state.staff[nextUname]) {
+              return sendJson(res, 409, {
+                error: `Staff username ${nextUname} is already in use.`,
+              })
+            }
+            delete state.staff[target.username]
+            target.username = nextUname
+            state.staff[nextUname] = target
+            for (const sess of Object.values(state.staffTokens)) {
+              if (sess.username === targetUsername) sess.username = nextUname
+            }
+          }
         }
-        if (Array.isArray(body.permissions)) {
-          target.permissions = target.role === 'super_admin' ? ['*'] : body.permissions
-        }
-        if (Array.isArray(body.allowedExams)) {
-          target.allowedExams = body.allowedExams.length ? body.allowedExams : ['*']
-        }
-        if (body.status === 'Active' || body.status === 'Suspended' || body.status === 'Invited') {
-          target.status = body.status
-          if (body.status === 'Suspended') {
-            for (const [tok, sess] of Object.entries(state.staffTokens)) {
-              if (sess.username === targetUsername) delete state.staffTokens[tok]
+
+        if (target.username !== SUPER_ADMIN_USERNAME) {
+          if (typeof body.role === 'string' && ROLE_PRESETS[body.role]) {
+            target.role = body.role
+          }
+          if (Array.isArray(body.permissions)) {
+            target.permissions = target.role === 'super_admin' ? ['*'] : body.permissions
+          }
+          if (Array.isArray(body.allowedExams)) {
+            target.allowedExams = body.allowedExams.length ? body.allowedExams : ['*']
+          }
+          if (
+            body.status === 'Active' ||
+            body.status === 'Suspended' ||
+            body.status === 'Invited'
+          ) {
+            target.status = body.status
+            if (body.status === 'Suspended') {
+              for (const [tok, sess] of Object.entries(state.staffTokens)) {
+                if (sess.username === target.username) delete state.staffTokens[tok]
+              }
             }
           }
         }
@@ -931,53 +1207,310 @@ function createPlatformMiddleware() {
           state,
           actorAccount.username,
           actorAccount.role,
-          `Updated RBAC / status (${target.role} · ${target.status})`,
-          `@${target.username}`,
+          `Updated staff account (${target.role} · ${target.status})`,
+          target.username,
         )
         savePlatformState(state)
         return sendJson(res, 200, { account: sanitizeStaffAccount(target) })
       }
 
       // ======================================================================
-      // WORKSPACE STATE, HYDRATION & LIVE SYNC ENDPOINTS
+      // LEARNER USER ACCOUNTS & PASSWORD MANAGEMENT ENDPOINTS
+      // ======================================================================
+      if (req.method === 'POST' && url === '/api/admin/learners') {
+        if (!hasPermission(actorAccount, 'learners.manage')) {
+          return sendJson(res, 403, { error: 'Insufficient permissions to manage learners.' })
+        }
+        const body = await readJsonBody(req)
+        const name = String(body.name || '').trim()
+        const email = String(body.email || '').trim().toLowerCase()
+        const handle = normalizeLearnerHandle(body.username, email)
+        const targetExam = String(body.target || 'SSC CGL').trim() || 'SSC CGL'
+        const plan = String(body.plan || 'Free plan').trim() || 'Free plan'
+        const password = String(body.password || '').trim()
+
+        if (!name || !email || !email.includes('@')) {
+          return sendJson(res, 400, { error: 'Enter learner full name and valid email address.' })
+        }
+        if (password && password.length < 6) {
+          return sendJson(res, 400, {
+            error: 'Learner password must be at least 6 characters long.',
+          })
+        }
+
+        const authStore = loadLearnerAuthStore()
+        if (authStore.directory[handle]) {
+          return sendJson(res, 409, {
+            error: `Learner username @${handle} already exists.`,
+          })
+        }
+
+        const now = new Date()
+        const nowIso = now.toISOString()
+        const id = `L-${Math.floor(1000 + Math.random() * 9000)}`
+        authStore.directory[handle] = {
+          id,
+          username: handle,
+          name,
+          email,
+          passwordHash: password ? hashPassword(password) : null,
+          passwordSet: Boolean(password),
+          status: 'Active',
+          preferredExam: targetExam,
+          plan,
+          joined: now.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }),
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        }
+        saveLearnerAuthStore(authStore)
+
+        appendAudit(
+          state,
+          actorAccount.username,
+          actorAccount.role,
+          'Created learner account',
+          `${name} (@${handle})`,
+        )
+        savePlatformState(state)
+
+        return sendJson(res, 201, {
+          learners: buildLearnersFromStores(state),
+        })
+      }
+
+      if (url.startsWith('/api/admin/learners/')) {
+        if (!hasPermission(actorAccount, 'learners.manage')) {
+          return sendJson(res, 403, { error: 'Insufficient permissions to manage learners.' })
+        }
+
+        const rest = url.slice('/api/admin/learners/'.length)
+        const parts = rest.split('/')
+        const learnerId = decodeURIComponent(parts[0] || '')
+        const subAction = parts[1] || ''
+
+        const authStore = loadLearnerAuthStore()
+        const dirEntry = Object.values(authStore.directory).find(
+          (e) => e.id === learnerId || e.username === learnerId,
+        )
+        const catIndex = (state.catalog.learners || []).findIndex(
+          (l) => l.id === learnerId || l.username === learnerId,
+        )
+        const catEntry = catIndex >= 0 ? state.catalog.learners[catIndex] : null
+
+        if (!dirEntry && !catEntry) {
+          return sendJson(res, 404, { error: 'Learner account not found.' })
+        }
+
+        if (req.method === 'POST' && subAction === 'password') {
+          const body = await readJsonBody(req)
+          const newPassword = String(body.newPassword || '')
+          const revokeSessions = body.revokeSessions !== false
+
+          if (newPassword.length < 6) {
+            return sendJson(res, 400, {
+              error: 'Learner password must be at least 6 characters long.',
+            })
+          }
+
+          const handle = normalizeLearnerHandle(
+            dirEntry?.username || catEntry?.username,
+            dirEntry?.email || catEntry?.email,
+          )
+          const nowIso = new Date().toISOString()
+
+          if (dirEntry) {
+            dirEntry.passwordHash = hashPassword(newPassword)
+            dirEntry.passwordSet = true
+            dirEntry.updatedAt = nowIso
+          } else if (catEntry) {
+            authStore.directory[handle] = {
+              id: catEntry.id,
+              username: handle,
+              name: catEntry.name,
+              email: catEntry.email,
+              passwordHash: hashPassword(newPassword),
+              passwordSet: true,
+              status: catEntry.status || 'Active',
+              preferredExam: catEntry.target || 'SSC CGL',
+              plan: catEntry.plan || 'Free plan',
+              joined: new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }),
+              createdAt: catEntry.joined || nowIso,
+              updatedAt: nowIso,
+            }
+          }
+
+          if (revokeSessions && authStore.sessions[handle]) {
+            delete authStore.sessions[handle]
+          }
+          saveLearnerAuthStore(authStore)
+
+          if (catEntry) {
+            catEntry.passwordSet = true
+          }
+
+          appendAudit(
+            state,
+            actorAccount.username,
+            actorAccount.role,
+            'Changed learner password',
+            `@${handle} (${learnerId})`,
+          )
+          savePlatformState(state)
+
+          return sendJson(res, 200, {
+            ok: true,
+            learners: buildLearnersFromStores(state),
+          })
+        }
+
+        if (req.method === 'POST' && subAction === 'revoke-session') {
+          const handle = normalizeLearnerHandle(
+            dirEntry?.username || catEntry?.username,
+            dirEntry?.email || catEntry?.email,
+          )
+          delete authStore.sessions[handle]
+          saveLearnerAuthStore(authStore)
+
+          appendAudit(
+            state,
+            actorAccount.username,
+            actorAccount.role,
+            'Cleared active learner device session',
+            `@${handle}`,
+          )
+          savePlatformState(state)
+
+          return sendJson(res, 200, {
+            ok: true,
+            learners: buildLearnersFromStores(state),
+          })
+        }
+
+        if (req.method === 'PATCH' && !subAction) {
+          const body = await readJsonBody(req)
+          const oldHandle = normalizeLearnerHandle(
+            dirEntry?.username || catEntry?.username,
+            dirEntry?.email || catEntry?.email,
+          )
+          const nextHandle = body.username
+            ? normalizeLearnerHandle(body.username)
+            : oldHandle
+
+          if (nextHandle !== oldHandle && authStore.directory[nextHandle]) {
+            return sendJson(res, 409, {
+              error: `Learner username @${nextHandle} is already taken.`,
+            })
+          }
+
+          if (dirEntry) {
+            if (typeof body.name === 'string' && body.name.trim()) dirEntry.name = body.name.trim()
+            if (typeof body.email === 'string' && body.email.includes('@')) {
+              dirEntry.email = body.email.trim().toLowerCase()
+            }
+            if (typeof body.target === 'string' && body.target.trim()) {
+              dirEntry.preferredExam = body.target.trim()
+            }
+            if (typeof body.plan === 'string' && body.plan.trim()) {
+              dirEntry.plan = body.plan.trim()
+            }
+            if (body.status === 'Active' || body.status === 'Suspended') {
+              dirEntry.status = body.status
+              if (body.status === 'Suspended') {
+                delete authStore.sessions[oldHandle]
+                delete authStore.sessions[nextHandle]
+              }
+            }
+            dirEntry.updatedAt = new Date().toISOString()
+
+            if (nextHandle !== oldHandle) {
+              delete authStore.directory[oldHandle]
+              dirEntry.username = nextHandle
+              authStore.directory[nextHandle] = dirEntry
+              if (authStore.sessions[oldHandle]) {
+                authStore.sessions[nextHandle] = {
+                  ...authStore.sessions[oldHandle],
+                  username: nextHandle,
+                }
+                delete authStore.sessions[oldHandle]
+              }
+            }
+            saveLearnerAuthStore(authStore)
+          }
+
+          if (catEntry) {
+            if (typeof body.name === 'string' && body.name.trim()) catEntry.name = body.name.trim()
+            if (typeof body.email === 'string' && body.email.includes('@')) {
+              catEntry.email = body.email.trim().toLowerCase()
+            }
+            if (typeof body.target === 'string' && body.target.trim()) {
+              catEntry.target = body.target.trim()
+            }
+            if (typeof body.plan === 'string' && body.plan.trim()) {
+              catEntry.plan = body.plan.trim()
+            }
+            if (body.status === 'Active' || body.status === 'Suspended') {
+              catEntry.status = body.status
+            }
+            catEntry.username = nextHandle
+          }
+
+          appendAudit(
+            state,
+            actorAccount.username,
+            actorAccount.role,
+            'Updated learner account details',
+            `@${nextHandle} (${learnerId})`,
+          )
+          savePlatformState(state)
+
+          return sendJson(res, 200, {
+            ok: true,
+            learners: buildLearnersFromStores(state),
+          })
+        }
+
+        if (req.method === 'DELETE' && !subAction) {
+          const handle = normalizeLearnerHandle(
+            dirEntry?.username || catEntry?.username,
+            dirEntry?.email || catEntry?.email,
+          )
+          delete authStore.directory[handle]
+          delete authStore.sessions[handle]
+          saveLearnerAuthStore(authStore)
+
+          if (catIndex >= 0) {
+            state.catalog.learners.splice(catIndex, 1)
+          }
+
+          appendAudit(
+            state,
+            actorAccount.username,
+            actorAccount.role,
+            'Removed learner account',
+            `@${handle} (${learnerId})`,
+          )
+          savePlatformState(state)
+
+          return sendJson(res, 200, {
+            ok: true,
+            learners: buildLearnersFromStores(state),
+          })
+        }
+      }
+
+      // ======================================================================
+      // WORKSPACE STATE & LIVE DB SYNC ENDPOINTS (ZERO DUMMY DATA)
       // ======================================================================
       if (req.method === 'GET' && url === '/api/admin/state') {
-        const realLearners = readRegisteredLearners()
-        const catalogLearners = Array.isArray(state.catalog.learners)
-          ? state.catalog.learners
-          : []
-        const seenEmails = new Set(realLearners.map((l) => l.email.toLowerCase()))
-        const mergedLearners = [
-          ...realLearners,
-          ...catalogLearners.filter((l) => !seenEmails.has(String(l.email || '').toLowerCase())),
-        ]
-
         return sendJson(res, 200, {
-          hydrated: Boolean(state.catalogHydrated),
+          hydrated: true,
           catalog: {
             ...state.catalog,
-            learners: mergedLearners,
+            learners: buildLearnersFromStores(state),
           },
           razorpay: sanitizeRazorpayForAdmin(state.razorpay),
           staffCount: Object.keys(state.staff).length,
         })
-      }
-
-      if (req.method === 'POST' && url === '/api/admin/hydrate') {
-        const body = await readJsonBody(req)
-        if (!state.catalogHydrated && body.catalog && typeof body.catalog === 'object') {
-          state.catalog = {
-            ...state.catalog,
-            ...body.catalog,
-            activity: state.catalog.activity?.length
-              ? state.catalog.activity
-              : body.catalog.activity || [],
-          }
-          state.catalogHydrated = true
-          state.updatedAt = new Date().toISOString()
-          savePlatformState(state)
-        }
-        return sendJson(res, 200, { ok: true, hydrated: state.catalogHydrated })
       }
 
       if (req.method === 'POST' && url === '/api/admin/sync') {
@@ -1106,7 +1639,6 @@ function createPlatformMiddleware() {
           })
         }
 
-        // Verify cryptographic HMAC-SHA256 order|payment pipeline end-to-end
         const testOrderId = `order_test_${crypto.randomBytes(6).toString('hex')}`
         const testPaymentId = `pay_test_${crypto.randomBytes(6).toString('hex')}`
         const sig = crypto
@@ -1129,7 +1661,7 @@ function createPlatformMiddleware() {
           ok: verified,
           mode,
           keyId,
-          sampleOrderId: testOrderId,
+          orderId: testOrderId,
           signatureCheck: 'HMAC-SHA256 verified',
           message: `Razorpay ${mode.toUpperCase()} credentials (${keyId}) & HMAC-SHA256 signature verified.`,
           verifiedAt: state.razorpay.lastVerifiedAt,

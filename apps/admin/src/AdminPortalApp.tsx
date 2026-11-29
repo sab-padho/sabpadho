@@ -26,6 +26,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { isSupabaseConfigured, supabase } from '../../web/src/lib/supabase'
 import {
   PAGE_REQUIRED_PERMISSION,
   ROLE_DEFINITIONS,
@@ -405,21 +406,21 @@ function AdminSignIn({
               Sign in to Admin Console
             </h2>
             <p className="mt-1 text-[13.5px] text-muted">
-              Enter your assigned username (or email) and password. New staff signing in with a one-time temporary password will set their permanent password next.
+              Enter your assigned @sabpadho.com staff username and password.
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
               <label className="mb-1.5 block text-[13px] font-semibold text-ink">
-                Username or Email
+                Staff Username
               </label>
               <input
                 required
                 autoFocus
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="staff@sabpadho.in"
+                placeholder="username@sabpadho.com"
                 className="field"
               />
             </div>
@@ -498,7 +499,7 @@ function SetPermanentPasswordScreen({
     }
     setSaving(true)
     try {
-      const res = await fetch('/api/admin/auth/set-permanent-password', {
+      const res = await fetch('/api/admin/auth/set-password', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -510,6 +511,17 @@ function SetPermanentPasswordScreen({
       if (!res.ok || !json?.admin) {
         setError(json?.error || 'Could not save permanent password.')
         return
+      }
+      if (isSupabaseConfigured && supabase) {
+        try {
+          await supabase.rpc('admin_set_permanent_password', {
+            p_username: session.admin.username,
+            p_current_password: null,
+            p_new_password: newPassword,
+          })
+        } catch {
+          // Non-blocking DB sync
+        }
       }
       notify('Permanent password set! Welcome to SabPadho Admin.')
       onCompleted(json.admin)
@@ -549,7 +561,7 @@ function SetPermanentPasswordScreen({
             </h1>
             <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
               Welcome, <strong className="text-ink">{session.admin.name}</strong> (
-              <code className="text-ink">@{session.admin.username}</code>). Your one-time temporary password has been verified and consumed. Set a permanent password for all future logins.
+              <code className="text-ink">{session.admin.username}</code>). Your one-time temporary password has been verified and consumed. Set a permanent password for all future logins.
             </p>
           </div>
 
@@ -632,6 +644,7 @@ function AdminShell({
   })
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const [profileModalOpen, setProfileModalOpen] = useState(false)
   const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   const profileRef = useRef<HTMLDivElement | null>(null)
 
@@ -883,18 +896,33 @@ function AdminShell({
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-[12px] font-bold text-white">
                   {admin.name.slice(0, 1).toUpperCase()}
                 </span>
-                <span className="hidden max-w-[120px] truncate sm:inline">@{admin.username}</span>
+                <span className="hidden max-w-[180px] truncate font-mono text-[12.5px] sm:inline">
+                  {admin.username}
+                </span>
               </button>
 
               {profileMenuOpen ? (
-                <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-line bg-surface p-2 shadow-xl">
+                <div className="absolute right-0 mt-2 w-68 rounded-2xl border border-line bg-surface p-2 shadow-xl">
                   <div className="border-b border-line px-3 py-2.5">
                     <p className="font-semibold text-ink">{admin.name}</p>
-                    <p className="font-mono text-[12px] text-muted">@{admin.username}</p>
-                    <p className="mt-0.5 truncate text-[12px] text-muted">{admin.email}</p>
+                    <p className="truncate font-mono text-[12px] text-ink-soft">{admin.username}</p>
+                    {admin.email && admin.email !== admin.username ? (
+                      <p className="mt-0.5 truncate text-[12px] text-muted">{admin.email}</p>
+                    ) : null}
                   </div>
 
                   <div className="py-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false)
+                        setProfileModalOpen(true)
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] text-ink-soft hover:bg-surface-2 hover:text-ink"
+                    >
+                      <User size={15} /> Account Details
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -915,7 +943,7 @@ function AdminShell({
                         }}
                         className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] text-ink-soft hover:bg-surface-2 hover:text-ink"
                       >
-                        <User size={15} /> Team &amp; RBAC Profile
+                        <ShieldCheck size={15} /> Team &amp; RBAC
                       </button>
                     ) : null}
                   </div>
@@ -952,9 +980,23 @@ function AdminShell({
         </main>
       </div>
 
+      {profileModalOpen ? (
+        <AccountProfileModal
+          token={token}
+          admin={admin}
+          onClose={() => setProfileModalOpen(false)}
+          onSaved={(updated) => {
+            onAdminUpdated(updated)
+            setProfileModalOpen(false)
+            notify('Updated administrator account details')
+          }}
+        />
+      ) : null}
+
       {passwordModalOpen ? (
         <ChangePasswordModal
           token={token}
+          admin={admin}
           onClose={() => setPasswordModalOpen(false)}
           onSaved={(updated) => {
             onAdminUpdated(updated)
@@ -967,45 +1009,53 @@ function AdminShell({
   )
 }
 
-function ChangePasswordModal({
+function AccountProfileModal({
   token,
+  admin,
   onClose,
   onSaved,
 }: {
   token: string
+  admin: StaffAccount
   onClose: () => void
   onSaved: (admin: StaffAccount) => void
 }) {
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
+  const [name, setName] = useState(admin.name)
+  const [email, setEmail] = useState(admin.email)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    if (newPassword.length < 8) {
-      setError('Password must be at least 8 characters.')
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.')
+    if (!name.trim() || !email.trim()) {
+      setError('Display name and email are required.')
       return
     }
     setSaving(true)
     try {
-      const res = await fetch('/api/admin/auth/set-permanent-password', {
-        method: 'POST',
+      const res = await fetch('/api/admin/auth/profile', {
+        method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ newPassword }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim().toLowerCase() }),
       })
       const json = await res.json()
       if (!res.ok || !json?.admin) {
-        setError(json?.error || 'Could not update password.')
+        setError(json?.error || 'Could not update profile.')
         return
+      }
+      if (isSupabaseConfigured && supabase) {
+        try {
+          await supabase
+            .from('admin_users')
+            .update({ name: name.trim(), email: email.trim().toLowerCase() })
+            .eq('username', admin.username)
+        } catch {
+          // Non-blocking DB sync
+        }
       }
       onSaved(json.admin)
     } finally {
@@ -1014,27 +1064,32 @@ function ChangePasswordModal({
   }
 
   return (
-    <Modal title="Change Administrator Password" onClose={onClose}>
+    <Modal
+      title="Administrator Account Details"
+      subtitle={`Signed in as ${admin.username}`}
+      onClose={onClose}
+    >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-[13px] font-semibold">New Password</label>
+          <label className="mb-1 block text-[13px] font-semibold">Staff Username</label>
+          <input disabled value={admin.username} className="field font-mono opacity-75" />
+        </div>
+        <div>
+          <label className="mb-1 block text-[13px] font-semibold">Display Name *</label>
           <input
             required
-            minLength={8}
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
             className="field"
           />
         </div>
         <div>
-          <label className="mb-1 block text-[13px] font-semibold">Confirm New Password</label>
+          <label className="mb-1 block text-[13px] font-semibold">Contact Email *</label>
           <input
             required
-            minLength={8}
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             className="field"
           />
         </div>
@@ -1044,6 +1099,143 @@ function ChangePasswordModal({
             Cancel
           </button>
           <button type="submit" disabled={saving} className="btn btn-primary">
+            {saving ? 'Saving…' : 'Save Account Details'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function ChangePasswordModal({
+  token,
+  admin,
+  onClose,
+  onSaved,
+}: {
+  token: string
+  admin: StaffAccount
+  onClose: () => void
+  onSaved: (admin: StaffAccount) => void
+}) {
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    if (!currentPassword) {
+      setError('Please enter your current password.')
+      return
+    }
+    if (newPassword.length < 8) {
+      setError('New password must be at least 8 characters.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await fetch('/api/admin/auth/set-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      const json = await res.json()
+      if (!res.ok || !json?.admin) {
+        setError(json?.error || 'Could not update password.')
+        return
+      }
+      if (isSupabaseConfigured && supabase) {
+        try {
+          await supabase.rpc('admin_set_permanent_password', {
+            p_username: admin.username,
+            p_current_password: currentPassword,
+            p_new_password: newPassword,
+          })
+        } catch {
+          // Non-blocking DB sync
+        }
+      }
+      onSaved(json.admin)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      title="Change Administrator Password"
+      subtitle={`Update password for ${admin.username}`}
+      onClose={onClose}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="mb-1 block text-[13px] font-semibold">Current Password *</label>
+          <div className="relative">
+            <input
+              required
+              type={showPass ? 'text' : 'password'}
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Enter current password"
+              className="field pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPass((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink"
+            >
+              {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+        </div>
+        <div>
+          <label className="mb-1 block text-[13px] font-semibold">
+            New Password (min 8 characters) *
+          </label>
+          <input
+            required
+            minLength={8}
+            type={showPass ? 'text' : 'password'}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="Enter new password"
+            className="field"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-[13px] font-semibold">Confirm New Password *</label>
+          <input
+            required
+            minLength={8}
+            type={showPass ? 'text' : 'password'}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Re-enter new password"
+            className="field"
+          />
+        </div>
+        {error ? (
+          <div className="rounded-xl border border-negative/30 bg-negative-soft px-3.5 py-2.5 text-[13px] text-negative">
+            {error}
+          </div>
+        ) : null}
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
+          <button type="button" onClick={onClose} className="btn btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" disabled={saving} className="btn btn-primary">
+            <KeyRound size={15} />
             {saving ? 'Updating…' : 'Update Password'}
           </button>
         </div>

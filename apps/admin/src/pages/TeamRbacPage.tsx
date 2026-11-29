@@ -3,6 +3,8 @@ import {
   Check,
   Copy,
   Edit3,
+  Eye,
+  EyeOff,
   KeyRound,
   Mail,
   Plus,
@@ -13,6 +15,7 @@ import {
   UserCheck,
   UserX,
 } from 'lucide-react'
+import { isSupabaseConfigured, supabase } from '../../../web/src/lib/supabase'
 import {
   PERMISSION_CATALOG,
   ROLE_DEFINITIONS,
@@ -26,12 +29,26 @@ import { Badge, Modal, PageHeader, relativeTime, statusTone, useToast } from '..
 
 type DispatchedResult = {
   account: StaffAccount
-  tempPassword: string
-  dispatch: InviteDispatchRecord
+  tempPassword?: string
+  dispatch?: InviteDispatchRecord | null
+}
+
+function toSabPadhoUsername(raw: string): string {
+  const cleaned = raw.trim().toLowerCase().replace(/^@+/, '')
+  const local = (cleaned.includes('@') ? cleaned.split('@')[0] : cleaned).replace(
+    /[^a-z0-9._-]/g,
+    '',
+  )
+  return local ? `${local}@sabpadho.com` : ''
+}
+
+function extractLocalHandle(raw: string): string {
+  const cleaned = raw.trim().toLowerCase().replace(/^@+/, '')
+  return (cleaned.includes('@') ? cleaned.split('@')[0] : cleaned).replace(/[^a-z0-9._-]/g, '')
 }
 
 export function TeamRbacPage() {
-  const { token, admin, data } = useAdmin()
+  const { token, admin, data, refreshState } = useAdmin()
   const notify = useToast()
 
   const [staff, setStaff] = useState<StaffAccount[]>([])
@@ -39,6 +56,7 @@ export function TeamRbacPage() {
   const [loading, setLoading] = useState(true)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [editingStaff, setEditingStaff] = useState<StaffAccount | null>(null)
+  const [passwordStaff, setPasswordStaff] = useState<StaffAccount | null>(null)
   const [dispatchedResult, setDispatchedResult] = useState<DispatchedResult | null>(null)
 
   const loadStaff = useCallback(async () => {
@@ -65,7 +83,7 @@ export function TeamRbacPage() {
   async function handleResetTempPassword(account: StaffAccount) {
     if (
       !window.confirm(
-        `Issue a new one-time temporary password for @${account.username} (${account.email})? They will be required to set a new permanent password on next login.`,
+        `Issue a new one-time temporary password for ${account.username} (${account.email})? They will be required to set a new permanent password on next login.`,
       )
     ) {
       return
@@ -83,9 +101,21 @@ export function TeamRbacPage() {
       notify(json.error || 'Could not reset temporary password')
       return
     }
+    if (isSupabaseConfigured && supabase && json.tempPassword) {
+      try {
+        await supabase.rpc('admin_set_staff_password', {
+          p_target_username: account.username,
+          p_new_password: json.tempPassword,
+          p_must_change: true,
+        })
+      } catch {
+        // Non-blocking DB sync
+      }
+    }
     setDispatchedResult(json)
     await loadStaff()
-    notify(`Dispatched new temporary password to ${account.email}`)
+    await refreshState()
+    notify(`Issued new temporary password for ${account.username}`)
   }
 
   async function handleToggleSuspend(account: StaffAccount) {
@@ -98,33 +128,45 @@ export function TeamRbacPage() {
       },
       body: JSON.stringify({ status: nextStatus }),
     })
-    if (res.ok) {
-      await loadStaff()
-      notify(`Set @${account.username} to ${nextStatus}`)
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      notify(json.error || 'Could not update staff status')
+      return
     }
+    await loadStaff()
+    await refreshState()
+    notify(`Set ${account.username} to ${nextStatus}`)
   }
 
   async function handleDeleteStaff(account: StaffAccount) {
-    if (!window.confirm(`Permanently remove staff account @${account.username}?`)) return
+    if (!window.confirm(`Permanently remove staff account ${account.username}?`)) return
     const res = await fetch(`/api/admin/staff/${encodeURIComponent(account.username)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     })
-    if (res.ok) {
-      await loadStaff()
-      notify(`Removed @${account.username}`)
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      notify(json.error || 'Could not delete staff account')
+      return
     }
+    await loadStaff()
+    await refreshState()
+    notify(`Removed ${account.username}`)
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="ACCESS GOVERNANCE & ONBOARDING"
+        eyebrow="ACCESS GOVERNANCE & CREDENTIALS"
         title="Team Accounts & RBAC"
-        description="Add staff accounts by name and email — SabPadho dispatches their username and a one-time temporary password, enforces permanent password setup on first login, and scopes permissions by role and exam."
+        description="Manage @sabpadho.com staff accounts, assign or reset passwords, and scope granular module & exam permissions."
         actions={
           <>
-            <button type="button" onClick={() => void loadStaff()} className="btn btn-secondary btn-sm">
+            <button
+              type="button"
+              onClick={() => void loadStaff()}
+              className="btn btn-secondary btn-sm"
+            >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
             </button>
             <button
@@ -132,7 +174,7 @@ export function TeamRbacPage() {
               onClick={() => setInviteOpen(true)}
               className="btn btn-primary btn-sm"
             >
-              <Plus size={15} /> Add Admin Account
+              <Plus size={15} /> Add Staff Account
             </button>
           </>
         }
@@ -171,7 +213,7 @@ export function TeamRbacPage() {
               Portal Administrators ({staff.length})
             </h2>
             <p className="text-[13px] text-muted">
-              Seeded Super Admin (<code className="text-ink">@superadmin</code>) cannot be suspended or removed.
+              All staff sign in using their <code className="text-ink">username@sabpadho.com</code> identity and password.
             </p>
           </div>
           <ShieldCheck size={18} className="text-brand" />
@@ -191,21 +233,21 @@ export function TeamRbacPage() {
             </thead>
             <tbody>
               {staff.map((member) => {
-                const isSeededSuper = member.username === 'superadmin'
+                const isPrimaryOwner = member.username === 'superadmin@sabpadho.com'
+                const isSelf = member.username === admin.username
                 const roleDef = ROLE_DEFINITIONS[member.role] ?? ROLE_DEFINITIONS.custom
                 return (
                   <tr key={member.username}>
                     <td>
                       <div className="flex items-center gap-2">
                         <strong className="font-semibold text-ink">{member.name}</strong>
-                        {isSeededSuper ? <Badge tone="brand">Seeded Super User</Badge> : null}
-                        {member.username === admin.username ? (
-                          <Badge tone="neutral">You</Badge>
-                        ) : null}
+                        {isSelf ? <Badge tone="neutral">You</Badge> : null}
                       </div>
                       <div className="text-[12.5px] text-muted">
-                        <span className="font-mono text-ink-soft">@{member.username}</span> ·{' '}
-                        {member.email}
+                        <span className="font-mono text-ink-soft">{member.username}</span>
+                        {member.email && member.email !== member.username
+                          ? ` · ${member.email}`
+                          : ''}
                       </div>
                     </td>
                     <td>
@@ -227,9 +269,9 @@ export function TeamRbacPage() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge tone={statusTone(member.status)}>{member.status}</Badge>
                         {member.mustChangePassword ? (
-                          <Badge tone="warning">1-Time Temp Password</Badge>
+                          <Badge tone="warning">Temp Password</Badge>
                         ) : (
-                          <Badge tone="positive">Permanent Password Set</Badge>
+                          <Badge tone="positive">Password Active</Badge>
                         )}
                       </div>
                     </td>
@@ -237,48 +279,58 @@ export function TeamRbacPage() {
                       {member.lastLoginAt ? relativeTime(member.lastLoginAt) : 'Never signed in'}
                     </td>
                     <td>
-                      {isSeededSuper ? (
-                        <span className="text-[12px] text-muted">Protected</span>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setEditingStaff(member)}
-                            className="btn btn-ghost btn-sm"
-                            title="Edit Role & Permissions"
-                          >
-                            <Edit3 size={13} /> RBAC
-                          </button>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditingStaff(member)}
+                          className="btn btn-ghost btn-sm"
+                          title="Edit account details, role & permissions"
+                        >
+                          <Edit3 size={13} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPasswordStaff(member)}
+                          className="btn btn-ghost btn-sm"
+                          title="Set or change staff password"
+                        >
+                          <KeyRound size={13} /> Password
+                        </button>
+                        {!isPrimaryOwner ? (
                           <button
                             type="button"
                             onClick={() => void handleResetTempPassword(member)}
                             className="btn btn-ghost btn-sm"
-                            title="Send new one-time temporary password"
+                            title="Issue one-time temporary password"
                           >
-                            <KeyRound size={13} /> Temp Pass
+                            Temp Reset
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleSuspend(member)}
-                            className="btn btn-ghost btn-sm"
-                            title={member.status === 'Suspended' ? 'Reactivate' : 'Suspend'}
-                          >
-                            {member.status === 'Suspended' ? (
-                              <UserCheck size={14} className="text-positive" />
-                            ) : (
-                              <UserX size={14} className="text-warning" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteStaff(member)}
-                            className="btn btn-ghost btn-sm text-negative"
-                            title="Delete account"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      )}
+                        ) : null}
+                        {!isPrimaryOwner && !isSelf ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleSuspend(member)}
+                              className="btn btn-ghost btn-sm"
+                              title={member.status === 'Suspended' ? 'Reactivate' : 'Suspend'}
+                            >
+                              {member.status === 'Suspended' ? (
+                                <UserCheck size={14} className="text-positive" />
+                              ) : (
+                                <UserX size={14} className="text-warning" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteStaff(member)}
+                              className="btn btn-ghost btn-sm text-negative"
+                              title="Delete account"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 )
@@ -293,10 +345,10 @@ export function TeamRbacPage() {
         <header className="flex items-center justify-between border-b border-line px-5 py-4">
           <div>
             <h2 className="text-[16.5px] font-semibold text-ink">
-              Credential Email Dispatch Log ({dispatches.length})
+              Credential Dispatch Log ({dispatches.length})
             </h2>
             <p className="text-[13px] text-muted">
-              Record of onboarding &amp; temporary-password emails dispatched to staff members.
+              Record of onboarding &amp; temporary-password dispatches to staff members.
             </p>
           </div>
           <Mail size={17} className="text-muted" />
@@ -304,7 +356,7 @@ export function TeamRbacPage() {
 
         {dispatches.length === 0 ? (
           <p className="px-5 py-6 text-center text-[13.5px] text-muted">
-            No staff invitation emails sent yet. Click <strong>Add Admin Account</strong> above to onboard team members.
+            No staff invitation dispatches recorded yet. Click <strong>Add Staff Account</strong> above to onboard team members.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -312,10 +364,10 @@ export function TeamRbacPage() {
               <thead>
                 <tr>
                   <th>Recipient</th>
-                  <th>Username</th>
+                  <th>Staff Username</th>
                   <th>Assigned Role</th>
                   <th>Delivery</th>
-                  <th>Invited By</th>
+                  <th>Issued By</th>
                   <th>Sent</th>
                 </tr>
               </thead>
@@ -326,7 +378,7 @@ export function TeamRbacPage() {
                       <div className="font-medium text-ink">{d.name}</div>
                       <div className="text-[12px] text-muted">{d.email}</div>
                     </td>
-                    <td className="font-mono text-[13px]">@{d.username}</td>
+                    <td className="font-mono text-[13px]">{d.username}</td>
                     <td>
                       <Badge tone="brand">{ROLE_DEFINITIONS[d.role]?.label || d.role}</Badge>
                     </td>
@@ -335,7 +387,7 @@ export function TeamRbacPage() {
                         {d.channel === 'resend_api' ? 'Sent via Resend' : 'Dispatched to Outbox'}
                       </Badge>
                     </td>
-                    <td>@{d.invitedBy}</td>
+                    <td className="font-mono text-[12.5px]">{d.invitedBy}</td>
                     <td className="text-[12.5px] text-muted">{relativeTime(d.createdAt)}</td>
                   </tr>
                 ))}
@@ -345,7 +397,7 @@ export function TeamRbacPage() {
         )}
       </section>
 
-      {/* Invite / Create Staff Modal */}
+      {/* Create Staff Modal */}
       {inviteOpen ? (
         <StaffEditorModal
           token={token}
@@ -353,14 +405,17 @@ export function TeamRbacPage() {
           onClose={() => setInviteOpen(false)}
           onInvited={async (result) => {
             setInviteOpen(false)
-            setDispatchedResult(result)
+            if (result.tempPassword && result.dispatch) {
+              setDispatchedResult(result)
+            }
             await loadStaff()
-            notify(`Created @${result.account.username} & dispatched temp password to ${result.account.email}`)
+            await refreshState()
+            notify(`Created staff account ${result.account.username}`)
           }}
         />
       ) : null}
 
-      {/* Edit Existing Staff RBAC Modal */}
+      {/* Edit Existing Staff Account & RBAC Modal */}
       {editingStaff ? (
         <StaffEditorModal
           token={token}
@@ -370,13 +425,30 @@ export function TeamRbacPage() {
           onUpdated={async () => {
             setEditingStaff(null)
             await loadStaff()
-            notify('Updated staff role & permissions')
+            await refreshState()
+            notify('Updated staff account & RBAC settings')
           }}
         />
       ) : null}
 
-      {/* Dispatched Credentials Confirmation & Email Preview Modal */}
-      {dispatchedResult ? (
+      {/* Set / Change Staff Password Modal */}
+      {passwordStaff ? (
+        <StaffPasswordModal
+          token={token}
+          account={passwordStaff}
+          onClose={() => setPasswordStaff(null)}
+          onSaved={async () => {
+            const target = passwordStaff.username
+            setPasswordStaff(null)
+            await loadStaff()
+            await refreshState()
+            notify(`Updated password for ${target}`)
+          }}
+        />
+      ) : null}
+
+      {/* Dispatched Credentials Confirmation Modal */}
+      {dispatchedResult && dispatchedResult.tempPassword ? (
         <Modal
           title="Login Credentials Dispatched"
           subtitle={`Sent to ${dispatchedResult.account.email} · One-time temporary password active`}
@@ -386,44 +458,46 @@ export function TeamRbacPage() {
           <div className="space-y-4">
             <div className="rounded-xl border border-positive/30 bg-positive-soft/60 p-4 text-[13.5px] text-ink">
               <p className="font-semibold text-positive">
-                Account provisioned for {dispatchedResult.account.name}
+                Account ready for {dispatchedResult.account.name}
               </p>
               <p className="mt-1 text-ink-soft">
-                When <strong>@{dispatchedResult.account.username}</strong> signs in with this one-time temporary password, the portal will immediately require them to set their own permanent password.
+                When <strong>{dispatchedResult.account.username}</strong> signs in with this temporary password, they will be prompted to set a permanent password.
               </p>
             </div>
 
             <div className="grid gap-3 rounded-xl border border-line bg-surface-2 p-4 sm:grid-cols-2">
               <div>
-                <span className="label">Assigned Username</span>
-                <p className="mt-1 font-mono text-[16px] font-bold text-ink">
+                <span className="label">Staff Username</span>
+                <p className="mt-1 font-mono text-[15px] font-bold text-ink">
                   {dispatchedResult.account.username}
                 </p>
               </div>
               <div>
-                <span className="label">One-Time Temp Password</span>
-                <p className="mt-1 font-mono text-[16px] font-bold text-brand-ink">
+                <span className="label">Temporary Password</span>
+                <p className="mt-1 font-mono text-[15px] font-bold text-brand-ink">
                   {dispatchedResult.tempPassword}
                 </p>
               </div>
             </div>
 
-            <div>
-              <p className="mb-1.5 text-[12.5px] font-semibold uppercase tracking-wide text-muted">
-                Dispatched Email Content ({dispatchedResult.account.email})
-              </p>
-              <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-line bg-surface-2/50 p-3.5 font-sans text-[13px] leading-relaxed text-ink-soft">
-                {dispatchedResult.dispatch.bodyPreview}
-              </pre>
-            </div>
+            {dispatchedResult.dispatch?.bodyPreview ? (
+              <div>
+                <p className="mb-1.5 text-[12.5px] font-semibold uppercase tracking-wide text-muted">
+                  Dispatched Email Content ({dispatchedResult.account.email})
+                </p>
+                <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-line bg-surface-2/50 p-3.5 font-sans text-[13px] leading-relaxed text-ink-soft">
+                  {dispatchedResult.dispatch.bodyPreview}
+                </pre>
+              </div>
+            ) : null}
 
             <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
               <button
                 type="button"
                 onClick={() => {
-                  const text = `SabPadho Admin Login\nUsername: ${dispatchedResult.account.username}\nOne-Time Temporary Password: ${dispatchedResult.tempPassword}`
+                  const text = `SabPadho Admin Login\nUsername: ${dispatchedResult.account.username}\nPassword: ${dispatchedResult.tempPassword}`
                   void navigator.clipboard?.writeText(text)
-                  notify('Copied username & one-time temp password')
+                  notify('Copied username & password')
                 }}
                 className="btn btn-secondary"
               >
@@ -444,6 +518,162 @@ export function TeamRbacPage() {
   )
 }
 
+function StaffPasswordModal({
+  token,
+  account,
+  onClose,
+  onSaved,
+}: {
+  token: string
+  account: StaffAccount
+  onClose: () => void
+  onSaved: () => Promise<void>
+}) {
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
+  const [mustChangePassword, setMustChangePassword] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  function generateStrongPassword() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+    let out = 'SP-'
+    for (let i = 0; i < 9; i += 1) {
+      out += chars[Math.floor(Math.random() * chars.length)]
+    }
+    setNewPassword(out)
+    setConfirmPassword(out)
+    setShowPass(true)
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    if (newPassword.length < 8) {
+      setError('Password must be at least 8 characters long.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await fetch('/api/admin/staff/set-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          username: account.username,
+          newPassword,
+          mustChangePassword,
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(json.error || 'Could not update staff password.')
+        return
+      }
+      if (isSupabaseConfigured && supabase) {
+        try {
+          await supabase.rpc('admin_set_staff_password', {
+            p_target_username: account.username,
+            p_new_password: newPassword,
+            p_must_change: mustChangePassword,
+          })
+        } catch {
+          // Non-blocking DB sync
+        }
+      }
+      await onSaved()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={`Set Password · ${account.name}`}
+      subtitle={`Update password for ${account.username}`}
+      onClose={onClose}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <label className="text-[13px] font-semibold">New Password (min 8 characters)</label>
+            <button
+              type="button"
+              onClick={generateStrongPassword}
+              className="text-[12px] font-semibold text-brand hover:underline"
+            >
+              Generate password
+            </button>
+          </div>
+          <div className="relative">
+            <input
+              required
+              minLength={8}
+              type={showPass ? 'text' : 'password'}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Enter new password"
+              className="field pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPass((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink"
+            >
+              {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-[13px] font-semibold">Confirm New Password</label>
+          <input
+            required
+            minLength={8}
+            type={showPass ? 'text' : 'password'}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Re-enter new password"
+            className="field"
+          />
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5 text-[13px] text-ink-soft">
+          <input
+            type="checkbox"
+            checked={mustChangePassword}
+            onChange={(e) => setMustChangePassword(e.target.checked)}
+          />
+          <span>Require staff member to choose a new password on next sign-in</span>
+        </label>
+
+        {error ? (
+          <div className="rounded-xl border border-negative/30 bg-negative-soft px-3.5 py-2.5 text-[13px] text-negative">
+            {error}
+          </div>
+        ) : null}
+
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
+          <button type="button" onClick={onClose} className="btn btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" disabled={saving} className="btn btn-primary">
+            <KeyRound size={15} />
+            {saving ? 'Updating…' : 'Save Staff Password'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 function StaffEditorModal({
   token,
   initial,
@@ -459,10 +689,15 @@ function StaffEditorModal({
   onInvited?: (res: DispatchedResult) => Promise<void>
   onUpdated?: () => Promise<void>
 }) {
+  const isPrimaryOwner = initial?.username === 'superadmin@sabpadho.com'
+
   const [name, setName] = useState(initial?.name ?? '')
   const [email, setEmail] = useState(initial?.email ?? '')
-  const [username, setUsername] = useState(initial?.username ?? '')
-  const [usernameTouched, setUsernameTouched] = useState(Boolean(initial))
+  const [handle, setHandle] = useState(initial ? extractLocalHandle(initial.username) : '')
+  const [handleTouched, setHandleTouched] = useState(Boolean(initial))
+  const [customPassword, setCustomPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
+  const [mustChangePassword, setMustChangePassword] = useState(true)
   const [role, setRole] = useState<AdminRole>(initial?.role ?? 'curriculum_lead')
   const [permissions, setPermissions] = useState<string[]>(
     initial?.permissions.includes('*')
@@ -478,12 +713,16 @@ function StaffEditorModal({
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
+  const resolvedUsername = handle ? `${handle}@sabpadho.com` : ''
+
   function handleRoleChange(nextRole: AdminRole) {
+    if (isPrimaryOwner) return
     setRole(nextRole)
     setPermissions([...ROLE_DEFINITIONS[nextRole].defaultPermissions])
   }
 
   function togglePermission(perm: AdminPermission) {
+    if (isPrimaryOwner) return
     setPermissions((prev) =>
       prev.includes(perm) ? prev.filter((p) => p !== perm) : [...prev, perm],
     )
@@ -495,10 +734,19 @@ function StaffEditorModal({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+    if (!handle || handle.length < 2) {
+      setError('Please enter a valid @sabpadho.com username handle.')
+      return
+    }
+    if (!initial && customPassword && customPassword.length < 8) {
+      setError('Custom password must be at least 8 characters long.')
+      return
+    }
     setSaving(true)
     try {
       const finalExams = allExamsAccess ? ['*'] : allowedExams.length ? allowedExams : ['*']
       const finalPermissions = role === 'super_admin' ? ['*'] : permissions
+      const normalizedUsername = toSabPadhoUsername(handle)
 
       if (initial) {
         const res = await fetch(`/api/admin/staff/${encodeURIComponent(initial.username)}`, {
@@ -510,14 +758,15 @@ function StaffEditorModal({
           body: JSON.stringify({
             name: name.trim(),
             email: email.trim(),
-            role,
-            permissions: finalPermissions,
-            allowedExams: finalExams,
+            newUsername: !isPrimaryOwner ? normalizedUsername : undefined,
+            role: isPrimaryOwner ? 'super_admin' : role,
+            permissions: isPrimaryOwner ? ['*'] : finalPermissions,
+            allowedExams: isPrimaryOwner ? ['*'] : finalExams,
           }),
         })
         const json = await res.json()
         if (!res.ok) {
-          setError(json.error || 'Could not update account.')
+          setError(json.error || 'Could not update staff account.')
           return
         }
         if (onUpdated) await onUpdated()
@@ -531,7 +780,9 @@ function StaffEditorModal({
           body: JSON.stringify({
             name: name.trim(),
             email: email.trim(),
-            username: username.trim() || undefined,
+            username: normalizedUsername,
+            customPassword: customPassword || undefined,
+            mustChangePassword: customPassword ? mustChangePassword : true,
             role,
             permissions: finalPermissions,
             allowedExams: finalExams,
@@ -539,7 +790,7 @@ function StaffEditorModal({
         })
         const json = await res.json()
         if (!res.ok) {
-          setError(json.error || 'Could not create admin account.')
+          setError(json.error || 'Could not create staff account.')
           return
         }
         if (onInvited) await onInvited(json)
@@ -551,17 +802,17 @@ function StaffEditorModal({
 
   return (
     <Modal
-      title={initial ? `Edit RBAC · @${initial.username}` : 'Add Admin Account & Send Temp Password'}
+      title={initial ? `Edit Staff Account · ${initial.username}` : 'Add Staff Account (@sabpadho.com)'}
       subtitle={
         initial
-          ? 'Update role preset, granular module permissions, and allowed exam tracks.'
-          : 'Enter staff name & email. Their username and one-time temporary password will be sent immediately.'
+          ? 'Update profile details, @sabpadho.com login identity, role preset, and module permissions.'
+          : 'Provision a new @sabpadho.com administrator with either a custom password or an auto-dispatched temporary password.'
       }
       onClose={onClose}
       maxWidth="max-w-2xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-[13px] font-semibold">Full Name *</label>
             <input
@@ -580,32 +831,78 @@ function StaffEditorModal({
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value)
-                if (!usernameTouched) {
-                  setUsername(
-                    e.target.value
-                      .split('@')[0]
-                      .toLowerCase()
-                      .replace(/[^a-z0-9._-]/g, ''),
-                  )
+                if (!handleTouched) {
+                  setHandle(extractLocalHandle(e.target.value))
                 }
               }}
-              placeholder="rohan@sabpadho.in"
+              placeholder="rohan@sabpadho.com"
               className="field"
             />
           </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-[13px] font-semibold">Login Username</label>
-            <input
-              disabled={Boolean(initial)}
-              value={username}
-              onChange={(e) => {
-                setUsernameTouched(true)
-                setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))
-              }}
-              placeholder="rohan"
-              className="field font-mono"
-            />
+            <label className="mb-1 block text-[13px] font-semibold">
+              Staff Login Username (@sabpadho.com) *
+            </label>
+            <div className="flex items-center overflow-hidden rounded-xl border border-line bg-surface focus-within:border-brand">
+              <input
+                required
+                disabled={isPrimaryOwner}
+                value={handle}
+                onChange={(e) => {
+                  setHandleTouched(true)
+                  setHandle(extractLocalHandle(e.target.value))
+                }}
+                placeholder="username"
+                className="w-full min-w-0 bg-transparent px-3 py-2 font-mono text-[13.5px] text-ink outline-none"
+              />
+              <span className="shrink-0 border-l border-line bg-surface-2 px-3 py-2 font-mono text-[12.5px] text-muted">
+                @sabpadho.com
+              </span>
+            </div>
+            {resolvedUsername ? (
+              <p className="mt-1 text-[11.5px] text-muted">
+                Signs in as <code className="text-ink">{resolvedUsername}</code>
+              </p>
+            ) : null}
           </div>
+
+          {!initial ? (
+            <div>
+              <label className="mb-1 block text-[13px] font-semibold">
+                Initial Password (optional)
+              </label>
+              <div className="relative">
+                <input
+                  minLength={8}
+                  type={showPass ? 'text' : 'password'}
+                  value={customPassword}
+                  onChange={(e) => setCustomPassword(e.target.value)}
+                  placeholder="Leave blank to auto-generate temp password"
+                  className="field pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink"
+                >
+                  {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+              {customPassword ? (
+                <label className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-muted">
+                  <input
+                    type="checkbox"
+                    checked={mustChangePassword}
+                    onChange={(e) => setMustChangePassword(e.target.checked)}
+                  />
+                  Require password change on first login
+                </label>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div>
@@ -618,12 +915,13 @@ function StaffEditorModal({
                 <button
                   key={rKey}
                   type="button"
+                  disabled={isPrimaryOwner}
                   onClick={() => handleRoleChange(rKey)}
                   className={`rounded-xl border p-3 text-left transition ${
                     active
                       ? 'border-brand bg-brand-soft/50'
                       : 'border-line bg-surface hover:border-line-strong'
-                  }`}
+                  } ${isPrimaryOwner ? 'opacity-75' : ''}`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[13.5px] font-semibold text-ink">{def.label}</span>
@@ -650,7 +948,7 @@ function StaffEditorModal({
                 >
                   <input
                     type="checkbox"
-                    disabled={role === 'super_admin'}
+                    disabled={role === 'super_admin' || isPrimaryOwner}
                     checked={checked}
                     onChange={() => togglePermission(perm.id)}
                     className="mt-0.5"
@@ -665,44 +963,47 @@ function StaffEditorModal({
           </div>
         </div>
 
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <label className="text-[13px] font-semibold">Allowed Exam Scope</label>
-            <label className="inline-flex items-center gap-1.5 text-[12.5px] font-medium">
-              <input
-                type="checkbox"
-                checked={allExamsAccess}
-                onChange={(e) => setAllExamsAccess(e.target.checked)}
-              />
-              Access All Exams
-            </label>
-          </div>
-          {!allExamsAccess ? (
-            <div className="flex flex-wrap gap-1.5">
-              {exams.map((ex) => {
-                const active = allowedExams.includes(ex)
-                return (
-                  <button
-                    key={ex}
-                    type="button"
-                    onClick={() =>
-                      setAllowedExams((prev) =>
-                        prev.includes(ex) ? prev.filter((i) => i !== ex) : [...prev, ex],
-                      )
-                    }
-                    className={`rounded-lg border px-2.5 py-1 text-[12.5px] font-medium ${
-                      active
-                        ? 'border-brand bg-brand-soft text-brand-ink'
-                        : 'border-line text-muted'
-                    }`}
-                  >
-                    {ex}
-                  </button>
-                )
-              })}
+        {exams.length > 0 ? (
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="text-[13px] font-semibold">Allowed Exam Scope</label>
+              <label className="inline-flex items-center gap-1.5 text-[12.5px] font-medium">
+                <input
+                  type="checkbox"
+                  disabled={isPrimaryOwner}
+                  checked={allExamsAccess}
+                  onChange={(e) => setAllExamsAccess(e.target.checked)}
+                />
+                Access All Exams
+              </label>
             </div>
-          ) : null}
-        </div>
+            {!allExamsAccess ? (
+              <div className="flex flex-wrap gap-1.5">
+                {exams.map((ex) => {
+                  const active = allowedExams.includes(ex)
+                  return (
+                    <button
+                      key={ex}
+                      type="button"
+                      onClick={() =>
+                        setAllowedExams((prev) =>
+                          prev.includes(ex) ? prev.filter((i) => i !== ex) : [...prev, ex],
+                        )
+                      }
+                      className={`rounded-lg border px-2.5 py-1 text-[12.5px] font-medium ${
+                        active
+                          ? 'border-brand bg-brand-soft text-brand-ink'
+                          : 'border-line text-muted'
+                      }`}
+                    >
+                      {ex}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         {error ? (
           <div className="rounded-xl border border-negative/30 bg-negative-soft px-3.5 py-2.5 text-[13px] text-negative">
@@ -719,8 +1020,10 @@ function StaffEditorModal({
             {saving
               ? 'Saving…'
               : initial
-                ? 'Save RBAC Changes'
-                : 'Create & Send Temp Password'}
+                ? 'Save Account Changes'
+                : customPassword
+                  ? 'Create Staff Account'
+                  : 'Create & Dispatch Temp Password'}
           </button>
         </div>
       </form>

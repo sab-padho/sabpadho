@@ -103,13 +103,13 @@ function deriveDisplayName(rawName, username) {
 }
 
 function createAuthMiddleware() {
-  const state = loadState()
-
   return async (req, res, next) => {
     const url = req.url ? req.url.split('?')[0] : ''
     if (!url.startsWith('/api/auth/')) {
       return next()
     }
+
+    const state = loadState()
 
     try {
       if (req.method === 'GET' && url === '/api/auth/google-accounts') {
@@ -169,6 +169,7 @@ function createAuthMiddleware() {
             email: rawEmail,
             passwordHash: null,
             passwordSet: false,
+            status: 'Active',
             preferredExam,
             plan: 'Free plan',
             joined: now.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }),
@@ -177,6 +178,13 @@ function createAuthMiddleware() {
           }
           state.directory[username] = entry
           saveState(state)
+        }
+
+        if (entry.status === 'Suspended') {
+          return sendJson(res, 403, {
+            outcome: 'suspended',
+            error: 'This learner account has been suspended by an administrator.',
+          })
         }
 
         const existingSession = state.sessions[username]
@@ -238,6 +246,13 @@ function createAuthMiddleware() {
         const entry = state.directory[username]
         if (!entry) {
           return sendJson(res, 200, { outcome: 'invalid_credentials' })
+        }
+
+        if (entry.status === 'Suspended') {
+          return sendJson(res, 403, {
+            outcome: 'suspended',
+            error: 'This learner account has been suspended by an administrator.',
+          })
         }
 
         if (!entry.passwordSet || !entry.passwordHash) {

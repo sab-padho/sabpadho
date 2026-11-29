@@ -80,7 +80,10 @@ export function SubscriptionsRazorpayPage() {
     text: string
   } | null>(null)
 
-  const totalMembers = data.plans.reduce((s, p) => s + p.learners, 0) || 248
+  const totalMembers = Math.max(
+    data.learners.length,
+    data.plans.reduce((s, p) => s + p.learners, 0),
+  )
   const paidSubscribers = data.plans
     .filter((p) => p.price > 0)
     .reduce((s, p) => s + p.learners, 0)
@@ -91,7 +94,7 @@ export function SubscriptionsRazorpayPage() {
       return s + p.learners * p.price * m
     }, 0)
 
-  const webhookUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://sabpadho.in'}/api/payments/razorpay/webhook`
+  const webhookUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://sabpadho.com'}/api/payments/razorpay/webhook`
 
   async function handleSaveRazorpay(e: FormEvent) {
     e.preventDefault()
@@ -183,7 +186,7 @@ export function SubscriptionsRazorpayPage() {
             {number(paidSubscribers)}
           </strong>
           <p className="mt-1 text-[12.5px] text-muted">
-            {Math.round((paidSubscribers / totalMembers) * 100)}% paid conversion
+            {totalMembers > 0 ? Math.round((paidSubscribers / totalMembers) * 100) : 0}% paid conversion
           </p>
         </div>
         <div className="card p-5">
@@ -312,10 +315,12 @@ export function SubscriptionsRazorpayPage() {
               <div className="mt-5 border-t border-line pt-4">
                 <div className="mb-2 flex items-center justify-between text-[12.5px] text-muted">
                   <span>{number(plan.learners)} active learners</span>
-                  <span>{Math.round((plan.learners / totalMembers) * 100)}% share</span>
+                  <span>
+                    {totalMembers > 0 ? Math.round((plan.learners / totalMembers) * 100) : 0}% share
+                  </span>
                 </div>
                 <Progress
-                  value={Math.round((plan.learners / totalMembers) * 100)}
+                  value={totalMembers > 0 ? Math.round((plan.learners / totalMembers) * 100) : 0}
                   tone={plan.featured ? 'brand' : 'positive'}
                 />
                 <div className="mt-3 flex items-center justify-end gap-2">

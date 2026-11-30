@@ -7,7 +7,7 @@ import {
   Plus,
   Users,
 } from 'lucide-react'
-import { hasAdminPermission, ROLE_DEFINITIONS, type AdminPage } from '../rbac'
+import { hasAdminPermission, type AdminPage } from '../rbac'
 import { useAdmin } from '../store'
 import { Badge, Bars, PageHeader, Progress, Sparkline, formatDate, number, relativeTime } from '../ui'
 
@@ -75,7 +75,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (page: AdminPage) =>
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={ROLE_DEFINITIONS[admin.role]?.label ?? 'Staff'}
+        eyebrow="Overview"
         title="Dashboard"
         description="Content, learners and billing across the SabPadho platform."
         actions={

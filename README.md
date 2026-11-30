@@ -4,7 +4,7 @@ Sab padho, sab badho.
 
 SabPadho is a bilingual SSC CGL & CHSL preparation workspace: public chapter primers, short topic sprints with worked reasoning, timed mock papers, and a revision queue that gives every missed question a return date.
 
-This repository is the preview build — it runs entirely on sample data in the browser. There is no backend, account system or database in this phase.
+The learner portal is DB-driven: exams, subjects, chapters, notes, questions and mock papers come from Supabase (or the local platform API during development). There is no sample catalogue — an empty database renders empty states.
 
 ## Repository structure
 
@@ -64,7 +64,9 @@ Requires Node 20+.
 
 ## Data and persistence
 
-All content lives in `src/data` — subjects, questions, mock papers, the demo learner and generated chapter notes. Progress, saved questions, revision dates and preferences are kept in `localStorage` under `sabpadho-*` keys; **Preferences → Clear preview data** removes them (theme and language are kept).
+Catalogue content (exams, subjects, chapters, notes, questions, mock papers) is read from Supabase when `VITE_SUPABASE_URL` is set, and from the development platform API (`/api/platform/catalog`) otherwise. `apps/web/src/data` only defines types and empty builders; there is no seeded content.
+
+Learner progress, saved questions, revision dates and preferences are kept in `localStorage` under `sabpadho-*` keys and mirrored to Supabase tables when a learner is signed in; **Preferences → Clear local data** removes them (theme and language are kept).
 
 Bilingual content is stored per field (`{ en, hi }`). Option order is identical in both languages, so switching language cannot change which option is selected.
 
@@ -73,6 +75,24 @@ Bilingual content is stored per field (`{ en, hi }`). Option order is identical 
 Vite 8, React 19, TypeScript 7, React Router 7, Tailwind CSS 4 and lucide-react icons. No UI kit, no chart library, no state library.
 
 SabPadho is an independent study aid and is not affiliated with the Staff Selection Commission.
+
+## Deploy
+
+**Learner portal (Vercel).** `vercel.json` at the repository root pins the project to the Vite framework and builds `apps/web`:
+
+| Setting | Value |
+| --- | --- |
+| Framework preset | Vite — do not leave the project on the Next.js preset (it fails with `NEXT_NO_VERSION`) |
+| Install command | `npm ci --include=dev` |
+| Build command | `npm run web:build` |
+| Output directory | `apps/web/dist` |
+| Node.js | 22.x (`engines.node` in `package.json`) |
+
+Environment variables to set in the Vercel project: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SITE_URL`, `VITE_GOOGLE_CLIENT_ID` (see `.env.example`). Run the SQL migrations in `database/migrations/` against that Supabase project before the first deploy.
+
+**Admin portal.** The console is not a static site: every staff login and write goes through `/api/admin/*`, served by `packages/shared/server`. Deploy it wherever that Node process runs (same host as `npm run admin:dev`, or a small Node service), pointing `VITE_SUPABASE_*` at the same project. Serving it from Vercel requires a serverless implementation of that API — see the note in [apps/admin/README.md](apps/admin/README.md).
+
+**Database.** Apply `database/migrations/` in filename order; `20261129_010_remove_all_seed_mock_data.sql` clears the historical sample rows and is safe to re-run.
 
 ## Admin portal
 

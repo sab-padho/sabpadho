@@ -761,9 +761,6 @@ function AdminShell({
               <span className="font-display text-[17px] font-bold tracking-[-0.02em] text-ink">
                 Sab<span className="text-brand">Padho</span>
               </span>
-              <span className="rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-ink">
-                Admin
-              </span>
             </div>
           ) : (
             <AdminLogoMark size={28} />
@@ -794,9 +791,15 @@ function AdminShell({
               <PanelLeftOpen size={18} />
             </button>
           ) : (
-            <p className="px-1 text-[11.5px] leading-relaxed text-faint">
-              Staff access is logged. Changes apply to SabPadho immediately.
-            </p>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-[12px] font-bold text-white">
+                {admin.name.slice(0, 1).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-semibold text-ink">{admin.name}</p>
+                <p className="truncate text-[11.5px] text-muted">{roleDef.label}</p>
+              </div>
+            </div>
           )}
         </div>
       </aside>
@@ -817,9 +820,6 @@ function AdminShell({
                 <span className="font-display text-[17px] font-bold">
                   Sab<span className="text-brand">Padho</span>
                 </span>
-                <span className="rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-ink">
-                  Admin
-                </span>
               </div>
               <button
                 type="button"
@@ -831,6 +831,15 @@ function AdminShell({
               </button>
             </div>
             {renderNavList(true)}
+            <div className="flex items-center gap-2.5 border-t border-line p-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-[12px] font-bold text-white">
+                {admin.name.slice(0, 1).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-semibold text-ink">{admin.name}</p>
+                <p className="truncate text-[11.5px] text-muted">{roleDef.label}</p>
+              </div>
+            </div>
           </aside>
         </div>
       ) : null}
@@ -848,7 +857,6 @@ function AdminShell({
               <Menu size={18} />
             </button>
             <div className="hidden items-center gap-2 sm:flex">
-              <Badge tone={roleDef.tone}>{roleDef.label}</Badge>
               <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
                 <span className="h-1.5 w-1.5 rounded-full bg-positive" />
                 {syncing
@@ -891,6 +899,9 @@ function AdminShell({
                   <div className="border-b border-line px-3 py-2.5">
                     <p className="font-semibold text-ink">{admin.name}</p>
                     <p className="truncate font-mono text-[12px] text-ink-soft">{admin.username}</p>
+                    <p className="mt-1 inline-flex rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">
+                      {roleDef.label}
+                    </p>
                     {admin.email && admin.email !== admin.username ? (
                       <p className="mt-0.5 truncate text-[12px] text-muted">{admin.email}</p>
                     ) : null}

@@ -11,6 +11,13 @@ export function WeeklyActivityChart({
 }) {
   const { lang } = useLang()
   const copy = useCopy()
+  if (data.length === 0) {
+    return (
+      <div className={cn('grid h-[152px] place-items-center rounded-lg bg-surface-2/50', className)}>
+        <p className="px-4 text-center text-[12.5px] text-muted">{copy.progress.noActivityYet}</p>
+      </div>
+    )
+  }
   const max = Math.max(...data.map((d) => d.questions), 1)
   const ceiling = Math.max(10, Math.ceil((max * 1.2) / 10) * 10)
   const activeIndex = data.reduce(
@@ -143,6 +150,14 @@ export function AccuracyRing({
 }
 
 export function TrendChart({ data }: { data: Array<{ label: string; value: number }> }) {
+  const copy = useCopy()
+  if (data.length === 0) {
+    return (
+      <div className="grid h-[152px] place-items-center rounded-lg bg-surface-2/50">
+        <p className="px-4 text-center text-[12.5px] text-muted">{copy.progress.noActivityYet}</p>
+      </div>
+    )
+  }
   const width = 100
   const height = 40
   const min = Math.min(...data.map((d) => d.value)) - 6
@@ -230,7 +245,7 @@ export function SectionScoreBars({
   return (
     <ul className="space-y-3.5">
       {sections.map((section) => {
-        const value = Math.round((section.correct / section.total) * 100)
+        const value = section.total > 0 ? Math.round((section.correct / section.total) * 100) : 0
         return (
           <li key={section.name}>
             <div className="flex items-baseline justify-between gap-3 text-[14.5px]">

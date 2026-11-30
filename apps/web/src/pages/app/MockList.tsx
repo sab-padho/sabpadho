@@ -1,118 +1,162 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   Bell,
   CalendarDays,
   Check,
-  Clock,
   ClipboardList,
   Info,
+  Layers,
   Lock,
   Timer,
   Trophy,
 } from 'lucide-react'
-import { Badge, Button, ButtonLink, SectionLabel } from '../../components/ui'
+import { Badge, Button, ButtonLink, EmptyState, SectionLabel, Segmented } from '../../components/ui'
 import { paperMarks, paperQuestionCount, type MockKind, type MockPaper } from '../../data/mocks'
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
-import { loadResult } from '../../lib/attempt'
-import { useToast } from '../../lib/toast'
+import { loadResult, scoreSnapshot, useLearnerActivity } from '../../lib/attempt'
 import { usePageTitle } from '../../lib/hooks'
+import { useToast } from '../../lib/toast'
 import { useLang } from '../../lib/lang'
 import { useCopy, localDate, mockKindLabel } from '../../lib/ui-copy'
-import { cn } from '../../lib/utils'
+
+type Filter = 'all' | MockKind
 
 export function MockList() {
+  const { lang } = useLang()
   const copy = useCopy()
   usePageTitle(copy.mock.label)
-  const { partitionMocksByExam } = useCatalog()
+  const { partitionMocksByExam, questionById } = useCatalog()
   const { preferredExam } = useAuth()
   const { notify } = useToast()
+  const activity = useLearnerActivity()
+  const [filter, setFilter] = useState<Filter>('all')
 
-  const filterOptions: Array<{ value: 'All' | MockKind; label: string }> = [
-    { value: 'All', label: copy.mock.all },
-    { value: 'Full length', label: copy.mock.fullLength },
-    { value: 'Mini', label: copy.mock.mini },
-    { value: 'Sectional', label: copy.mock.sectional },
-  ]
-  const [filter, setFilter] = useState<'All' | MockKind>('All')
+  const { preferred: preferredMocks, other: otherMocks } = partitionMocksByExam(preferredExam)
 
-  const { preferred: preferredPapers } = partitionMocksByExam(preferredExam)
+  const visiblePreferred = preferredMocks.filter((paper) =>
+    filter === 'all' ? true : paper.kind === filter,
+  )
+  const visibleOther = otherMocks.filter((paper) =>
+    filter === 'all' ? true : paper.kind === filter,
+  )
 
-  const visible =
-    filter === 'All'
-      ? preferredPapers
-      : preferredPapers.filter((paper) => paper.kind === filter)
-
-  const completed = preferredPapers.filter((paper) => paper.status === 'completed').length
-  const liveResults = preferredPapers.filter((paper) => loadResult(paper.id)).length
+  const recordStats = useMemo(() => {
+    const count = activity.mockResults.length
+    if (count === 0) {
+      return {
+        attempted: '0',
+        bestScore: '—',
+        avgAccuracy: '—',
+        avgMinutes: '—',
+      }
+    }
+    let best = -Infinity
+    let bestMax = 0
+    let accSum = 0
+    let secSum = 0
+    for (const { paper, snapshot } of activity.mockResults) {
+      const scored = scoreSnapshot(paper, snapshot, questionById)
+      if (scored.score > best) {
+        best = scored.score
+        bestMax = scored.maxScore
+      }
+      accSum += scored.accuracy
+      secSum += snapshot.timeUsedSeconds
+    }
+    const avgAcc = Math.round(accSum / count)
+    const avgMin = Math.max(1, Math.round(secSum / count / 60))
+    return {
+      attempted: String(count),
+      bestScore: `${best} / ${bestMax}`,
+      avgAccuracy: `${avgAcc}%`,
+      avgMinutes: `${avgMin} min`,
+    }
+  }, [activity.mockResults, questionById])
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <SectionLabel>{copy.mock.label}</SectionLabel>
-            <Badge tone="brand">{preferredExam}</Badge>
-          </div>
+          <SectionLabel>
+            {copy.mock.label}
+            {preferredExam ? ` · ${preferredExam}` : ''}
+          </SectionLabel>
           <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
-            {preferredExam} · {copy.mock.title}
+            {copy.mock.title}
           </h1>
           <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
             {copy.mock.intro}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="neutral">
-            <Clock size={11} /> {copy.mock.fullSubmitted(completed + liveResults)}
-          </Badge>
-          <Badge tone="brand">
-            <Trophy size={11} /> {copy.mock.best}
-          </Badge>
+          {preferredExam ? <Badge tone="brand">{preferredExam}</Badge> : null}
+          {activity.mockResults.length > 0 ? (
+            <Badge tone="positive">{recordStats.bestScore}</Badge>
+          ) : null}
         </div>
       </header>
 
-      <div className="flex flex-wrap gap-1.5">
-        {filterOptions.map((item) => (
-          <button
-            key={item.value}
-            type="button"
-            onClick={() => setFilter(item.value)}
-            aria-pressed={filter === item.value}
-            className={cn(
-              'rounded-lg border px-3 py-1.5 text-[13.5px] font-medium transition',
-              filter === item.value
-                ? 'border-brand/30 bg-brand-soft text-brand-ink'
-                : 'border-line bg-surface text-muted hover:text-ink',
-            )}
-          >
-            {item.label}
-            <span className="ml-1.5 text-[11.5px] opacity-70">
-              {item.value === 'All'
-                ? preferredPapers.length
-                : preferredPapers.filter((paper) => paper.kind === item.value).length}
-            </span>
-          </button>
-        ))}
-      </div>
+      <Segmented
+        ariaLabel="Filter mock papers"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: 'all', label: copy.mock.all },
+          { value: 'Full length', label: copy.mock.fullLength },
+          { value: 'Mini', label: copy.mock.mini },
+          { value: 'Sectional', label: copy.mock.sectional },
+        ]}
+      />
 
-      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr] xl:items-start">
-        <div className="space-y-4">
-          <ul className="space-y-3">
-            {visible.map((paper) => (
-              <MockCard key={paper.id} paper={paper} notify={notify} />
-            ))}
-          </ul>
+      <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr] xl:items-start">
+        <div className="space-y-6">
+          {visiblePreferred.length > 0 ? (
+            <ul className="space-y-3">
+              {visiblePreferred.map((paper) => (
+                <MockCard key={paper.id} paper={paper} notify={notify} />
+              ))}
+            </ul>
+          ) : visibleOther.length === 0 ? (
+            <div className="card">
+              <EmptyState
+                icon={<ClipboardList size={18} />}
+                title={
+                  lang === 'hi' ? 'अभी कोई मॉक पेपर प्रकाशित नहीं है' : 'No mock papers published yet'
+                }
+                body={
+                  lang === 'hi'
+                    ? 'एडमिन पोर्टल से मॉक टेस्ट प्रकाशित होते ही वे यहाँ अभ्यास के लिए उपलब्ध हो जाएँगे।'
+                    : 'Mock tests published in the Admin Portal will automatically appear here.'
+                }
+              />
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-line bg-surface/50 p-5 text-center text-[13.5px] text-muted">
+              {lang === 'hi'
+                ? `${preferredExam} के लिए इस फ़िल्टर में कोई पेपर नहीं है।`
+                : `No ${filter.toLowerCase()} papers found for ${preferredExam}.`}
+            </div>
+          )}
 
-          {visible.length === 0 ? (
-            <div className="card p-6 text-center">
-              <p className="text-[15.5px] font-medium text-ink">
-                No {filter.toLowerCase()} papers yet for {preferredExam}.
-              </p>
-              <p className="mt-1 text-[13.5px] text-muted">
-                Try selecting the “All” filter above.
-              </p>
+          {visibleOther.length > 0 ? (
+            <div className="border-t border-line pt-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-[0.08em] text-muted">
+                  <Layers size={13} />
+                  {lang === 'hi' ? 'अन्य परीक्षा मॉक सेट' : 'Other exam mock sets'}
+                </p>
+                <Link to="/app/settings" className="text-[12px] text-brand-ink hover:underline">
+                  {lang === 'hi' ? 'परीक्षा बदलें' : 'Switch preferred exam'}
+                </Link>
+              </div>
+              <ul className="space-y-3">
+                {visibleOther.map((paper) => (
+                  <MockCard key={paper.id} paper={paper} notify={notify} showExamBadge />
+                ))}
+              </ul>
             </div>
           ) : null}
         </div>
@@ -120,18 +164,18 @@ export function MockList() {
         <aside className="space-y-3">
           <div className="card p-4">
             <p className="label">{copy.mock.record}</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-3">
               {[
-                { label: copy.mock.papersAttempted, value: '2' },
-                { label: copy.mock.bestScore, value: '133.5' },
-                { label: copy.mock.avgAccuracy, value: '73%' },
-                { label: copy.mock.timePaper, value: '54 min' },
-              ].map((item) => (
-                <div key={item.label} className="rounded-lg border border-line bg-surface-2/50 px-2.5 py-2">
-                  <p className="num font-display text-[17.5px] font-semibold leading-none">
-                    {item.value}
+                { label: copy.mock.papersAttempted, value: recordStats.attempted },
+                { label: copy.mock.bestScore, value: recordStats.bestScore },
+                { label: copy.mock.avgAccuracy, value: recordStats.avgAccuracy },
+                { label: copy.mock.timePaper, value: recordStats.avgMinutes },
+              ].map((stat) => (
+                <div key={stat.label}>
+                  <p className="text-[11.5px] text-muted">{stat.label}</p>
+                  <p className="num mt-0.5 font-display text-[19.5px] font-semibold leading-none">
+                    {stat.value}
                   </p>
-                  <p className="mt-1 text-[11.5px] leading-tight text-muted">{item.label}</p>
                 </div>
               ))}
             </div>
@@ -201,17 +245,13 @@ function MockCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            {showExamBadge ? <Badge tone="brand">{paper.exam}</Badge> : null}
+            {showExamBadge && paper.exam ? <Badge tone="brand">{paper.exam}</Badge> : null}
             <Badge tone={paper.kind === 'Full length' ? 'brand' : 'neutral'}>
               {mockKindLabel(lang, paper.kind)}
             </Badge>
-            {isCompleted ? (
+            {result || isCompleted ? (
               <Badge tone="positive">
-                <Check size={10} /> {copy.mock.submitted}
-              </Badge>
-            ) : result ? (
-              <Badge tone="positive">
-                <Check size={10} /> {copy.mock.attempted}
+                <Check size={10} /> {result ? copy.mock.attempted : copy.mock.submitted}
               </Badge>
             ) : isScheduled ? (
               <Badge tone="gold">{copy.mock.scheduled}</Badge>
@@ -235,7 +275,7 @@ function MockCard({
           >
             <Bell size={13} /> {copy.mock.remindMe}
           </Button>
-        ) : result || isCompleted ? (
+        ) : result ? (
           <ButtonLink to={`/app/mocks/${paper.id}/result`} size="sm" variant="secondary">
             {copy.mock.viewResult} <ArrowRight size={13} />
           </ButtonLink>

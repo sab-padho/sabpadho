@@ -8,73 +8,83 @@ import {
   type ReactNode,
 } from 'react'
 import { isSupabaseConfigured, supabase } from './supabase'
+import type { Chapter, Subject, SubjectId } from '../data/subjects'
+import type { Difficulty, Question } from '../data/question-types'
+import type { MockKind, MockPaper, MockSection, MockStatus } from '../data/mocks'
 import {
-  subjects as seedSubjects,
-  type Chapter,
-  type Subject,
-  type SubjectId,
-} from '../data/subjects'
-import { questionBank as seedQuestions } from '../data/questions'
-import type { Question, Difficulty } from '../data/question-types'
-import { mockPapers as seedMocks, type MockPaper, type MockKind, type MockStatus } from '../data/mocks'
-import {
-  EXAM_OPTIONS,
   SHARED_EXAMS_KEY,
   getExamConfig,
-  isValidExam,
   readRuntimeExams,
   type ExamConfig,
   type ExamId,
 } from '../data/exams'
 
+export const SHARED_QUESTIONS_KEY = 'sabpadho-platform-questions-v1'
+export const SHARED_NOTES_KEY = 'sabpadho-platform-notes-v1'
+
 export type ChapterNote = {
   id: string
   subjectId: SubjectId
   chapterId: string
-  exams: ExamId[]
+  exams?: ExamId[]
   title: string
-  titleHi?: string
+  titleHi: string
   summary: string
-  summaryHi?: string
+  summaryHi: string
   keyPoints: string[]
-  keyPointsHi?: string[]
-  formulas?: Array<{ label: string; expr: string }>
+  keyPointsHi: string[]
+  formulas: Array<{ label: string; expr: string }>
   isFree?: boolean
   sourceFile?: string
 }
 
-export const SHARED_QUESTIONS_KEY = 'sabpadho-shared-questions-v1'
-export const SHARED_NOTES_KEY = 'sabpadho-shared-notes-v1'
+export type RazorpayPublicConfig = {
+  enabled: boolean
+  mode: 'test' | 'live'
+  keyId: string
+  currency: string
+  brandName: string
+  checkoutDescription: string
+  themeColor: string
+  supportEmail: string
+}
 
 type CatalogValue = {
+  loading: boolean
+  isLiveDb: boolean
   exams: ExamConfig[]
-  getExam: (examId?: string | null) => ExamConfig
+  getExam: (examId: ExamId) => ExamConfig
   subjects: Subject[]
+  subjectById: Record<SubjectId, Subject>
   allChapters: Chapter[]
   questions: Question[]
-  mockPapers: MockPaper[]
   chapterNotes: ChapterNote[]
-  loading: boolean
-  liveFromSupabase: boolean
-  refresh: () => Promise<void>
+  notesForChapter: (chapterId: string) => ChapterNote[]
+  mockPapers: MockPaper[]
+  razorpayConfig: RazorpayPublicConfig | null
   findSubject: (slug: string) => Subject | undefined
-  findChapter: (subjectSlug: string, chapterSlug: string) => { subject: Subject; chapter: Chapter } | undefined
+  findChapter: (
+    subjectSlug: string,
+    chapterSlug: string,
+  ) => { subject: Subject; chapter: Chapter } | undefined
   chapterById: (id: string) => Chapter | undefined
-  subjectById: Record<SubjectId, Subject>
   questionsForChapter: (chapterId: string) => Question[]
   questionsForSubject: (subjectId: SubjectId) => Question[]
   questionById: (id: string) => Question | undefined
-  notesForChapter: (chapterId: string) => ChapterNote[]
   getMock: (id: string) => MockPaper | undefined
+  subjectsForExam: (exam: ExamId) => Subject[]
+  mocksForExam: (exam: ExamId) => MockPaper[]
+  partitionSubjectsByExam: (exam: ExamId) => { preferred: Subject[]; other: Subject[] }
+  partitionMocksByExam: (exam: ExamId) => { preferred: MockPaper[]; other: MockPaper[] }
   isPlayableMock: (id: string) => boolean
   isChapterFree: (chapter: Chapter) => boolean
-  partitionSubjectsByExam: (exam: ExamId) => { preferred: Subject[]; others: Subject[] }
-  partitionMocksByExam: (exam: ExamId) => { preferred: MockPaper[]; others: MockPaper[] }
+  refresh: () => Promise<void>
 }
 
 const CatalogContext = createContext<CatalogValue | null>(null)
 
 function readSharedQuestions(): Question[] {
+  if (typeof window === 'undefined') return []
   try {
     const raw = localStorage.getItem(SHARED_QUESTIONS_KEY)
     if (!raw) return []
@@ -85,97 +95,85 @@ function readSharedQuestions(): Question[] {
   }
 }
 
-function coerceString(val: unknown, fallback = ''): string {
-  if (typeof val === 'string') return val
-  if (val && typeof val === 'object' && 'en' in val && typeof (val as { en: unknown }).en === 'string') {
-    return (val as { en: string }).en
-  }
-  return fallback
-}
-
-function coerceStringHi(val: unknown, fallback = ''): string {
-  if (typeof val === 'string') return val
-  if (val && typeof val === 'object' && 'hi' in val && typeof (val as { hi: unknown }).hi === 'string') {
-    return (val as { hi: string }).hi
-  }
-  return fallback
-}
-
 function readSharedNotes(): ChapterNote[] {
+  if (typeof window === 'undefined') return []
   try {
     const raw = localStorage.getItem(SHARED_NOTES_KEY)
     if (!raw) return []
-    const parsed = JSON.parse(raw) as Array<Record<string, unknown>>
-    if (!Array.isArray(parsed)) return []
-    return parsed.map((n, idx) => ({
-      id: String(n.id || `note-${idx}`),
-      subjectId: String(n.subjectId || 'maths'),
-      chapterId: String(n.chapterId || ''),
-      exams: Array.isArray(n.exams) ? n.exams.filter(isValidExam) : ['SSC CGL'],
-      title: coerceString(n.title ?? n.titleEn, 'Study Notes'),
-      titleHi: coerceStringHi(n.title ?? n.titleHi, coerceString(n.titleHi)),
-      summary: coerceString(n.summary ?? n.content ?? n.contentEn),
-      summaryHi: coerceStringHi(n.content ?? n.summaryHi, coerceString(n.contentHi)),
-      keyPoints: Array.isArray(n.keyPoints)
-        ? n.keyPoints.map(String)
-        : Array.isArray(n.keyPointsEn)
-          ? n.keyPointsEn.map(String)
-          : [],
-      keyPointsHi: Array.isArray(n.keyPointsHi) ? n.keyPointsHi.map(String) : undefined,
-      formulas: Array.isArray(n.formulas)
-        ? (n.formulas as Array<{ label: string; expr: string }>)
-        : undefined,
-      isFree: typeof n.isFree === 'boolean' ? n.isFree : true,
-      sourceFile: typeof n.sourceFile === 'string' ? n.sourceFile : undefined,
-    }))
+    const parsed = JSON.parse(raw) as ChapterNote[]
+    return Array.isArray(parsed) ? parsed : []
   } catch {
     return []
   }
 }
 
 export function CatalogProvider({ children }: { children: ReactNode }) {
-  const [exams, setExams] = useState<ExamConfig[]>(readRuntimeExams)
-  const [subjects, setSubjects] = useState<Subject[]>(seedSubjects)
-  const [questions, setQuestions] = useState<Question[]>(() => {
-    const shared = readSharedQuestions()
-    const existingIds = new Set(shared.map((item) => item.id))
-    return [...shared, ...seedQuestions.filter((item) => !existingIds.has(item.id))]
-  })
-  const [mockPapers, setMockPapers] = useState<MockPaper[]>(seedMocks)
-  const [chapterNotes, setChapterNotes] = useState<ChapterNote[]>(readSharedNotes)
-  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured)
-  const [liveFromSupabase, setLiveFromSupabase] = useState<boolean>(false)
+  const [loading, setLoading] = useState<boolean>(true)
+  const [isLiveDb, setIsLiveDb] = useState(false)
+  const [exams, setExams] = useState<ExamConfig[]>(() => readRuntimeExams())
+  const [subjects, setSubjects] = useState<Subject[]>([])
+  const [questions, setQuestions] = useState<Question[]>(() => readSharedQuestions())
+  const [chapterNotes, setChapterNotes] = useState<ChapterNote[]>(() => readSharedNotes())
+  const [mockPapers, setMockPapers] = useState<MockPaper[]>([])
+  const [razorpayConfig, setRazorpayConfig] = useState<RazorpayPublicConfig | null>(null)
 
   const refresh = useCallback(async () => {
-    const sharedQs = readSharedQuestions()
-    const sharedNotes = readSharedNotes()
-    let platformSynced = false
+    // 1. Sync from local/server platform API first when available
+    if (!isSupabaseConfigured || !supabase) {
+      try {
+        const res = await fetch('/api/platform/catalog')
+        if (res.ok) {
+          const payload = (await res.json()) as {
+            hydrated?: boolean
+            exams?: Array<Record<string, unknown>>
+            subjects?: Array<Record<string, unknown>>
+            questions?: Array<Record<string, unknown>>
+            notes?: Array<Record<string, unknown>>
+            mocks?: Array<Record<string, unknown>>
+            razorpay?: RazorpayPublicConfig
+          }
+          if (payload.razorpay) {
+            setRazorpayConfig(payload.razorpay)
+          }
 
-    // 1. Live sync from Platform Backend API (/api/platform/catalog shared with Admin Portal)
-    try {
-      const res = await fetch('/api/platform/catalog', { cache: 'no-store' })
-      if (res.ok) {
-        const payload = await res.json()
-        if (payload && payload.hydrated) {
-          platformSynced = true
-
-          if (Array.isArray(payload.exams) && payload.exams.length > 0) {
-            const mappedExams: ExamConfig[] = payload.exams.map((e: Record<string, unknown>) => ({
-              id: String(e.id),
-              label: String(e.label || e.id),
-              shortLabel: String(e.shortLabel || e.id),
-              tagline: String(e.tagline || ''),
-              taglineHi: String(e.taglineHi || e.tagline || ''),
-              targetDisplay: String(e.targetDisplay || e.id),
-              targetDate: String(e.targetDate || '2027'),
-              daysToExam: Number(e.daysToExam) || 90,
-              subjects: Array.isArray(e.subjects) ? e.subjects.map(String) : ['maths', 'reasoning'],
-              questionsCount: Number(e.questionsCount) || 100,
-              durationMinutes: Number(e.durationMinutes) || 60,
-              sectionsCount: Number(e.sectionsCount) || 4,
-              positiveMarks: Number(e.positiveMarks ?? 2),
-              negativeMarks: Number(e.negativeMarks ?? 0.5),
-              status: 'Published',
+          if (Array.isArray(payload.exams)) {
+            const mappedExams: ExamConfig[] = payload.exams.map((row) => ({
+              id: String(row.id) as ExamId,
+              label: String(row.label ?? row.id),
+              shortLabel: String(row.shortLabel ?? row.label ?? row.id),
+              tagline: String(row.tagline ?? row.taglineEn ?? ''),
+              taglineHi: String(row.taglineHi ?? row.tagline ?? ''),
+              targetDisplay: String(row.targetDisplay ?? row.label ?? row.id),
+              targetDate: String(row.targetDate ?? ''),
+              daysToExam: Number(row.daysToExam ?? 0),
+              subjects: Array.isArray(row.subjects) ? (row.subjects as SubjectId[]) : [],
+              paperPattern: {
+                questionsCount: Number(
+                  (row.paperPattern as Record<string, unknown> | undefined)?.questionsCount ??
+                    row.questionsCount ??
+                    0,
+                ),
+                durationMinutes: Number(
+                  (row.paperPattern as Record<string, unknown> | undefined)?.durationMinutes ??
+                    row.durationMinutes ??
+                    0,
+                ),
+                sectionsCount: Number(
+                  (row.paperPattern as Record<string, unknown> | undefined)?.sectionsCount ??
+                    row.sectionsCount ??
+                    0,
+                ),
+                positiveMarks: Number(
+                  (row.paperPattern as Record<string, unknown> | undefined)?.positiveMarks ??
+                    row.positiveMarks ??
+                    2,
+                ),
+                negativeMarks: Number(
+                  (row.paperPattern as Record<string, unknown> | undefined)?.negativeMarks ??
+                    row.negativeMarks ??
+                    0.5,
+                ),
+              },
             }))
             setExams(mappedExams)
             try {
@@ -185,51 +183,43 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
             }
           }
 
-          if (Array.isArray(payload.subjects) && payload.subjects.length > 0) {
-            const mappedSubjects: Subject[] = payload.subjects.map((s: Record<string, unknown>) => {
-              const id = String(s.id)
-              const fallback = seedSubjects.find((item) => item.id === id)
-              const rawChapters = Array.isArray(s.chapters) ? s.chapters : []
-              const chapters: Chapter[] = rawChapters.map((c: Record<string, unknown>) => {
-                const cid = String(c.id)
-                const fallbackCh = fallback?.chapters.find((fc) => fc.id === cid)
-                return {
-                  id: cid,
-                  subjectId: id,
-                  slug: String(c.slug || cid.replace(`${id}-`, '')),
-                  title: {
-                    en: String(c.titleEn || c.title || fallbackCh?.title.en || cid),
-                    hi: String(c.titleHi || c.titleEn || c.title || fallbackCh?.title.hi || cid),
-                  },
-                  blurb: String(c.blurb || fallbackCh?.blurb || 'Structured concepts, shortcuts, and exam-pattern questions.'),
-                  outline:
-                    Array.isArray(c.outline) && c.outline.length > 0
-                      ? c.outline.map(String)
-                      : fallbackCh?.outline ?? ['Core fundamentals & definitions', 'Standard exam traps & speed shortcuts', 'Worked previous-year archetypes'],
-                  attempts: typeof c.attempts === 'number' ? c.attempts : (fallbackCh?.attempts ?? null),
-                  accuracy: typeof c.accuracy === 'number' ? c.accuracy : (fallbackCh?.accuracy ?? null),
-                  minutes: Number(c.minutes) || fallbackCh?.minutes || 12,
-                  isFree: typeof c.isFree === 'boolean' ? c.isFree : Boolean(fallbackCh?.isFree),
-                  exams: Array.isArray(c.exams) ? c.exams.filter(isValidExam) : fallbackCh?.exams,
-                  notesMarkdown: typeof c.notesMarkdown === 'string' ? c.notesMarkdown : fallbackCh?.notesMarkdown,
-                }
-              })
+          if (Array.isArray(payload.subjects)) {
+            const mappedSubjects: Subject[] = payload.subjects.map((sub) => {
+              const id = String(sub.id) as SubjectId
+              const rawChapters = Array.isArray(sub.chapters)
+                ? (sub.chapters as Array<Record<string, unknown>>)
+                : []
               return {
                 id,
-                slug: String(s.slug || fallback?.slug || id),
+                slug: String(sub.slug ?? id),
                 name: {
-                  en: String(s.name || s.nameEn || fallback?.name.en || id),
-                  hi: String(s.nameHi || s.name || fallback?.name.hi || id),
+                  en: String(sub.name ?? id),
+                  hi: String(sub.nameHi ?? sub.name ?? id),
                 },
-                short: String(s.short || fallback?.short || s.name || id),
-                code: String(s.code || fallback?.code || id.slice(0, 2).toUpperCase()),
-                tint: ((s.tint as Subject['tint']) || fallback?.tint || 'violet'),
-                tagline: String(s.tagline || fallback?.tagline || `${s.name} preparation`),
-                description: String(s.description || fallback?.description || ''),
-                chapters,
-                accuracy: Number(s.accuracy) || fallback?.accuracy || 72,
-                paperSection: String(s.section || s.paperSection || fallback?.paperSection || s.name),
-                exams: Array.isArray(s.exams) ? s.exams.filter(isValidExam) : fallback?.exams,
+                short: String(sub.short ?? sub.name ?? id),
+                code: String(sub.code ?? String(id).slice(0, 2).toUpperCase()),
+                tint: ((sub.tint as Subject['tint']) ?? 'violet'),
+                tagline: String(sub.tagline ?? ''),
+                description: String(sub.description ?? ''),
+                paperSection: String(sub.paperSection ?? sub.name ?? id),
+                accuracy: 0,
+                exams: Array.isArray(sub.exams) ? (sub.exams as ExamId[]) : [],
+                chapters: rawChapters.map((ch) => ({
+                  id: String(ch.id),
+                  subjectId: id,
+                  slug: String(ch.slug ?? ch.id),
+                  title: {
+                    en: String(ch.title ?? ch.id),
+                    hi: String(ch.titleHi ?? ch.title ?? ch.id),
+                  },
+                  blurb: String(ch.blurb ?? ''),
+                  outline: Array.isArray(ch.outline) ? (ch.outline as string[]) : [],
+                  minutes: Number(ch.minutes ?? 10),
+                  attempts: 0,
+                  accuracy: undefined,
+                  exams: Array.isArray(ch.exams) ? (ch.exams as ExamId[]) : [],
+                  isFree: Boolean(ch.isFree),
+                })),
               }
             })
             setSubjects(mappedSubjects)
@@ -237,278 +227,284 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
           if (Array.isArray(payload.questions)) {
             const apiQuestions: Question[] = payload.questions
-              .filter((q: Record<string, unknown>) => Array.isArray(q.optionsEn) && q.optionsEn.length >= 2)
-              .map((q: Record<string, unknown>) => {
-                const optsEn = (q.optionsEn as unknown[]).map(String)
-                const optsHi =
-                  Array.isArray(q.optionsHi) && q.optionsHi.length === optsEn.length
-                    ? q.optionsHi.map(String)
-                    : optsEn
-                return {
-                  id: String(q.id),
-                  subjectId: String(q.subjectId || 'maths'),
-                  chapterId: String(q.chapterId || 'maths-percentages'),
-                  difficulty: ((q.difficulty as Difficulty) || 'Medium'),
-                  prompt: {
-                    en: String(q.prompt || q.promptEn || ''),
-                    hi: String(q.promptHi || q.prompt || q.promptEn || ''),
-                  },
-                  options: { en: optsEn, hi: optsHi },
-                  correct: Number(q.correct ?? 0),
-                  explanation: {
-                    en: String(q.explanationEn || 'Verified solution.'),
-                    hi: String(q.explanationHi || q.explanationEn || 'सत्यापित समाधान।'),
-                  },
-                  exams: Array.isArray(q.exams) ? q.exams.filter(isValidExam) : undefined,
-                }
-              })
-            const apiIds = new Set(apiQuestions.map((q) => q.id))
-            setQuestions([...apiQuestions, ...seedQuestions.filter((q) => !apiIds.has(q.id))])
+              .filter((q) => q && q.chapterId)
+              .map((q) => ({
+                id: String(q.id),
+                subjectId: String(q.subjectId) as SubjectId,
+                chapterId: String(q.chapterId),
+                difficulty: (q.difficulty as Difficulty) ?? 'Medium',
+                exams: Array.isArray(q.exams) ? (q.exams as ExamId[]) : undefined,
+                prompt: {
+                  en: String(q.prompt ?? q.promptEn ?? ''),
+                  hi: String(q.promptHi ?? q.prompt ?? ''),
+                },
+                options: {
+                  en: Array.isArray(q.optionsEn) ? (q.optionsEn as string[]) : [],
+                  hi: Array.isArray(q.optionsHi)
+                    ? (q.optionsHi as string[])
+                    : Array.isArray(q.optionsEn)
+                      ? (q.optionsEn as string[])
+                      : [],
+                },
+                correct: Number(q.correct ?? 0),
+                explanation: {
+                  en: String(q.explanationEn ?? ''),
+                  hi: String(q.explanationHi ?? q.explanationEn ?? ''),
+                },
+              }))
+            setQuestions(apiQuestions)
+            try {
+              localStorage.setItem(SHARED_QUESTIONS_KEY, JSON.stringify(apiQuestions))
+            } catch {
+              /* ignore */
+            }
           }
 
           if (Array.isArray(payload.notes)) {
-            const apiNotes: ChapterNote[] = payload.notes.map((n: Record<string, unknown>) => ({
+            const apiNotes: ChapterNote[] = payload.notes.map((n) => ({
               id: String(n.id),
-              subjectId: String(n.subjectId || 'maths'),
-              chapterId: String(n.chapterId || ''),
-              exams: Array.isArray(n.exams) ? n.exams.filter(isValidExam) : ['SSC CGL'],
-              title: String(n.titleEn || n.title || 'Chapter Notes'),
-              titleHi: String(n.titleHi || n.titleEn || n.title || ''),
-              summary: String(n.contentEn || n.summary || ''),
-              summaryHi: String(n.contentHi || n.contentEn || n.summary || ''),
-              keyPoints: Array.isArray(n.keyPointsEn)
-                ? n.keyPointsEn.map(String)
-                : Array.isArray(n.keyPoints)
-                  ? n.keyPoints.map(String)
-                  : [],
-              keyPointsHi: Array.isArray(n.keyPointsHi) ? n.keyPointsHi.map(String) : undefined,
+              subjectId: String(n.subjectId) as SubjectId,
+              chapterId: String(n.chapterId),
+              exams: Array.isArray(n.exams) ? (n.exams as ExamId[]) : [],
+              title: String(n.titleEn ?? n.title ?? ''),
+              titleHi: String(n.titleHi ?? n.titleEn ?? ''),
+              summary: String(n.contentEn ?? n.summary ?? ''),
+              summaryHi: String(n.contentHi ?? n.contentEn ?? ''),
+              keyPoints: Array.isArray(n.keyPointsEn) ? (n.keyPointsEn as string[]) : [],
+              keyPointsHi: Array.isArray(n.keyPointsHi) ? (n.keyPointsHi as string[]) : [],
               formulas: Array.isArray(n.formulas)
                 ? (n.formulas as Array<{ label: string; expr: string }>)
-                : undefined,
-              isFree: typeof n.isFree === 'boolean' ? n.isFree : true,
-              sourceFile: typeof n.sourceFilename === 'string' ? n.sourceFilename : undefined,
+                : [],
+              isFree: Boolean(n.isFree),
+              sourceFile: n.sourceFilename ? String(n.sourceFilename) : undefined,
             }))
             setChapterNotes(apiNotes)
+            try {
+              localStorage.setItem(SHARED_NOTES_KEY, JSON.stringify(apiNotes))
+            } catch {
+              /* ignore */
+            }
           }
 
-          if (Array.isArray(payload.mocks) && payload.mocks.length > 0) {
-            const apiMocks: MockPaper[] = payload.mocks.map((m: Record<string, unknown>) => {
-              const id = String(m.id)
-              const fallbackMock = seedMocks.find((sm) => sm.id === id)
-              const rawSections = Array.isArray(m.sectionDetails) ? m.sectionDetails : fallbackMock?.sections
-              return {
-                id,
-                title: String(m.title),
-                exam: isValidExam(m.exam) ? m.exam : (fallbackMock?.exam ?? 'SSC CGL'),
-                kind: ((m.kind as MockKind) || fallbackMock?.kind || 'Full length'),
-                status: ((m.learnerStatus as MockStatus) || fallbackMock?.status || 'available'),
-                durationMinutes: Number(m.minutes || m.durationMinutes || fallbackMock?.durationMinutes || 60),
-                sections:
-                  rawSections && rawSections.length > 0
-                    ? rawSections
-                    : [
-                        {
-                          id: 'general',
-                          name: 'Combined Paper',
-                          subjectIds: ['maths', 'reasoning'],
-                          questionIds: [],
-                          patternQuestions: Number(m.questions || 100),
-                        },
-                      ],
-                description: String(
-                  m.descriptionEn ||
-                    fallbackMock?.description ||
-                    `${m.questions || 100} questions · ${m.minutes || 60} minutes timed paper.`,
-                ),
-                descriptionHi: String(
-                  m.descriptionHi ||
-                    fallbackMock?.descriptionHi ||
-                    `${m.questions || 100} प्रश्न · ${m.minutes || 60} मिनट समयबद्ध प्रश्नपत्र।`,
-                ),
-                opensOn: typeof m.opensOn === 'string' && m.opensOn ? m.opensOn : fallbackMock?.opensOn,
-                submittedOn: fallbackMock?.submittedOn,
-                scoreLabel: fallbackMock?.scoreLabel,
-                pattern:
-                  fallbackMock?.pattern ?? {
-                    questions: Number(m.questions || 100),
-                    marks: Number(m.totalMarks || Number(m.questions || 100) * 2),
-                  },
-              }
-            })
-            const apiMockIds = new Set(apiMocks.map((m) => m.id))
-            setMockPapers([...apiMocks, ...seedMocks.filter((sm) => !apiMockIds.has(sm.id))])
+          if (Array.isArray(payload.mocks)) {
+            const apiMocks: MockPaper[] = payload.mocks.map((m) => ({
+              id: String(m.id),
+              title: String(m.title ?? m.id),
+              exam: String(m.exam ?? '') as ExamId,
+              kind: ((m.kind as MockKind) ?? 'Mini'),
+              durationMinutes: Number(m.durationMinutes ?? m.duration ?? 60),
+              status: ((m.learnerStatus as MockStatus) ?? 'available'),
+              opensOn: m.opensOn ? String(m.opensOn) : undefined,
+              submittedOn: m.submittedOn ? String(m.submittedOn) : undefined,
+              scoreLabel: m.scoreLabel ? String(m.scoreLabel) : undefined,
+              description: String(m.descriptionEn ?? ''),
+              descriptionHi: String(m.descriptionHi ?? m.descriptionEn ?? ''),
+              sections: Array.isArray(m.sections) ? (m.sections as MockSection[]) : [],
+            }))
+            setMockPapers(apiMocks)
           }
+
+          setIsLiveDb(true)
+          setLoading(false)
+          return
         }
+      } catch {
+        // Fall back to empty/shared browser state if platform endpoint is unreachable
       }
-    } catch {
-      /* Platform API not reachable (e.g. static hosting) — fall through to Supabase / localStorage */
-    }
 
-    if (!supabase) {
-      if (!platformSynced) {
-        setExams(readRuntimeExams())
-        const existingIds = new Set(sharedQs.map((item) => item.id))
-        setQuestions([...sharedQs, ...seedQuestions.filter((item) => !existingIds.has(item.id))])
-        setChapterNotes(sharedNotes)
-      }
+      setExams(readRuntimeExams())
+      setQuestions(readSharedQuestions())
+      setChapterNotes(readSharedNotes())
       setLoading(false)
       return
     }
 
+    // 2. Live Supabase synchronization — strictly DB-driven with zero seed fallbacks
     setLoading(true)
     try {
-      const [examsRes, subRes, chRes, qRes, mockRes, noteRes] = await Promise.all([
-        supabase.from('exams').select('*').eq('status', 'Published').order('sort_order', { ascending: true }),
-        supabase.from('subjects').select('*').eq('status', 'Published').order('sort_order', { ascending: true }),
-        supabase.from('chapters').select('*').eq('status', 'Published').order('sort_order', { ascending: true }),
-        supabase.from('questions').select('*').eq('status', 'Published').order('created_at', { ascending: false }),
-        supabase.from('mock_tests').select('*').eq('status', 'Published').order('updated_at', { ascending: false }),
-        supabase.from('chapter_notes').select('*').eq('status', 'Published').order('created_at', { ascending: false }),
+      const [
+        subjectsRes,
+        chaptersRes,
+        questionsRes,
+        mocksRes,
+        examsRes,
+        notesRes,
+        razorpayRes,
+      ] = await Promise.all([
+        supabase
+          .from('subjects')
+          .select('*')
+          .eq('status', 'Published')
+          .order('sort_order', { ascending: true }),
+        supabase
+          .from('chapters')
+          .select('*')
+          .eq('status', 'Published')
+          .order('sort_order', { ascending: true }),
+        supabase.from('questions').select('*').eq('status', 'Published'),
+        supabase.from('mock_tests').select('*').eq('status', 'Published'),
+        supabase
+          .from('exams')
+          .select('*')
+          .eq('status', 'Published')
+          .order('sort_order', { ascending: true }),
+        supabase.from('chapter_notes').select('*').eq('status', 'Published'),
+        supabase.rpc('get_public_razorpay_config'),
       ])
 
-      if (!examsRes.error && examsRes.data && examsRes.data.length > 0) {
+      if (!examsRes.error && Array.isArray(examsRes.data)) {
         const dbExams: ExamConfig[] = examsRes.data.map((row) => ({
-          id: row.id,
+          id: row.id as ExamId,
           label: row.label,
-          shortLabel: row.short_label || row.id,
-          tagline: row.tagline_en || '',
-          taglineHi: row.tagline_hi || row.tagline_en || '',
-          targetDisplay: row.target_display || row.id,
-          targetDate: row.target_date || '2027',
-          daysToExam: row.days_to_exam ?? 90,
-          subjects: Array.isArray(row.subjects) ? row.subjects.map(String) : ['maths', 'reasoning'],
-          questionsCount: row.questions_count ?? 100,
-          durationMinutes: row.duration_minutes ?? 60,
-          sectionsCount: row.sections_count ?? 4,
-          positiveMarks: Number(row.positive_marks ?? 2),
-          negativeMarks: Number(row.negative_marks ?? 0.5),
-          status: 'Published',
+          shortLabel: row.short_label,
+          tagline: row.tagline_en,
+          taglineHi: row.tagline_hi,
+          targetDisplay: row.target_display,
+          targetDate: row.target_date,
+          daysToExam: Number(row.days_to_exam ?? 0),
+          subjects: Array.isArray(row.subjects) ? (row.subjects as SubjectId[]) : [],
+          paperPattern: {
+            questionsCount: Number(row.questions_count ?? 0),
+            durationMinutes: Number(row.duration_minutes ?? 0),
+            sectionsCount: Number(row.sections_count ?? 0),
+            positiveMarks: Number(row.positive_marks ?? 2),
+            negativeMarks: Number(row.negative_marks ?? 0.5),
+          },
         }))
         setExams(dbExams)
-        setLiveFromSupabase(true)
+        try {
+          localStorage.setItem(SHARED_EXAMS_KEY, JSON.stringify(dbExams))
+        } catch {
+          /* ignore */
+        }
       }
 
-      if (!subRes.error && subRes.data && subRes.data.length > 0 && !chRes.error && chRes.data) {
-        const chaptersBySub = new Map<string, Chapter[]>()
-        for (const row of chRes.data) {
-          const subjectId = String(row.subject_id)
-          const ch: Chapter = {
-            id: row.id,
-            subjectId,
-            slug: row.slug,
-            title: { en: row.title_en, hi: row.title_hi || row.title_en },
-            blurb: row.blurb || '',
-            outline: Array.isArray(row.outline) ? row.outline : [],
-            attempts: row.attempts ?? null,
-            accuracy: row.accuracy ?? null,
-            minutes: row.minutes ?? 10,
-            isFree: Boolean(row.is_free),
-            exams: Array.isArray(row.exams) ? row.exams.filter(isValidExam) : undefined,
-            notesMarkdown: row.notes_markdown || undefined,
-          }
-          const list = chaptersBySub.get(subjectId) ?? []
-          list.push(ch)
-          chaptersBySub.set(subjectId, list)
+      if (
+        !subjectsRes.error &&
+        Array.isArray(subjectsRes.data) &&
+        !chaptersRes.error &&
+        Array.isArray(chaptersRes.data)
+      ) {
+        const chaptersBySubject = new Map<string, Chapter[]>()
+        for (const ch of chaptersRes.data) {
+          const list = chaptersBySubject.get(ch.subject_id) ?? []
+          list.push({
+            id: ch.id,
+            subjectId: ch.subject_id as SubjectId,
+            slug: ch.slug,
+            title: { en: ch.title_en, hi: ch.title_hi },
+            blurb: ch.blurb,
+            outline: Array.isArray(ch.outline) ? (ch.outline as string[]) : [],
+            minutes: ch.minutes ?? 10,
+            attempts: 0,
+            accuracy: undefined,
+            exams: Array.isArray(ch.exams) ? (ch.exams as ExamId[]) : [],
+            isFree: Boolean(ch.is_free),
+          })
+          chaptersBySubject.set(ch.subject_id, list)
         }
 
-        const mappedSubjects: Subject[] = subRes.data.map((row) => {
-          const id = String(row.id)
-          const fallback = seedSubjects.find((s) => s.id === id)
+        const mappedSubjects: Subject[] = subjectsRes.data.map((sub) => {
+          const id = sub.id as SubjectId
           return {
             id,
-            slug: row.slug,
-            name: { en: row.name_en, hi: row.name_hi || row.name_en },
-            short: row.short,
-            code: row.code,
-            tint: (row.tint as Subject['tint']) || fallback?.tint || 'violet',
-            tagline: row.tagline || fallback?.tagline || '',
-            description: row.description || fallback?.description || '',
-            chapters: chaptersBySub.get(id) ?? fallback?.chapters ?? [],
-            accuracy: row.accuracy ?? fallback?.accuracy ?? 70,
-            paperSection: row.paper_section || fallback?.paperSection || row.name_en,
-            exams: Array.isArray(row.exams) ? row.exams.filter(isValidExam) : fallback?.exams,
+            slug: sub.slug || id,
+            name: { en: sub.name_en, hi: sub.name_hi },
+            short: sub.short || sub.name_en,
+            code: sub.code || String(id).slice(0, 2).toUpperCase(),
+            tint: ((sub.tint as Subject['tint']) ?? 'violet'),
+            tagline: sub.tagline || '',
+            description: sub.description || '',
+            paperSection: sub.paper_section || sub.name_en,
+            accuracy: 0,
+            exams: Array.isArray(sub.exams) ? (sub.exams as ExamId[]) : [],
+            chapters: chaptersBySubject.get(id) ?? [],
           }
         })
         setSubjects(mappedSubjects)
-        setLiveFromSupabase(true)
+        setIsLiveDb(true)
       }
 
-      if (!qRes.error && qRes.data && qRes.data.length > 0) {
-        const dbQuestions: Question[] = qRes.data.map((row) => {
-          const optsEn = Array.isArray(row.options_en) ? row.options_en.map(String) : []
-          const optsHi =
-            Array.isArray(row.options_hi) && row.options_hi.length === optsEn.length
-              ? row.options_hi.map(String)
-              : optsEn
-          return {
-            id: row.id,
-            subjectId: String(row.subject_id),
-            chapterId: row.chapter_id,
-            difficulty: (row.difficulty as Difficulty) || 'Medium',
-            prompt: { en: row.prompt_en, hi: row.prompt_hi || row.prompt_en },
-            options: { en: optsEn, hi: optsHi },
-            correct: Number(row.correct_index) || 0,
-            explanation: {
-              en: row.explanation_en || '',
-              hi: row.explanation_hi || row.explanation_en || '',
-            },
-            exams: Array.isArray(row.exams) ? row.exams.filter(isValidExam) : undefined,
-          }
+      if (!questionsRes.error && Array.isArray(questionsRes.data)) {
+        const dbQuestions: Question[] = questionsRes.data.map((q) => ({
+          id: q.id,
+          subjectId: q.subject_id as SubjectId,
+          chapterId: q.chapter_id,
+          difficulty: (q.difficulty as Difficulty) ?? 'Medium',
+          exams: Array.isArray(q.exams) ? (q.exams as ExamId[]) : undefined,
+          prompt: { en: q.prompt_en, hi: q.prompt_hi },
+          options: {
+            en: Array.isArray(q.options_en) ? (q.options_en as string[]) : [],
+            hi: Array.isArray(q.options_hi) ? (q.options_hi as string[]) : [],
+          },
+          correct: q.correct_index ?? 0,
+          explanation: { en: q.explanation_en, hi: q.explanation_hi },
+        }))
+        setQuestions(dbQuestions)
+        try {
+          localStorage.setItem(SHARED_QUESTIONS_KEY, JSON.stringify(dbQuestions))
+        } catch {
+          /* ignore */
+        }
+      }
+
+      if (!mocksRes.error && Array.isArray(mocksRes.data)) {
+        const dbMocks: MockPaper[] = mocksRes.data.map((m) => ({
+          id: m.id,
+          title: m.title,
+          exam: m.exam as ExamId,
+          kind: (m.kind as MockKind) ?? 'Mini',
+          durationMinutes: m.duration_minutes ?? 60,
+          status: (m.learner_status as MockStatus) ?? 'available',
+          opensOn: m.opens_on ?? undefined,
+          submittedOn: m.submitted_on ?? undefined,
+          scoreLabel: m.score_label ?? undefined,
+          description: m.description_en ?? '',
+          descriptionHi: m.description_hi ?? '',
+          sections: Array.isArray(m.sections) ? (m.sections as MockSection[]) : [],
+        }))
+        setMockPapers(dbMocks)
+      }
+
+      if (!notesRes.error && Array.isArray(notesRes.data)) {
+        const dbNotes: ChapterNote[] = notesRes.data.map((n) => ({
+          id: n.id,
+          subjectId: n.subject_id as SubjectId,
+          chapterId: n.chapter_id,
+          exams: Array.isArray(n.exams) ? (n.exams as ExamId[]) : [],
+          title: n.title_en,
+          titleHi: n.title_hi,
+          summary: n.content_en,
+          summaryHi: n.content_hi,
+          keyPoints: Array.isArray(n.key_points_en) ? (n.key_points_en as string[]) : [],
+          keyPointsHi: Array.isArray(n.key_points_hi) ? (n.key_points_hi as string[]) : [],
+          formulas: Array.isArray(n.formulas)
+            ? (n.formulas as Array<{ label: string; expr: string }>)
+            : [],
+          isFree: Boolean(n.is_free),
+          sourceFile: n.source_filename ?? undefined,
+        }))
+        setChapterNotes(dbNotes)
+        try {
+          localStorage.setItem(SHARED_NOTES_KEY, JSON.stringify(dbNotes))
+        } catch {
+          /* ignore */
+        }
+      }
+
+      if (!razorpayRes.error && razorpayRes.data) {
+        const rp = razorpayRes.data as Record<string, unknown>
+        setRazorpayConfig({
+          enabled: Boolean(rp.enabled),
+          mode: rp.mode === 'live' ? 'live' : 'test',
+          keyId: String(rp.keyId ?? ''),
+          currency: String(rp.currency ?? 'INR'),
+          brandName: String(rp.brandName ?? 'SabPadho'),
+          checkoutDescription: String(rp.checkoutDescription ?? ''),
+          themeColor: String(rp.themeColor ?? '#5b4585'),
+          supportEmail: String(rp.supportEmail ?? ''),
         })
-        const dbIds = new Set(dbQuestions.map((q) => q.id))
-        setQuestions([...dbQuestions, ...seedQuestions.filter((q) => !dbIds.has(q.id))])
-        setLiveFromSupabase(true)
-      } else if (!platformSynced && sharedQs.length > 0) {
-        const existingIds = new Set(sharedQs.map((item) => item.id))
-        setQuestions([...sharedQs, ...seedQuestions.filter((item) => !existingIds.has(item.id))])
       }
-
-      if (!mockRes.error && mockRes.data && mockRes.data.length > 0) {
-        const dbMocks: MockPaper[] = mockRes.data.map((row) => ({
-          id: row.id,
-          title: row.title,
-          exam: isValidExam(row.exam) ? row.exam : 'SSC CGL',
-          kind: (row.kind as MockKind) || 'Mini',
-          status: (row.learner_status as MockStatus) || 'available',
-          durationMinutes: row.duration_minutes ?? 60,
-          sections: Array.isArray(row.sections) ? row.sections : [],
-          description: row.description_en || '',
-          descriptionHi: row.description_hi || row.description_en || '',
-          opensOn: row.opens_on ?? undefined,
-          submittedOn: row.submitted_on ?? undefined,
-          scoreLabel: row.score_label ?? undefined,
-          pattern:
-            row.total_questions &&
-            (!Array.isArray(row.sections) ||
-              row.sections.every((s: { questionIds?: string[] }) => !s.questionIds?.length))
-              ? {
-                  questions: row.total_questions,
-                  marks: row.total_marks || row.total_questions * 2,
-                }
-              : undefined,
-        }))
-        const dbIds = new Set(dbMocks.map((m) => m.id))
-        setMockPapers([...dbMocks, ...seedMocks.filter((m) => !dbIds.has(m.id))])
-        setLiveFromSupabase(true)
-      }
-
-      if (!noteRes.error && noteRes.data && noteRes.data.length > 0) {
-        const dbNotes: ChapterNote[] = noteRes.data.map((row) => ({
-          id: row.id,
-          subjectId: String(row.subject_id),
-          chapterId: row.chapter_id,
-          exams: Array.isArray(row.exams) ? row.exams.filter(isValidExam) : ['SSC CGL'],
-          title: row.title,
-          summary: row.summary || '',
-          keyPoints: Array.isArray(row.key_points) ? row.key_points.map(String) : [],
-          sourceFile: row.source_file ?? undefined,
-        }))
-        setChapterNotes([...dbNotes, ...sharedNotes])
-      } else if (!platformSynced) {
-        setChapterNotes(sharedNotes)
-      }
-    } catch {
-      /* Graceful fallback */
     } finally {
       setLoading(false)
     }
@@ -516,38 +512,34 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh()
-    const onStorage = (event: StorageEvent) => {
+    const onStorage = (e: StorageEvent) => {
       if (
-        event.key === SHARED_QUESTIONS_KEY ||
-        event.key === SHARED_NOTES_KEY ||
-        event.key === SHARED_EXAMS_KEY
+        e.key === SHARED_QUESTIONS_KEY ||
+        e.key === SHARED_EXAMS_KEY ||
+        e.key === SHARED_NOTES_KEY
       ) {
         void refresh()
       }
     }
-    const onFocus = () => {
-      void refresh()
-    }
     window.addEventListener('storage', onStorage)
-    window.addEventListener('focus', onFocus)
-    return () => {
-      window.removeEventListener('storage', onStorage)
-      window.removeEventListener('focus', onFocus)
-    }
+    return () => window.removeEventListener('storage', onStorage)
   }, [refresh])
 
-  const getExam = useCallback(
-    (examId?: string | null) => getExamConfig(examId, exams.length > 0 ? exams : EXAM_OPTIONS),
-    [exams],
-  )
+  const subjectById = useMemo(() => {
+    const map = {} as Record<SubjectId, Subject>
+    for (const s of subjects) {
+      map[s.id] = s
+    }
+    return map
+  }, [subjects])
 
   const allChapters = useMemo(() => subjects.flatMap((s) => s.chapters), [subjects])
 
-  const subjectById = useMemo(() => {
-    const base = Object.fromEntries(seedSubjects.map((s) => [s.id, s])) as Record<SubjectId, Subject>
-    for (const s of subjects) base[s.id] = s
-    return base
-  }, [subjects])
+  const questionMap = useMemo(() => {
+    const map = new Map<string, Question>()
+    for (const q of questions) map.set(q.id, q)
+    return map
+  }, [questions])
 
   const findSubject = useCallback(
     (slug: string) => subjects.find((s) => s.slug === slug),
@@ -556,11 +548,12 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
   const findChapter = useCallback(
     (subjectSlug: string, chapterSlug: string) => {
-      const subject = subjects.find((s) => s.slug === subjectSlug)
+      const subject = findSubject(subjectSlug)
       const chapter = subject?.chapters.find((c) => c.slug === chapterSlug)
-      return subject && chapter ? { subject, chapter } : undefined
+      if (!subject || !chapter) return undefined
+      return { subject, chapter }
     },
-    [subjects],
+    [findSubject],
   )
 
   const chapterById = useCallback(
@@ -578,9 +571,16 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     [questions],
   )
 
-  const questionById = useCallback(
-    (id: string) => questions.find((q) => q.id === id),
-    [questions],
+  const questionById = useCallback((id: string) => questionMap.get(id), [questionMap])
+
+  const getMock = useCallback(
+    (id: string) => mockPapers.find((m) => m.id === id),
+    [mockPapers],
+  )
+
+  const getExam = useCallback(
+    (examId: ExamId) => getExamConfig(examId, exams),
+    [exams],
   )
 
   const notesForChapter = useCallback(
@@ -588,119 +588,125 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     [chapterNotes],
   )
 
-  const getMock = useCallback(
-    (id: string) => mockPapers.find((m) => m.id === id),
-    [mockPapers],
-  )
-
-  const isPlayableMock = useCallback(
-    (id: string) => {
-      const paper = mockPapers.find((m) => m.id === id)
-      return Boolean(
-        paper &&
-          paper.status === 'available' &&
-          paper.sections.some((part) => part.questionIds.length > 0),
-      )
-    },
-    [mockPapers],
-  )
-
-  const isChapterFree = useCallback(
-    (chapter: Chapter) => {
-      if (typeof chapter.isFree === 'boolean') return chapter.isFree
-      const subj = subjects.find((s) => s.id === chapter.subjectId)
-      return subj?.chapters[0]?.id === chapter.id
+  const subjectsForExam = useCallback(
+    (exam: ExamId) => {
+      if (!exam) return subjects
+      const matched = subjects.filter((s) => s.exams.length === 0 || s.exams.includes(exam))
+      return matched.length > 0 ? matched : subjects
     },
     [subjects],
   )
 
+  const mocksForExam = useCallback(
+    (exam: ExamId) => {
+      if (!exam) return mockPapers
+      return mockPapers.filter((m) => !m.exam || m.exam === exam)
+    },
+    [mockPapers],
+  )
+
   const partitionSubjectsByExam = useCallback(
     (exam: ExamId) => {
+      if (!exam) return { preferred: subjects, other: [] as Subject[] }
       const preferred: Subject[] = []
-      const others: Subject[] = []
-
-      for (const subj of subjects) {
-        const subjectMatches = !subj.exams || subj.exams.includes(exam)
-        if (!subjectMatches) {
-          others.push(subj)
-          continue
-        }
-
-        const prefChapters = subj.chapters.filter((ch) => !ch.exams || ch.exams.includes(exam))
-        const otherChapters = subj.chapters.filter((ch) => ch.exams && !ch.exams.includes(exam))
-
-        if (prefChapters.length > 0) {
-          preferred.push({ ...subj, chapters: prefChapters })
-        }
-        if (otherChapters.length > 0) {
-          others.push({ ...subj, chapters: otherChapters })
+      const other: Subject[] = []
+      for (const s of subjects) {
+        if (s.exams.length === 0 || s.exams.includes(exam)) {
+          preferred.push(s)
+        } else {
+          other.push(s)
         }
       }
-
-      return { preferred, others }
+      return preferred.length > 0 ? { preferred, other } : { preferred: subjects, other: [] }
     },
     [subjects],
   )
 
   const partitionMocksByExam = useCallback(
     (exam: ExamId) => {
-      const preferred = mockPapers.filter((paper) => paper.exam === exam)
-      const others = mockPapers.filter((paper) => paper.exam !== exam)
-      return { preferred, others }
+      if (!exam) return { preferred: mockPapers, other: [] as MockPaper[] }
+      const preferred: MockPaper[] = []
+      const other: MockPaper[] = []
+      for (const m of mockPapers) {
+        if (!m.exam || m.exam === exam) {
+          preferred.push(m)
+        } else {
+          other.push(m)
+        }
+      }
+      return { preferred, other }
     },
     [mockPapers],
   )
 
+  const isPlayableMock = useCallback(
+    (id: string) => {
+      const m = mockPapers.find((paper) => paper.id === id)
+      return Boolean(
+        m && m.status !== 'scheduled' && m.sections.some((sec) => sec.questionIds.length > 0),
+      )
+    },
+    [mockPapers],
+  )
+
+  const isChapterFree = useCallback((chapter: Chapter) => Boolean(chapter.isFree), [])
+
   const value = useMemo<CatalogValue>(
     () => ({
+      loading,
+      isLiveDb,
       exams,
       getExam,
       subjects,
+      subjectById,
       allChapters,
       questions,
-      mockPapers,
       chapterNotes,
-      loading,
-      liveFromSupabase,
-      refresh,
+      notesForChapter,
+      mockPapers,
+      razorpayConfig,
       findSubject,
       findChapter,
       chapterById,
-      subjectById,
       questionsForChapter,
       questionsForSubject,
       questionById,
-      notesForChapter,
       getMock,
-      isPlayableMock,
-      isChapterFree,
+      subjectsForExam,
+      mocksForExam,
       partitionSubjectsByExam,
       partitionMocksByExam,
+      isPlayableMock,
+      isChapterFree,
+      refresh,
     }),
     [
+      loading,
+      isLiveDb,
       exams,
       getExam,
       subjects,
+      subjectById,
       allChapters,
       questions,
-      mockPapers,
       chapterNotes,
-      loading,
-      liveFromSupabase,
-      refresh,
+      notesForChapter,
+      mockPapers,
+      razorpayConfig,
       findSubject,
       findChapter,
       chapterById,
-      subjectById,
       questionsForChapter,
       questionsForSubject,
       questionById,
-      notesForChapter,
       getMock,
-      isPlayableMock,
-      isChapterFree,
+      subjectsForExam,
+      mocksForExam,
       partitionSubjectsByExam,
       partitionMocksByExam,
+      isPlayableMock,
+      isChapterFree,
+      refresh,
     ],
   )
 

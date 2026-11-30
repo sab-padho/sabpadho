@@ -148,50 +148,63 @@ export function Home() {
           </Link>
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {subjects.map((subject) => {
-            const count = questionsForSubject(subject.id).length
-            return (
-              <Link
-                key={subject.id}
-                to={`/subjects/${subject.slug}`}
-                className="group card flex flex-col gap-3 p-4 transition hover:border-line-strong"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <span
-                    className={cn(
-                      'grid h-9 w-9 place-items-center rounded-lg font-display text-[13.5px] font-bold',
-                      tintTile[subject.tint],
-                    )}
-                  >
-                    {subject.code}
-                  </span>
-                  <ArrowRight
-                    size={15}
-                    className="mt-1 text-muted transition group-hover:translate-x-0.5 group-hover:text-ink"
-                  />
-                </div>
-                <div>
-                  <h3 className="text-[16px] font-semibold leading-snug">
-                    {lang === 'hi'
-                      ? subject.name.hi
-                      : subject.short === 'Maths'
-                        ? 'Maths'
-                        : subject.name.en}
-                  </h3>
-                  <p className="mt-1 text-[13.5px] leading-relaxed text-muted">
-                    {subjectTagline(lang, subject.id, subject.tagline)}
-                  </p>
-                </div>
-                <div className="mt-auto flex items-center gap-3 border-t border-line pt-3 text-[12.5px] text-muted">
-                  <span>{copy.home.chaptersN(subject.chapters.length)}</span>
-                  <span className="h-1 w-1 rounded-full bg-line-strong" />
-                  <span>{copy.home.questionsN(count)}</span>
-                </div>
-              </Link>
-            )
-          })}
-        </div>
+        {subjects.length > 0 ? (
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {subjects.map((subject) => {
+              const count = questionsForSubject(subject.id).length
+              return (
+                <Link
+                  key={subject.id}
+                  to={`/subjects/${subject.slug}`}
+                  className="group card flex flex-col gap-3 p-4 transition hover:border-line-strong"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span
+                      className={cn(
+                        'grid h-9 w-9 place-items-center rounded-lg font-display text-[13.5px] font-bold',
+                        tintTile[subject.tint],
+                      )}
+                    >
+                      {subject.code}
+                    </span>
+                    <ArrowRight
+                      size={15}
+                      className="mt-1 text-muted transition group-hover:translate-x-0.5 group-hover:text-ink"
+                    />
+                  </div>
+                  <div>
+                    <h3 className="text-[16px] font-semibold leading-snug">
+                      {lang === 'hi'
+                        ? subject.name.hi
+                        : subject.short === 'Maths'
+                          ? 'Maths'
+                          : subject.name.en}
+                    </h3>
+                    <p className="mt-1 text-[13.5px] leading-relaxed text-muted">
+                      {subjectTagline(lang, subject.id, subject.tagline)}
+                    </p>
+                  </div>
+                  <div className="mt-auto flex items-center gap-3 border-t border-line pt-3 text-[12.5px] text-muted">
+                    <span>{copy.home.chaptersN(subject.chapters.length)}</span>
+                    <span className="h-1 w-1 rounded-full bg-line-strong" />
+                    <span>{copy.home.questionsN(count)}</span>
+                  </div>
+                </Link>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="card mt-5 p-6 text-center">
+            <p className="text-[15px] font-medium text-ink">
+              {lang === 'hi' ? 'विषय और अध्याय जल्द प्रकाशित होंगे' : 'Subjects and chapters will appear once published'}
+            </p>
+            <p className="mt-1 text-[13.5px] text-muted">
+              {lang === 'hi'
+                ? 'एडमिन पोर्टल से प्रकाशित सभी विषय और अध्याय यहाँ स्वतः दिखाई देते हैं।'
+                : 'Published curriculum from the Admin Portal automatically populates here.'}
+            </p>
+          </div>
+        )}
       </section>
     </div>
   )

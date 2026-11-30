@@ -36,18 +36,18 @@ export function SubjectsPage() {
       <div className="max-w-2xl">
         <div className="flex flex-wrap items-center gap-2">
           <SectionLabel>{copy.library.eyebrow}</SectionLabel>
-          {isSignedIn ? (
+          {isSignedIn && preferredExam ? (
             <Badge tone="brand">{preferredExam}</Badge>
-          ) : (
+          ) : freeChaptersCount > 0 ? (
             <Badge tone="gold">
               {lang === 'hi'
                 ? `${freeChaptersCount} निःशुल्क सैंपल अध्याय`
                 : `${freeChaptersCount} free starter chapters`}
             </Badge>
-          )}
+          ) : null}
         </div>
         <h1 className="mt-3 text-[34px] font-semibold leading-[1.1] sm:text-[44px]">
-          {isSignedIn
+          {isSignedIn && preferredExam
             ? lang === 'hi'
               ? `${preferredExam} का पाठ्यक्रम, अध्याय दर अध्याय।`
               : `${preferredExam} syllabus, chapter by chapter.`
@@ -103,14 +103,27 @@ export function SubjectsPage() {
       </div>
 
       <div className="mt-10 space-y-12">
-        {preferredSubjects.map((subject) => (
-          <SubjectBlock
-            key={subject.id}
-            subject={subject}
-            isSignedIn={isSignedIn}
-            isChapterFree={isChapterFree}
-          />
-        ))}
+        {preferredSubjects.length > 0 ? (
+          preferredSubjects.map((subject) => (
+            <SubjectBlock
+              key={subject.id}
+              subject={subject}
+              isSignedIn={isSignedIn}
+              isChapterFree={isChapterFree}
+            />
+          ))
+        ) : (
+          <div className="card p-8 text-center">
+            <p className="text-[16px] font-semibold text-ink">
+              {lang === 'hi' ? 'अभी कोई विषय प्रकाशित नहीं है' : 'No subjects published yet'}
+            </p>
+            <p className="mt-1.5 text-[14px] text-muted">
+              {lang === 'hi'
+                ? 'एडमिन पोर्टल से विषय और अध्याय प्रकाशित होने पर वे यहाँ दिखाई देंगे।'
+                : 'Subjects and chapters published in the Admin Portal will appear here.'}
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-6 sm:flex-row sm:items-center">
@@ -119,7 +132,7 @@ export function SubjectsPage() {
             {isSignedIn
               ? copy.library.alreadyTitle
               : lang === 'hi'
-                ? 'सभी 25 अध्याय और प्रैक्टिस सेट अनलॉक करना चाहते हैं?'
+                ? 'सभी अध्याय और प्रैक्टिस सेट अनलॉक करना चाहते हैं?'
                 : 'Want access to all chapters, practice sprints & mocks?'}
           </h2>
           <p className="mt-1 text-[14.5px] text-muted">

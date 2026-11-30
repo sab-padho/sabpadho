@@ -211,7 +211,7 @@ export function Questions() {
         <QuestionEditorModal
           initial={editing === 'new' ? undefined : editing}
           subjects={data.subjects}
-          defaultExamId={data.exams[0]?.id ?? 'SSC CGL'}
+          defaultExamId={data.exams[0]?.id ?? ''}
           allExams={data.exams.map((e) => e.id)}
           onClose={() => setEditing(null)}
           onSave={async (payload) => {

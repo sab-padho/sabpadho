@@ -58,8 +58,14 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
 
   const preselectedExam = searchParams.get('exam')
   const [preferredExam, setPreferredExam] = useState<ExamId>(
-    isValidExam(preselectedExam) ? preselectedExam : 'SSC CGL',
+    isValidExam(preselectedExam) ? preselectedExam : (exams[0]?.id ?? ''),
   )
+
+  useEffect(() => {
+    if (!preferredExam && exams[0]?.id) {
+      setPreferredExam(exams[0].id)
+    }
+  }, [exams, preferredExam])
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -338,33 +344,35 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
                     : 'Choose your target exam and continue with Google.'}
                 </p>
 
-                <div className="mt-6">
-                  <p className="mb-2 text-[13.5px] font-medium text-ink-soft">
-                    {lang === 'hi' ? 'लक्ष्य परीक्षा' : 'Target exam'}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Target exam">
-                    {exams.map((exam) => {
-                      const active = exam.id === preferredExam
-                      return (
-                        <button
-                          key={exam.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={active}
-                          onClick={() => setPreferredExam(exam.id)}
-                          className={cn(
-                            'rounded-lg border px-3 py-1.5 text-[13.5px] font-medium transition',
-                            active
-                              ? 'border-brand bg-brand-soft text-brand-ink'
-                              : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
-                          )}
-                        >
-                          {exam.shortLabel}
-                        </button>
-                      )
-                    })}
+                {exams.length > 0 ? (
+                  <div className="mt-6">
+                    <p className="mb-2 text-[13.5px] font-medium text-ink-soft">
+                      {lang === 'hi' ? 'लक्ष्य परीक्षा' : 'Target exam'}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Target exam">
+                      {exams.map((exam) => {
+                        const active = exam.id === preferredExam
+                        return (
+                          <button
+                            key={exam.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() => setPreferredExam(exam.id)}
+                            className={cn(
+                              'rounded-lg border px-3 py-1.5 text-[13.5px] font-medium transition',
+                              active
+                                ? 'border-brand bg-brand-soft text-brand-ink'
+                                : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
+                            )}
+                          >
+                            {exam.shortLabel}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
-                </div>
+                ) : null}
 
                 <div className="mt-6">
                   <button

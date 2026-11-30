@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, BookOpen, Check, Clock, Info, Languages, Lock } from 'lucide-react'
-import { Badge, Button, SectionLabel, Segmented } from '../../components/ui'
+import { Badge, Button, EmptyState, SectionLabel, Segmented } from '../../components/ui'
 import type { SubjectId } from '../../data/subjects'
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
+import { useLearnerActivity } from '../../lib/attempt'
 import { tintTile } from '../../components/subject-tint'
 import { cn } from '../../lib/utils'
 import { usePageTitle } from '../../lib/hooks'
@@ -18,12 +19,11 @@ export function PracticeSetup() {
   const navigate = useNavigate()
   const { preferredExam } = useAuth()
   const { subjectById, partitionSubjectsByExam, questionsForChapter } = useCatalog()
+  const activity = useLearnerActivity()
 
   const { preferred: preferredSubjects } = partitionSubjectsByExam(preferredExam)
 
-  const [subjectId, setSubjectId] = useState<SubjectId>(
-    preferredSubjects[0]?.id ?? 'maths',
-  )
+  const [subjectId, setSubjectId] = useState<SubjectId>(preferredSubjects[0]?.id ?? '')
 
   useEffect(() => {
     if (!preferredSubjects.some((s) => s.id === subjectId) && preferredSubjects[0]) {
@@ -32,14 +32,18 @@ export function PracticeSetup() {
   }, [preferredExam, preferredSubjects, subjectId])
 
   const activeSubject =
-    preferredSubjects.find((s) => s.id === subjectId) ?? subjectById[subjectId]
+    preferredSubjects.find((s) => s.id === subjectId) ??
+    preferredSubjects[0] ??
+    subjectById[subjectId]
 
-  const [chapterSlug, setChapterSlug] = useState('percentages')
+  const [chapterSlug, setChapterSlug] = useState('')
   const [length, setLength] = useState(5)
 
-  const chapter =
-    activeSubject.chapters.find((item) => item.slug === chapterSlug) ??
-    activeSubject.chapters[0]
+  const chapter = activeSubject
+    ? (activeSubject.chapters.find((item) => item.slug === chapterSlug) ??
+      activeSubject.chapters.find((item) => questionsForChapter(item.id).length > 0) ??
+      activeSubject.chapters[0])
+    : undefined
   const pool = chapter ? questionsForChapter(chapter.id) : []
   const lengths = Array.from(
     new Set([5, 10, 15, pool.length].filter((value) => value > 0 && value <= pool.length)),
@@ -51,9 +55,37 @@ export function PracticeSetup() {
     setSubjectId(id)
     const targetSubj =
       preferredSubjects.find((s) => s.id === id) ?? subjectById[id]
+    if (!targetSubj) return
     const first = targetSubj.chapters.find((item) => questionsForChapter(item.id).length > 0)
-    setChapterSlug(first?.slug ?? targetSubj.chapters[0]?.slug ?? 'percentages')
+    setChapterSlug(first?.slug ?? targetSubj.chapters[0]?.slug ?? '')
     setLength(5)
+  }
+
+  if (!activeSubject) {
+    return (
+      <div className="space-y-5">
+        <header>
+          <SectionLabel>{copy.practice.label}</SectionLabel>
+          <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
+            {copy.practice.title}
+          </h1>
+          <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
+            {copy.practice.intro}
+          </p>
+        </header>
+        <div className="card">
+          <EmptyState
+            icon={<BookOpen size={18} />}
+            title={lang === 'hi' ? 'अभी कोई विषय प्रकाशित नहीं है' : 'No subjects published yet'}
+            body={
+              lang === 'hi'
+                ? 'एडमिन पोर्टल से विषय, अध्याय और प्रश्न जुड़ने पर आप यहाँ अभ्यास स्प्रिंट शुरू कर सकेंगे।'
+                : 'Once subjects, chapters, and questions are published in the Admin Portal, topic sprints will be ready here.'
+            }
+          />
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -61,7 +93,7 @@ export function PracticeSetup() {
       <header>
         <div className="flex flex-wrap items-center gap-2">
           <SectionLabel>{copy.practice.label}</SectionLabel>
-          <Badge tone="brand">{preferredExam}</Badge>
+          {preferredExam ? <Badge tone="brand">{preferredExam}</Badge> : null}
         </div>
         <div className="mt-1.5 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -85,7 +117,7 @@ export function PracticeSetup() {
           <section className="card p-4 sm:p-5">
             <StepHeading
               n="1"
-              title={`${copy.practice.subject} (${preferredExam})`}
+              title={preferredExam ? `${copy.practice.subject} (${preferredExam})` : copy.practice.subject}
               hint={`${preferredSubjects.length} in track`}
             />
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -142,6 +174,9 @@ export function PracticeSetup() {
                 const active = item.id === chapter?.id
                 const count = questionsForChapter(item.id).length
                 const notReady = count === 0
+                const liveStat = activity.chapterStatsById[item.id]
+                const attempts = liveStat?.attempts ?? 0
+                const accuracy = liveStat?.accuracy ?? 0
                 return (
                   <button
                     key={item.id}
@@ -174,7 +209,7 @@ export function PracticeSetup() {
                         <span className="block truncate text-[14px] font-medium text-ink">
                           {item.title[lang]}
                         </span>
-                        {active && item.attempts && item.attempts >= 3 && (item.accuracy ?? 0) < 72 ? (
+                        {active && attempts >= 3 && accuracy < 72 ? (
                           <span className="shrink-0 rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold text-white">
                             {copy.practice.practiseNext}
                           </span>
@@ -183,10 +218,10 @@ export function PracticeSetup() {
                       <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
                         {notReady
                           ? copy.practice.inReview
-                          : item.attempts && item.attempts >= 3
-                            ? copy.practice.attemptsMeta(item.attempts, item.accuracy ?? 0, count)
-                            : item.attempts
-                              ? copy.practice.attemptMeta(item.attempts, count)
+                          : attempts >= 3
+                            ? copy.practice.attemptsMeta(attempts, accuracy, count)
+                            : attempts > 0
+                              ? copy.practice.attemptMeta(attempts, count)
                               : copy.practice.notStartedMeta(count)}
                       </span>
                     </span>

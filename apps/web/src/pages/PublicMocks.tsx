@@ -89,11 +89,12 @@ export function PublicMocks() {
       </div>
 
       <div className="mt-5 grid gap-3 lg:grid-cols-[1.6fr_0.8fr] lg:items-start">
-        <ul className="space-y-2.5">
-          {visible.map((paper) => {
-            const count = paper.kind === 'Full length' ? 100 : paperQuestionCount(paper)
-            return (
-              <li key={paper.id} className="card p-4 sm:p-5">
+        {visible.length > 0 ? (
+          <ul className="space-y-2.5">
+            {visible.map((paper) => {
+              const count = paperQuestionCount(paper)
+              return (
+                <li key={paper.id} className="card p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -161,7 +162,19 @@ export function PublicMocks() {
               </li>
             )
           })}
-        </ul>
+          </ul>
+        ) : (
+          <div className="card p-8 text-center">
+            <p className="text-[16px] font-semibold text-ink">
+              {lang === 'hi' ? 'अभी कोई मॉक पेपर प्रकाशित नहीं है' : 'No mock papers published yet'}
+            </p>
+            <p className="mt-1.5 text-[14px] text-muted">
+              {lang === 'hi'
+                ? 'एडमिन पोर्टल से प्रकाशित मॉक टेस्ट यहाँ स्वतः दिखाई देंगे।'
+                : 'Mock tests published in the Admin Portal will appear here automatically.'}
+            </p>
+          </div>
+        )}
 
         <aside className="space-y-3">
           <div className="card p-4" id="marking">

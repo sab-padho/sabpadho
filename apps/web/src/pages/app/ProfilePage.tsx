@@ -92,7 +92,9 @@ export function ProfilePage() {
               {copy.settings.target}
             </dt>
             <dd className="mt-1 flex items-center justify-between gap-2">
-              <span className="text-[15.5px] font-semibold text-ink">{examInfo.targetDisplay}</span>
+              <span className="text-[15.5px] font-semibold text-ink">
+                {examInfo.targetDisplay || '—'}
+              </span>
               <Link
                 to="/app/settings"
                 className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
@@ -108,7 +110,7 @@ export function ProfilePage() {
               {copy.settings.joined}
             </dt>
             <dd className="mt-1 text-[15.5px] font-semibold text-ink">
-              {localDate(lang, joined)}
+              {joined ? localDate(lang, joined) : '—'}
             </dd>
           </div>
         </dl>

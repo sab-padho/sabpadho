@@ -75,48 +75,56 @@ export function SettingsPage() {
                     : 'Your study desk, practice sprints, and mock tests stay focused on this exam until you switch it here.'}
                 </p>
               </div>
-              <Badge tone="brand">{preferredExam}</Badge>
+              {preferredExam ? <Badge tone="brand">{preferredExam}</Badge> : null}
             </div>
 
-            <div className="mt-3 grid gap-2 border-t border-line pt-3 sm:grid-cols-2">
-              {exams.map((exam) => {
-                const active = exam.id === preferredExam
-                return (
-                  <button
-                    key={exam.id}
-                    type="button"
-                    onClick={async () => {
-                      await setPreferredExam(exam.id)
-                      notify(`Preferred exam updated to ${exam.shortLabel}`, 'success')
-                    }}
-                    aria-pressed={active}
-                    className={cn(
-                      'flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition',
-                      active
-                        ? 'border-brand bg-brand-soft/60'
-                        : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2/50',
-                    )}
-                  >
-                    <span
+            {exams.length > 0 ? (
+              <div className="mt-3 grid gap-2 border-t border-line pt-3 sm:grid-cols-2">
+                {exams.map((exam) => {
+                  const active = exam.id === preferredExam
+                  return (
+                    <button
+                      key={exam.id}
+                      type="button"
+                      onClick={async () => {
+                        await setPreferredExam(exam.id)
+                        notify(`Preferred exam updated to ${exam.shortLabel}`, 'success')
+                      }}
+                      aria-pressed={active}
                       className={cn(
-                        'mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border',
-                        active ? 'border-brand bg-brand text-white' : 'border-line-strong bg-surface',
+                        'flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition',
+                        active
+                          ? 'border-brand bg-brand-soft/60'
+                          : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2/50',
                       )}
                     >
-                      {active ? <Check size={10} /> : null}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-semibold text-ink">
-                        {exam.shortLabel}
+                      <span
+                        className={cn(
+                          'mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border',
+                          active ? 'border-brand bg-brand text-white' : 'border-line-strong bg-surface',
+                        )}
+                      >
+                        {active ? <Check size={10} /> : null}
                       </span>
-                      <span className="mt-0.5 block text-[12px] leading-snug text-muted">
-                        {lang === 'hi' ? exam.taglineHi : exam.tagline}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] font-semibold text-ink">
+                          {exam.shortLabel}
+                        </span>
+                        <span className="mt-0.5 block text-[12px] leading-snug text-muted">
+                          {lang === 'hi' ? exam.taglineHi : exam.tagline}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="mt-3 border-t border-line pt-3 text-[13.5px] text-muted">
+                {lang === 'hi'
+                  ? 'एडमिन पोर्टल में अभी कोई परीक्षा प्रकाशित नहीं की गई है।'
+                  : 'No exam tracks have been published in the Admin Portal yet.'}
+              </p>
+            )}
           </section>
 
           <section className="card p-4 sm:p-5">
@@ -306,9 +314,16 @@ export function SettingsPage() {
             <dl className="mt-3 space-y-2 border-t border-line pt-3 text-[13px]">
               {[
                 [lang === 'hi' ? 'यूज़रनेम' : 'Username', user?.username ?? '—'],
-                [copy.settings.target, examInfo.targetDisplay],
-                [copy.settings.examDate, `${localDate(lang, examInfo.targetDate)} · ${copy.settings.daysN(examInfo.daysToExam)}`],
-                [copy.settings.joined, localDate(lang, user?.joined ?? learner.joined)],
+                [copy.settings.target, examInfo.targetDisplay || '—'],
+                [
+                  copy.settings.examDate,
+                  examInfo.targetDate
+                    ? `${localDate(lang, examInfo.targetDate)}${
+                        examInfo.daysToExam > 0 ? ` · ${copy.settings.daysN(examInfo.daysToExam)}` : ''
+                      }`
+                    : '—',
+                ],
+                [copy.settings.joined, user?.joined ? localDate(lang, user.joined) : '—'],
                 [copy.settings.plan, planLabel(lang, user?.plan ?? learner.plan)],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-start justify-between gap-3">

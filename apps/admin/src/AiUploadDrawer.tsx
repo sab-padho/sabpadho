@@ -39,7 +39,7 @@ export function AiUploadDrawer({
   const examIds = data.exams.map((e) => e.id)
   const initialSubject =
     data.subjects.find((s) => s.id === defaultSubjectId) ?? data.subjects[0]
-  const [subjectId, setSubjectId] = useState(initialSubject?.id ?? 'maths')
+  const [subjectId, setSubjectId] = useState(initialSubject?.id ?? '')
   const activeSubject = data.subjects.find((s) => s.id === subjectId) ?? data.subjects[0]
   const [chapterId, setChapterId] = useState(
     defaultChapterId ?? activeSubject?.chapters[0]?.id ?? '',

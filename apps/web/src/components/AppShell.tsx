@@ -22,12 +22,13 @@ import {
 import { Logo, LogoMark, LangToggle, ThemeToggle } from './brand'
 import { Avatar } from './ui'
 import { cn } from '../lib/utils'
-import { learner, revisionQueue, shelfItems } from '../data/learner'
+import { learner } from '../data/learner'
 import { useCatalog } from '../lib/catalog'
 import { useAuth } from '../lib/auth'
 import { useLocalStorage } from '../lib/hooks'
 import { useLang } from '../lib/lang'
 import { usePrepSetupComplete } from '../lib/onboarding'
+import { useExtraRevision, useRevisionDone, useShelf } from '../lib/shelf'
 import { useToast } from '../lib/toast'
 import { useCopy } from '../lib/ui-copy'
 
@@ -41,12 +42,12 @@ type NavItem = {
   badge?: number
 }
 
-const learnNav: NavItem[] = [
+const baseLearnNav: Omit<NavItem, 'badge'>[] = [
   { to: '/app', label: 'desk', icon: Home, end: true },
   { to: '/app/practice', label: 'practice', icon: PenLine },
   { to: '/app/mocks', label: 'mocks', icon: ClipboardList },
-  { to: '/app/revision', label: 'revision', icon: RotateCcw, badge: revisionQueue.length },
-  { to: '/app/shelf', label: 'shelf', icon: Bookmark, badge: shelfItems.length },
+  { to: '/app/revision', label: 'revision', icon: RotateCcw },
+  { to: '/app/shelf', label: 'shelf', icon: Bookmark },
   { to: '/app/progress', label: 'progress', icon: ChartNoAxesColumn },
 ]
 
@@ -127,9 +128,11 @@ export function AppShell() {
             {inSetupMode ? (
               <div className="flex min-w-0 items-center gap-2">
                 <Logo size="sm" to="/app/onboarding" className="shrink-0" />
-                <span className="shrink-0 rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-brand-ink">
-                  {preferredExam}
-                </span>
+                {preferredExam ? (
+                  <span className="shrink-0 rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-brand-ink">
+                    {preferredExam}
+                  </span>
+                ) : null}
               </div>
             ) : (
               <>
@@ -147,9 +150,11 @@ export function AppShell() {
 
                 <div className="flex min-w-0 items-center gap-2 lg:hidden">
                   <Logo size="sm" to="/app" className="shrink-0" />
-                  <span className="shrink-0 rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-brand-ink">
-                    {preferredExam}
-                  </span>
+                  {preferredExam ? (
+                    <span className="shrink-0 rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-brand-ink">
+                      {preferredExam}
+                    </span>
+                  ) : null}
                 </div>
 
                 <div className="hidden items-center gap-2 text-[14px] lg:flex">
@@ -323,9 +328,11 @@ function SidebarBrandWithExam({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex min-w-0 items-center gap-2" onClick={onNavigate}>
       <Logo size="sm" tone="rail" to="/app" className="shrink-0" />
-      <span className="shrink-0 rounded-full border border-rail-line bg-white/8 px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-rail-ink">
-        {preferredExam}
-      </span>
+      {preferredExam ? (
+        <span className="shrink-0 rounded-full border border-rail-line bg-white/8 px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-rail-ink">
+          {preferredExam}
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -338,6 +345,17 @@ function SidebarNavContent({
   onNavigate?: () => void
 }) {
   const copy = useCopy()
+  const shelf = useShelf()
+  const extraRevision = useExtraRevision()
+  const revisionDone = useRevisionDone()
+  const dueCount = extraRevision.extraIds.filter((id) => !revisionDone.isDone(id)).length
+  const savedCount = shelf.entries.length
+
+  const learnNav: NavItem[] = baseLearnNav.map((item) => {
+    if (item.label === 'revision') return { ...item, badge: dueCount || undefined }
+    if (item.label === 'shelf') return { ...item, badge: savedCount || undefined }
+    return item
+  })
 
   return (
     <nav className="flex flex-1 flex-col overflow-y-auto px-2.5 py-4" aria-label={copy.a11y.portal}>

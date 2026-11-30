@@ -1,8 +1,19 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { AttemptSnapshot, MockPaper } from '../data/mocks'
-import { questionById } from '../data/questions'
+import type { Question } from '../data/question-types'
+import {
+  buildEmptyAccuracyTrend,
+  buildEmptyWeeklyActivity,
+  type AccuracyTrendPoint,
+  type AttemptRow,
+  type ChapterPulseRow,
+  type DailyActivityPoint,
+} from '../data/learner'
+import { useAuth } from './auth'
+import { useCatalog } from './catalog'
 import { isSupabaseConfigured, supabase } from './supabase'
 
-export type AttemptState = {
+export type InProgressAttempt = {
   paperId: string
   answers: Record<string, number>
   marked: string[]
@@ -12,123 +23,465 @@ export type AttemptState = {
   index: number
 }
 
+export type PracticeSprintRecord = {
+  id: string
+  learnerId: string
+  subjectId: string
+  subjectShort: string
+  chapterId: string
+  chapterSlug: string
+  chapterTitle: string
+  totalQuestions: number
+  correctCount: number
+  accuracy: number
+  durationMinutes: number
+  createdAt: string
+}
+
 const ATTEMPT_PREFIX = 'sabpadho-attempt-'
 const RESULT_PREFIX = 'sabpadho-result-'
+const PRACTICE_HISTORY_KEY = 'sabpadho-practice-history-v1'
+const ACTIVITY_EVENT = 'sabpadho-learner-activity-updated'
 
-export function loadAttempt(paperId: string): AttemptState | null {
+function emitActivityEvent() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(ACTIVITY_EVENT))
+  }
+}
+
+function getActiveLearnerId(): string {
   try {
-    const raw = sessionStorage.getItem(`${ATTEMPT_PREFIX}${paperId}`)
-    return raw ? (JSON.parse(raw) as AttemptState) : null
+    const raw = localStorage.getItem('sabpadho-auth-v2')
+    if (!raw) return 'guest'
+    const parsed = JSON.parse(raw) as { id?: string; username?: string }
+    return parsed?.id || parsed?.username || 'guest'
+  } catch {
+    return 'guest'
+  }
+}
+
+export function loadAttempt(paperId: string): InProgressAttempt | null {
+  try {
+    const raw = localStorage.getItem(ATTEMPT_PREFIX + paperId)
+    return raw ? (JSON.parse(raw) as InProgressAttempt) : null
   } catch {
     return null
   }
 }
 
-export function saveAttempt(state: AttemptState) {
+export function saveAttempt(snapshot: InProgressAttempt) {
   try {
-    sessionStorage.setItem(`${ATTEMPT_PREFIX}${state.paperId}`, JSON.stringify(state))
+    localStorage.setItem(ATTEMPT_PREFIX + snapshot.paperId, JSON.stringify(snapshot))
+    emitActivityEvent()
   } catch {
-    /* storage may be full or blocked */
+    // ignore
   }
 }
 
 export function clearAttempt(paperId: string) {
   try {
-    sessionStorage.removeItem(`${ATTEMPT_PREFIX}${paperId}`)
+    localStorage.removeItem(ATTEMPT_PREFIX + paperId)
+    emitActivityEvent()
   } catch {
-    /* ignore */
+    // ignore
   }
 }
 
 export function loadResult(paperId: string): AttemptSnapshot | null {
   try {
-    const raw = localStorage.getItem(`${RESULT_PREFIX}${paperId}`)
-    return raw ? (JSON.parse(raw) as AttemptSnapshot) : null
+    const scope = getActiveLearnerId()
+    const scopedRaw = localStorage.getItem(`${RESULT_PREFIX}${scope}:${paperId}`)
+    if (scopedRaw) return JSON.parse(scopedRaw) as AttemptSnapshot
+    const legacyRaw = localStorage.getItem(RESULT_PREFIX + paperId)
+    return legacyRaw ? (JSON.parse(legacyRaw) as AttemptSnapshot) : null
   } catch {
     return null
   }
 }
 
 export function saveResult(snapshot: AttemptSnapshot) {
+  const learnerId = getActiveLearnerId()
   try {
-    localStorage.setItem(`${RESULT_PREFIX}${snapshot.paperId}`, JSON.stringify(snapshot))
+    localStorage.setItem(`${RESULT_PREFIX}${learnerId}:${snapshot.paperId}`, JSON.stringify(snapshot))
+    emitActivityEvent()
   } catch {
-    /* ignore */
+    // ignore
   }
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const rawAuth = localStorage.getItem('sabpadho-auth-v2')
-      const parsed = rawAuth ? (JSON.parse(rawAuth) as { email?: string }) : null
-      if (parsed?.email) {
-        void supabase.from('mock_attempts').upsert(
-          {
-            learner_email: parsed.email,
-            paper_id: snapshot.paperId,
-            answers: snapshot.answers,
-            marked: snapshot.marked,
-            submitted_at: snapshot.submittedAt,
-            time_used_seconds: snapshot.timeUsedSeconds,
-          },
-          { onConflict: 'learner_email,paper_id' },
-        )
-      }
-    } catch {
-      /* ignore */
-    }
+
+  if (isSupabaseConfigured && supabase && learnerId && learnerId !== 'guest') {
+    void supabase.from('mock_attempts').insert({
+      learner_id: learnerId,
+      paper_id: snapshot.paperId,
+      answers: snapshot.answers,
+      marked: snapshot.marked,
+      time_used_seconds: snapshot.timeUsedSeconds,
+      submitted_at: snapshot.submittedAt,
+    })
   }
 }
 
-export type ComputedResult = {
-  paperId: string
-  correct: number
-  wrong: number
-  unattempted: number
-  score: number
-  maxScore: number
-  accuracy: number
-  total: number
-  sections: Array<{ name: string; correct: number; total: number }>
+function readLocalPracticeHistory(learnerId: string): PracticeSprintRecord[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(`${PRACTICE_HISTORY_KEY}:${learnerId}`)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as PracticeSprintRecord[]
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
 }
 
-export function computeResult(
+export function recordPracticeSprint(input: Omit<PracticeSprintRecord, 'id' | 'learnerId' | 'createdAt'>) {
+  const learnerId = getActiveLearnerId()
+  const record: PracticeSprintRecord = {
+    ...input,
+    id: `sprint-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    learnerId,
+    createdAt: new Date().toISOString(),
+  }
+  try {
+    const current = readLocalPracticeHistory(learnerId)
+    const next = [record, ...current].slice(0, 100)
+    localStorage.setItem(`${PRACTICE_HISTORY_KEY}:${learnerId}`, JSON.stringify(next))
+    emitActivityEvent()
+  } catch {
+    // ignore
+  }
+
+  if (isSupabaseConfigured && supabase && learnerId && learnerId !== 'guest') {
+    void supabase.from('practice_attempts').insert({
+      learner_id: learnerId,
+      subject_id: input.subjectId,
+      chapter_id: input.chapterId,
+      total_questions: input.totalQuestions,
+      correct_count: input.correctCount,
+      accuracy: input.accuracy,
+    })
+  }
+}
+
+export function scoreSnapshot(
   paper: MockPaper,
-  answers: Record<string, number>,
-  _timeUsedSeconds?: number,
-  lookupQuestion: (id: string) => { correct: number } | undefined = questionById,
-): ComputedResult {
+  snapshot: AttemptSnapshot,
+  resolveQuestion?: (id: string) => Question | undefined,
+) {
   let correct = 0
   let wrong = 0
   let unattempted = 0
-  let total = 0
-
   const sections = paper.sections.map((section) => {
-    let sectionCorrect = 0
-    for (const questionId of section.questionIds) {
-      total += 1
-      const question = lookupQuestion(questionId)
-      const picked = answers[questionId]
-      if (picked === undefined || picked === null) {
+    let secCorrect = 0
+    let secWrong = 0
+    section.questionIds.forEach((qid) => {
+      const pick = snapshot.answers[qid]
+      const question = resolveQuestion ? resolveQuestion(qid) : undefined
+      if (pick === undefined) {
         unattempted += 1
-      } else if (question && picked === question.correct) {
+      } else if (question && pick === question.correct) {
         correct += 1
-        sectionCorrect += 1
+        secCorrect += 1
       } else {
         wrong += 1
+        secWrong += 1
       }
+    })
+    const score = secCorrect * 2 - secWrong * 0.5
+    const max = section.questionIds.length * 2
+    const attempted = secCorrect + secWrong
+    const accuracy = attempted ? Math.round((secCorrect / attempted) * 100) : 0
+    return {
+      name: section.name,
+      score,
+      max,
+      total: section.questionIds.length,
+      correct: secCorrect,
+      wrong: secWrong,
+      accuracy,
     }
-    return { name: section.name, correct: sectionCorrect, total: section.questionIds.length }
   })
-
-  const score = Math.max(0, correct * 2 - wrong * 0.5)
+  const totalQuestions = paper.sections.reduce((sum, item) => sum + item.questionIds.length, 0)
+  const score = correct * 2 - wrong * 0.5
+  const maxScore = totalQuestions * 2
+  const attempted = correct + wrong
+  const accuracy = attempted ? Math.round((correct / attempted) * 100) : 0
   return {
-    paperId: paper.id,
+    score,
+    maxScore,
     correct,
     wrong,
     unattempted,
-    score,
-    maxScore: total * 2,
-    accuracy: total ? Math.round((correct / total) * 100) : 0,
-    total,
+    accuracy,
     sections,
   }
+}
+
+function formatShortDate(iso: string): string {
+  try {
+    const dt = new Date(iso)
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    return `${dt.getDate()} ${months[dt.getMonth()]}`
+  } catch {
+    return ''
+  }
+}
+
+export function useLearnerActivity() {
+  const { user } = useAuth()
+  const { mockPapers, questionById, subjectById, allChapters } = useCatalog()
+  const learnerId = user?.id || user?.username || 'guest'
+  const [tick, setTick] = useState(0)
+  const [dbSprints, setDbSprints] = useState<PracticeSprintRecord[] | null>(null)
+  const [dbMocks, setDbMocks] = useState<AttemptSnapshot[] | null>(null)
+
+  const reload = useCallback(() => setTick((v) => v + 1), [])
+
+  useEffect(() => {
+    window.addEventListener(ACTIVITY_EVENT, reload)
+    window.addEventListener('storage', reload)
+    return () => {
+      window.removeEventListener(ACTIVITY_EVENT, reload)
+      window.removeEventListener('storage', reload)
+    }
+  }, [reload])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !user?.id) {
+      setDbSprints(null)
+      setDbMocks(null)
+      return
+    }
+    let active = true
+    Promise.all([
+      supabase
+        .from('practice_attempts')
+        .select('*')
+        .eq('learner_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('mock_attempts')
+        .select('*')
+        .eq('learner_id', user.id)
+        .order('submitted_at', { ascending: false })
+        .limit(50),
+    ]).then(([sprintRes, mockRes]) => {
+      if (!active) return
+      if (!sprintRes.error && Array.isArray(sprintRes.data)) {
+        setDbSprints(
+          sprintRes.data.map((row) => {
+            const chapter = allChapters.find((c) => c.id === row.chapter_id)
+            const subject = subjectById[row.subject_id]
+            return {
+              id: String(row.id),
+              learnerId: user.id,
+              subjectId: row.subject_id,
+              subjectShort: subject?.short || row.subject_id,
+              chapterId: row.chapter_id,
+              chapterSlug: chapter?.slug || row.chapter_id,
+              chapterTitle: chapter?.title.en || row.chapter_id,
+              totalQuestions: Number(row.total_questions ?? 0),
+              correctCount: Number(row.correct_count ?? 0),
+              accuracy: Number(row.accuracy ?? 0),
+              durationMinutes: Math.max(1, Math.round(Number(row.total_questions ?? 0) * 1.2)),
+              createdAt: String(row.created_at),
+            }
+          }),
+        )
+      }
+      if (!mockRes.error && Array.isArray(mockRes.data)) {
+        setDbMocks(
+          mockRes.data.map((row) => ({
+            paperId: String(row.paper_id),
+            answers: (row.answers as Record<string, number>) ?? {},
+            marked: Array.isArray(row.marked) ? (row.marked as string[]) : [],
+            timeUsedSeconds: Number(row.time_used_seconds ?? 0),
+            submittedAt: String(row.submitted_at),
+          })),
+        )
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [user?.id, allChapters, subjectById, tick])
+
+  return useMemo(() => {
+    void tick
+    const sprints = dbSprints ?? readLocalPracticeHistory(learnerId)
+    const mockResults: Array<{ paper: MockPaper; snapshot: AttemptSnapshot }> = []
+
+    if (dbMocks) {
+      for (const snap of dbMocks) {
+        const paper = mockPapers.find((p) => p.id === snap.paperId)
+        if (paper) mockResults.push({ paper, snapshot: snap })
+      }
+    } else {
+      for (const paper of mockPapers) {
+        const snap = loadResult(paper.id)
+        if (snap) mockResults.push({ paper, snapshot: snap })
+      }
+    }
+
+    const weekly = buildEmptyWeeklyActivity()
+    const byDateKey = new Map<string, DailyActivityPoint>()
+    for (const day of weekly) byDateKey.set(day.dateKey, day)
+
+    const activeDateKeys = new Set<string>()
+    let totalQuestionsAllTime = 0
+    let totalCorrectAllTime = 0
+
+    const chapterAgg = new Map<
+      string,
+      { chapter: string; subject: string; attempts: number; correct: number; total: number }
+    >()
+    const subjectAgg = new Map<string, { attempts: number; correct: number; total: number }>()
+
+    for (const sp of sprints) {
+      const dateKey = sp.createdAt.slice(0, 10)
+      activeDateKeys.add(dateKey)
+      const slot = byDateKey.get(dateKey)
+      if (slot) {
+        slot.questions += sp.totalQuestions
+        slot.minutes += sp.durationMinutes
+      }
+      totalQuestionsAllTime += sp.totalQuestions
+      totalCorrectAllTime += sp.correctCount
+
+      const chPrev = chapterAgg.get(sp.chapterId) ?? {
+        chapter: sp.chapterTitle,
+        subject: sp.subjectShort,
+        attempts: 0,
+        correct: 0,
+        total: 0,
+      }
+      chPrev.attempts += 1
+      chPrev.correct += sp.correctCount
+      chPrev.total += sp.totalQuestions
+      chapterAgg.set(sp.chapterId, chPrev)
+
+      const subPrev = subjectAgg.get(sp.subjectId) ?? { attempts: 0, correct: 0, total: 0 }
+      subPrev.attempts += 1
+      subPrev.correct += sp.correctCount
+      subPrev.total += sp.totalQuestions
+      subjectAgg.set(sp.subjectId, subPrev)
+    }
+
+    for (const { paper, snapshot } of mockResults) {
+      const dateKey = snapshot.submittedAt.slice(0, 10)
+      activeDateKeys.add(dateKey)
+      const scored = scoreSnapshot(paper, snapshot, questionById)
+      const answered = scored.correct + scored.wrong
+      const mins = Math.max(1, Math.round(snapshot.timeUsedSeconds / 60))
+      const slot = byDateKey.get(dateKey)
+      if (slot) {
+        slot.questions += answered
+        slot.minutes += mins
+      }
+      totalQuestionsAllTime += answered
+      totalCorrectAllTime += scored.correct
+    }
+
+    const questionsThisWeek = weekly.reduce((sum, d) => sum + d.questions, 0)
+    const minutesThisWeek = weekly.reduce((sum, d) => sum + d.minutes, 0)
+    const overallAccuracy =
+      totalQuestionsAllTime > 0 ? Math.round((totalCorrectAllTime / totalQuestionsAllTime) * 100) : 0
+
+    // Compute consecutive-day streak up to today
+    let streak = 0
+    const cursor = new Date()
+    for (let i = 0; i < 365; i += 1) {
+      const key = cursor.toISOString().slice(0, 10)
+      if (activeDateKeys.has(key)) {
+        streak += 1
+        cursor.setDate(cursor.getDate() - 1)
+      } else if (i === 0) {
+        // Allow today not yet completed if yesterday was active
+        cursor.setDate(cursor.getDate() - 1)
+      } else {
+        break
+      }
+    }
+
+    const trend: AccuracyTrendPoint[] =
+      totalQuestionsAllTime > 0
+        ? buildEmptyAccuracyTrend().map((item, idx, arr) =>
+            idx === arr.length - 1 ? { ...item, accuracy: overallAccuracy } : item,
+          )
+        : buildEmptyAccuracyTrend()
+
+    const combinedAttempts: Array<{ ts: number; row: AttemptRow }> = [
+      ...sprints.map((sp) => ({
+        ts: Date.parse(sp.createdAt) || 0,
+        row: {
+          id: sp.id,
+          title: sp.chapterTitle,
+          kind: 'Sprint' as const,
+          subject: sp.subjectShort,
+          date: formatShortDate(sp.createdAt),
+          score: `${sp.correctCount} / ${sp.totalQuestions}`,
+          accuracy: sp.accuracy,
+          to: `/app/practice/${sp.chapterSlug}`,
+        },
+      })),
+      ...mockResults.map(({ paper, snapshot }) => {
+        const scored = scoreSnapshot(paper, snapshot, questionById)
+        return {
+          ts: Date.parse(snapshot.submittedAt) || 0,
+          row: {
+            id: `${paper.id}-${snapshot.submittedAt}`,
+            title: paper.title,
+            kind: 'Mock' as const,
+            subject: paper.exam || 'Mock',
+            date: formatShortDate(snapshot.submittedAt),
+            score: `${scored.score} / ${scored.maxScore}`,
+            accuracy: scored.accuracy,
+            to: `/app/mocks/${paper.id}/result`,
+          },
+        }
+      }),
+    ]
+    combinedAttempts.sort((a, b) => b.ts - a.ts)
+    const recentAttempts = combinedAttempts.slice(0, 8).map((x) => x.row)
+
+    const chapterPulse: ChapterPulseRow[] = Array.from(chapterAgg.values()).map((c) => ({
+      chapter: c.chapter,
+      subject: c.subject,
+      attempts: c.attempts,
+      accuracy: c.total > 0 ? Math.round((c.correct / c.total) * 100) : 0,
+    }))
+
+    const subjectAccuracyById: Record<string, number> = {}
+    for (const [sid, val] of subjectAgg.entries()) {
+      subjectAccuracyById[sid] = val.total > 0 ? Math.round((val.correct / val.total) * 100) : 0
+    }
+
+    const chapterStatsById: Record<string, { attempts: number; accuracy?: number }> = {}
+    for (const [cid, val] of chapterAgg.entries()) {
+      chapterStatsById[cid] = {
+        attempts: val.attempts,
+        accuracy: val.total > 0 ? Math.round((val.correct / val.total) * 100) : undefined,
+      }
+    }
+
+    // Check if any mock paper has an active in-progress attempt
+    const inProgressMock = mockPapers
+      .map((p) => ({ paper: p, attempt: loadAttempt(p.id) }))
+      .find((x) => x.attempt !== null)
+
+    return {
+      weeklyActivity: weekly,
+      accuracyTrend: trend,
+      recentAttempts,
+      chapterPulse,
+      subjectAccuracyById,
+      chapterStatsById,
+      questionsThisWeek,
+      minutesThisWeek,
+      overallAccuracy,
+      totalCheckedAnswers: totalQuestionsAllTime,
+      streak,
+      mockResults,
+      inProgressMock: inProgressMock ?? null,
+    }
+  }, [tick, dbSprints, dbMocks, learnerId, mockPapers, questionById])
 }

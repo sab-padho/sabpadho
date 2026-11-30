@@ -83,8 +83,12 @@ export function Onboarding() {
       })
       notify(
         lang === 'hi'
-          ? `आपका ${preferredExam} अध्ययन डेस्क तैयार है!`
-          : `Your ${preferredExam} study desk is ready!`,
+          ? preferredExam
+            ? `आपका ${preferredExam} अध्ययन डेस्क तैयार है!`
+            : 'आपका अध्ययन डेस्क तैयार है!'
+          : preferredExam
+            ? `Your ${preferredExam} study desk is ready!`
+            : 'Your study desk is ready!',
         'success',
       )
       navigate('/app', { replace: true })
@@ -101,7 +105,7 @@ export function Onboarding() {
             <SectionLabel>
               {lang === 'hi' ? 'सेटअप' : 'Setup'} · {step + 1}/{totalSteps}
             </SectionLabel>
-            <Badge tone="brand">{preferredExam}</Badge>
+            {preferredExam ? <Badge tone="brand">{preferredExam}</Badge> : null}
           </div>
           <h1 className="mt-1 font-display text-[24px] font-semibold tracking-[-0.02em] text-ink sm:text-[28px]">
             {lang === 'hi'

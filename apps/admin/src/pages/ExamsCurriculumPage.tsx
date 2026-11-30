@@ -71,7 +71,7 @@ export function ExamsCurriculumPage() {
     [admin, data.exams],
   )
   const [selectedExamId, setSelectedExamId] = useState<string>(
-    () => accessibleExams[0]?.id ?? data.exams[0]?.id ?? 'SSC CGL',
+    () => accessibleExams[0]?.id ?? data.exams[0]?.id ?? '',
   )
   const activeExam =
     accessibleExams.find((e) => e.id === selectedExamId) ??
@@ -909,11 +909,10 @@ export function ExamsCurriculumPage() {
               })}
             </div>
 
-            {canManageExams &&
-            !['SSC CGL', 'SSC CHSL', 'SSC GD', 'Railways', 'Banking'].includes(activeExam.id) ? (
+            {canManageExams ? (
               <div className="flex items-center justify-between rounded-xl border border-negative/30 bg-negative-soft/35 p-4">
                 <div>
-                  <p className="text-[14.5px] font-semibold text-ink">Remove Custom Exam Track</p>
+                  <p className="text-[14.5px] font-semibold text-ink">Remove Exam Track</p>
                   <p className="text-[13px] text-muted">
                     Removes {activeExam.label} from SabPadho signup &amp; exam switchers.
                   </p>
@@ -923,7 +922,7 @@ export function ExamsCurriculumPage() {
                   onClick={() => {
                     if (window.confirm(`Remove exam track "${activeExam.label}"?`)) {
                       const fallbackId =
-                        accessibleExams.find((e) => e.id !== activeExam.id)?.id ?? 'SSC CGL'
+                        accessibleExams.find((e) => e.id !== activeExam.id)?.id ?? ''
                       void deleteExam(activeExam.id)
                       setSelectedExamId(fallbackId)
                       notify(`Removed ${activeExam.label}`)
@@ -1709,7 +1708,7 @@ export function NoteEditorModal({
     status: PublishStatus
   }) => Promise<void>
 }) {
-  const [subjectId, setSubjectId] = useState(initial?.subjectId ?? subjects[0]?.id ?? 'maths')
+  const [subjectId, setSubjectId] = useState(initial?.subjectId ?? subjects[0]?.id ?? '')
   const currentSub = subjects.find((s) => s.id === subjectId) ?? subjects[0]
   const [chapterId, setChapterId] = useState(
     initial?.chapterId ?? currentSub?.chapters[0]?.id ?? '',
@@ -1962,7 +1961,7 @@ export function QuestionEditorModal({
     status: PublishStatus
   }) => Promise<void>
 }) {
-  const [subjectId, setSubjectId] = useState(initial?.subjectId ?? subjects[0]?.id ?? 'maths')
+  const [subjectId, setSubjectId] = useState(initial?.subjectId ?? subjects[0]?.id ?? '')
   const currentSub = subjects.find((s) => s.id === subjectId) ?? subjects[0]
   const [chapterId, setChapterId] = useState(
     initial?.chapterId ?? currentSub?.chapters[0]?.id ?? '',

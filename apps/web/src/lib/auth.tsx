@@ -7,8 +7,12 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { getExamConfig, isValidExam, type ExamId } from '../data/exams'
+import { getExamConfig, isValidExam, readRuntimeExams, type ExamId } from '../data/exams'
 import { isSupabaseConfigured, supabase } from './supabase'
+
+function defaultExamId(): ExamId {
+  return readRuntimeExams()[0]?.id ?? ''
+}
 
 const AUTH_KEY = 'sabpadho-auth-v2'
 const DEVICE_ID_KEY = 'sabpadho-device-id'
@@ -291,7 +295,7 @@ function buildProfile(data: {
     firstName,
     initials,
     email,
-    preferredExam: isValidExam(data.preferredExam) ? data.preferredExam : 'SSC CGL',
+    preferredExam: isValidExam(data.preferredExam) ? data.preferredExam : defaultExamId(),
     plan: data.plan || 'Free plan',
     joined:
       data.joined ||
@@ -768,7 +772,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       name,
       email,
       mode,
-      preferredExam = 'SSC CGL',
+      preferredExam = defaultExamId(),
       from,
       forceTakeover = false,
     }: {
@@ -1009,7 +1013,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const startGoogleAuth = useCallback(
     async ({
       mode,
-      preferredExam = 'SSC CGL',
+      preferredExam = defaultExamId(),
       from,
     }: {
       mode: 'signin' | 'signup'
@@ -1165,7 +1169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             mode: parsedIntent.mode === 'signin' ? 'signin' : 'signup',
             preferredExam: isValidExam(parsedIntent.preferredExam)
               ? parsedIntent.preferredExam
-              : 'SSC CGL',
+              : defaultExamId(),
             from: parsedIntent.from,
           })
           if (!cancelled && !res.ok && !res.conflict) {
@@ -1220,7 +1224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         mode: parsedIntent.mode === 'signin' ? 'signin' : 'signup',
         preferredExam: isValidExam(parsedIntent.preferredExam)
           ? parsedIntent.preferredExam
-          : 'SSC CGL',
+          : defaultExamId(),
         from: parsedIntent.from,
       })
       if (!cancelled && !res.ok && !res.conflict) {
@@ -1553,7 +1557,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isPasswordModalOpen =
     Boolean(user) && (manualPasswordModal || (!user!.passwordSet && !passwordSnoozed))
 
-  const preferredExam: ExamId = user?.preferredExam ?? 'SSC CGL'
+  const preferredExam: ExamId = user?.preferredExam || defaultExamId()
 
   return (
     <AuthContext.Provider

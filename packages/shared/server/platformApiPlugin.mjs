@@ -182,7 +182,7 @@ function applyEnvSuperAdminPassword(state) {
   account.envPasswordFingerprint = fingerprint
   account.passwordHash = hashPassword(desired)
   // Sessions minted under the previous password stop working.
-  state.staffTokens = {}
+  for (const sid of Object.keys(state.staffTokens || {})) revokeSession(state, sid)
   account.mustChangePassword = false
   account.updatedAt = new Date().toISOString()
   if (account.status === 'Invited') account.status = 'Active'
@@ -243,6 +243,7 @@ function defaultState() {
       },
     },
     staffTokens: {},
+    revokedSessions: {},
     inviteDispatches: [],
     razorpay: {
       enabled: false,
@@ -347,7 +348,15 @@ function normalizePlatformState(parsed) {
       migratedTokens[tok] = { ...sess, username: canonical }
     }
   }
+  // Sessions that passed their expiry are dropped, signed or not.
+  const nowMs = Date.now()
+  for (const [sid, session] of Object.entries(migratedTokens)) {
+    if (Number(session?.expiresAt) > 0 && Number(session.expiresAt) <= nowMs) {
+      delete migratedTokens[sid]
+    }
+  }
   parsed.staffTokens = migratedTokens
+  pruneRevokedSessions(parsed)
 
   parsed.inviteDispatches = Array.isArray(parsed.inviteDispatches)
     ? parsed.inviteDispatches.map((d) => ({
@@ -678,18 +687,135 @@ async function dispatchStaffOnboardingEmail({
   }
 }
 
-function getAuthenticatedAdmin(req, state) {
+/** Staff sessions stay valid across restarts and across serverless instances. */
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+let cachedSessionKey = null
+let warnedUnstableSessions = false
+
+/**
+ * Key for the signed session tokens.
+ *
+ * SESSION_SECRET wins; otherwise a key derived from SUPER_ADMIN_PASSWORD is used
+ * so sessions survive a cold start on a deployment that has no persistent store
+ * yet (the account itself is re-seeded deterministically from the same secret).
+ */
+function sessionKey() {
+  if (cachedSessionKey) return cachedSessionKey
+  const explicit = String(process.env.SESSION_SECRET || '').trim()
+  const password = String(process.env.SUPER_ADMIN_PASSWORD || '').trim()
+  const material = explicit || password
+  if (material) {
+    cachedSessionKey = crypto
+      .createHmac('sha256', material)
+      .update('sabpadho-admin-session-v1')
+      .digest()
+  } else {
+    cachedSessionKey = crypto.randomBytes(32)
+    if (!warnedUnstableSessions) {
+      warnedUnstableSessions = true
+      console.warn(
+        '[sabpadho-platform] no SESSION_SECRET or SUPER_ADMIN_PASSWORD: sessions end when this process restarts',
+      )
+    }
+  }
+  return cachedSessionKey
+}
+
+function signSessionToken({ username, sid, expiresAt }) {
+  const body = Buffer.from(
+    JSON.stringify({ u: username, s: sid, e: expiresAt }),
+  ).toString('base64url')
+  const signature = crypto
+    .createHmac('sha256', sessionKey())
+    .update(body)
+    .digest('base64url')
+  return `adm_${body}.${signature}`
+}
+
+/** Returns the payload of a valid signed token, or null. */
+function readSessionToken(token) {
+  if (!token.startsWith('adm_')) return null
+  const separator = token.indexOf('.')
+  if (separator === -1) return null
+  const body = token.slice(4, separator)
+  const signature = token.slice(separator + 1)
+  const expected = crypto.createHmac('sha256', sessionKey()).update(body).digest('base64url')
+  const given = Buffer.from(signature)
+  const want = Buffer.from(expected)
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return null
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))
+    if (!payload?.u || !payload?.s || !Number.isFinite(payload.e)) return null
+    if (payload.e <= Date.now()) return null
+    return payload
+  } catch {
+    return null
+  }
+}
+
+function bearerToken(req) {
   const authHeader = String(req.headers.authorization || '')
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+  return authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+}
+
+function getAuthenticatedAdmin(req, state) {
+  const token = bearerToken(req)
   if (!token) return null
-  const session = state.staffTokens?.[token]
-  if (!session) return null
-  const account = state.staff?.[session.username]
+
+  const payload = readSessionToken(token)
+  if (payload) {
+    if (state.revokedSessions?.[payload.s]) return null
+    const account = state.staff?.[payload.u]
+    if (!account || account.status === 'Suspended') return null
+    return { account, token, sid: payload.s }
+  }
+
+  // Opaque tokens issued before signed sessions existed.
+  const legacy = state.staffTokens?.[token]
+  if (!legacy) return null
+  const account = state.staff?.[legacy.username]
   if (!account || account.status === 'Suspended') {
     delete state.staffTokens[token]
     return null
   }
-  return { account, token }
+  return { account, token, sid: null, legacyToken: token }
+}
+
+/**
+ * Drops the stored session records that match `predicate` and remembers them as
+ * revoked, so the signed tokens stop working even though they carry no server
+ * state of their own.
+ */
+function revokeSessions(state, predicate, { exceptSid = null } = {}) {
+  let revoked = 0
+  const now = Date.now()
+  for (const [sid, session] of Object.entries(state.staffTokens || {})) {
+    if (!session || typeof session !== 'object') continue
+    if (exceptSid && sid === exceptSid) continue
+    if (!predicate(session)) continue
+    delete state.staffTokens[sid]
+    state.revokedSessions = state.revokedSessions || {}
+    state.revokedSessions[sid] = now + SESSION_TTL_MS
+    revoked += 1
+  }
+  return revoked
+}
+
+function revokeSession(state, sid) {
+  if (!sid) return
+  if (state.staffTokens?.[sid]) delete state.staffTokens[sid]
+  state.revokedSessions = state.revokedSessions || {}
+  state.revokedSessions[sid] = Date.now() + SESSION_TTL_MS
+}
+
+function pruneRevokedSessions(state) {
+  const now = Date.now()
+  const kept = {}
+  for (const [sid, expiresAt] of Object.entries(state.revokedSessions || {})) {
+    if (Number(expiresAt) > now) kept[sid] = expiresAt
+  }
+  state.revokedSessions = kept
 }
 
 export function createPlatformMiddleware() {
@@ -871,12 +997,20 @@ export function createPlatformMiddleware() {
           })
         }
 
-        const token = `adm_${crypto.randomBytes(24).toString('hex')}`
+        const sid = crypto.randomBytes(16).toString('hex')
+        const expiresAt = Date.now() + SESSION_TTL_MS
+        const token = signSessionToken({
+          username: account.username,
+          sid,
+          expiresAt,
+        })
         account.lastLoginAt = new Date().toISOString()
-        state.staffTokens[token] = {
+        state.staffTokens[sid] = {
           username: account.username,
           createdAt: account.lastLoginAt,
+          expiresAt,
         }
+        pruneRevokedSessions(state)
         appendAudit(
           state,
           account.username,
@@ -899,14 +1033,15 @@ export function createPlatformMiddleware() {
       if (!auth) {
         return sendJson(res, 401, { error: 'Your admin session expired. Please sign in again.' })
       }
-      const { account: actorAccount, token: actorToken } = auth
+      const { account: actorAccount, sid: actorSessionId } = auth
 
       if (req.method === 'GET' && url === '/api/admin/auth/me') {
         return sendJson(res, 200, { admin: sanitizeStaffAccount(actorAccount) })
       }
 
       if (req.method === 'POST' && url === '/api/admin/auth/logout') {
-        delete state.staffTokens[actorToken]
+        if (actorSessionId) revokeSession(state, actorSessionId)
+        else delete state.staffTokens[auth.legacyToken]
         await savePlatformState(state)
         return sendJson(res, 200, { ok: true })
       }
@@ -949,6 +1084,10 @@ export function createPlatformMiddleware() {
         actorAccount.mustChangePassword = false
         actorAccount.status = 'Active'
         actorAccount.updatedAt = new Date().toISOString()
+        // Everyone else signed in as this account is signed out.
+        revokeSessions(state, (sess) => sess.username === actorAccount.username, {
+          exceptSid: actorSessionId,
+        })
 
         appendAudit(
           state,
@@ -1151,11 +1290,9 @@ export function createPlatformMiddleware() {
         target.status = target.mustChangePassword ? 'Invited' : 'Active'
         target.updatedAt = new Date().toISOString()
 
-        for (const [tok, sess] of Object.entries(state.staffTokens)) {
-          if (sess.username === target.username && tok !== actorToken) {
-            delete state.staffTokens[tok]
-          }
-        }
+        revokeSessions(state, (sess) => sess.username === target.username, {
+          exceptSid: actorSessionId,
+        })
 
         appendAudit(
           state,
@@ -1200,11 +1337,9 @@ export function createPlatformMiddleware() {
         target.status = 'Invited'
         target.updatedAt = now
 
-        for (const [tok, sess] of Object.entries(state.staffTokens)) {
-          if (sess.username === target.username && tok !== actorToken) {
-            delete state.staffTokens[tok]
-          }
-        }
+        revokeSessions(state, (sess) => sess.username === target.username, {
+          exceptSid: actorSessionId,
+        })
 
         const delivery = await dispatchStaffOnboardingEmail({
           name: target.name,
@@ -1268,9 +1403,7 @@ export function createPlatformMiddleware() {
             })
           }
           delete state.staff[targetUsername]
-          for (const [tok, sess] of Object.entries(state.staffTokens)) {
-            if (sess.username === targetUsername) delete state.staffTokens[tok]
-          }
+          revokeSessions(state, (sess) => sess.username === targetUsername)
           appendAudit(
             state,
             actorAccount.username,
@@ -1306,9 +1439,8 @@ export function createPlatformMiddleware() {
             delete state.staff[target.username]
             target.username = nextUname
             state.staff[nextUname] = target
-            for (const sess of Object.values(state.staffTokens)) {
-              if (sess.username === targetUsername) sess.username = nextUname
-            }
+            // Signed tokens carry the old address, so those sessions end here.
+            revokeSessions(state, (sess) => sess.username === targetUsername)
           }
         }
 
@@ -1329,9 +1461,7 @@ export function createPlatformMiddleware() {
           ) {
             target.status = body.status
             if (body.status === 'Suspended') {
-              for (const [tok, sess] of Object.entries(state.staffTokens)) {
-                if (sess.username === target.username) delete state.staffTokens[tok]
-              }
+              revokeSessions(state, (sess) => sess.username === target.username)
             }
           }
         }

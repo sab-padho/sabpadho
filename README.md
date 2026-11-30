@@ -110,6 +110,7 @@ app imports `apps/web` sources.
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** — legacy `service_role` JWT, accepted as an alternative |
 | `VITE_SITE_URL` | canonical URL for SEO tags |
 | `VITE_GOOGLE_CLIENT_ID` | Google sign-in (optional) |
+| `SESSION_SECRET` | optional — HMAC key for admin session tokens (falls back to a key derived from `SUPER_ADMIN_PASSWORD`) |
 | `SUPER_ADMIN_USERNAME` | optional — super admin sign-in address (default `superadmin@sabpadho.com`); changing it renames the account |
 | `SUPER_ADMIN_PASSWORD` | optional — super admin password; changing it and redeploying rotates the password |
 | `VERCEL_APP` | `web` or `admin` |
@@ -136,6 +137,12 @@ account is renamed (same id, hash and role) and the old address stops working.
    you want the password to live only in the database.
 3. *From a machine with the server credentials*: `node scripts/set-admin-password.mjs '<password>'`
    writes the hash straight to the store and revokes every active session for the account.
+
+**Admin sessions.** Session tokens are signed (`adm_<payload>.<hmac>`) and carry their own
+expiry, so they keep working across restarts and across serverless instances. Revocation is
+recorded server-side: signing out, changing a password, resetting a staff password, suspending or
+deleting an account, renaming an address, or rotating `SUPER_ADMIN_PASSWORD` all invalidate the
+affected tokens. A token lives for 7 days.
 
 **API.** `/api/*` is served by the function built from `packages/shared/server` — the same
 handlers Vite mounts in development. State lives in `platform_state` when `SUPABASE_URL` and

@@ -1,11 +1,5 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import crypto from 'node:crypto'
-import { fileURLToPath } from 'node:url'
-
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const PLATFORM_FILE = path.resolve(REPO_ROOT, '.cache', 'sabpadho-platform.json')
-const LEARNER_AUTH_FILE = path.resolve(REPO_ROOT, '.cache', 'sabpadho-auth-directory.json')
+import { platformStore, learnerAuthStore, isRemoteStore } from './stateStore.mjs'
 
 const STAFF_DOMAIN = 'sabpadho.com'
 const SUPER_ADMIN_USERNAME = `superadmin@${STAFF_DOMAIN}`
@@ -127,6 +121,33 @@ function normalizeLearnerHandle(raw, fallbackEmail = '') {
   )
 }
 
+let cachedBootstrapPassword = null
+
+function bootstrapSuperAdminPassword() {
+  if (cachedBootstrapPassword) return cachedBootstrapPassword
+
+  const fromEnv = String(process.env.SUPER_ADMIN_PASSWORD || '').trim()
+  if (fromEnv) {
+    cachedBootstrapPassword = fromEnv
+    return fromEnv
+  }
+
+  if (!isRemoteStore) {
+    cachedBootstrapPassword = 'SuperAdmin@123'
+    return cachedBootstrapPassword
+  }
+
+  // Serverless production: never ship a known password. Generate one once per
+  // process, log it for the operator, and require a change at first sign-in.
+  const generated = generateTempPassword()
+  console.warn(
+    `[sabpadho-platform] created the super admin with a generated password: ${generated}` +
+      ' — sign in, change it, then delete this log line.',
+  )
+  cachedBootstrapPassword = generated
+  return generated
+}
+
 function defaultState() {
   const now = new Date().toISOString()
   return {
@@ -138,11 +159,11 @@ function defaultState() {
         username: SUPER_ADMIN_USERNAME,
         name: 'Super Admin',
         email: SUPER_ADMIN_USERNAME,
-        passwordHash: hashPassword('SuperAdmin@123'),
+        passwordHash: hashPassword(bootstrapSuperAdminPassword()),
         role: 'super_admin',
         permissions: ['*'],
         allowedExams: ['*'],
-        mustChangePassword: false,
+        mustChangePassword: isRemoteStore && !String(process.env.SUPER_ADMIN_PASSWORD || '').trim(),
         status: 'Active',
         invitedBy: SUPER_ADMIN_USERNAME,
         createdAt: now,
@@ -199,100 +220,89 @@ function defaultState() {
   }
 }
 
-function loadPlatformState() {
-  try {
-    if (fs.existsSync(PLATFORM_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(PLATFORM_FILE, 'utf8'))
-      if (parsed && typeof parsed === 'object' && parsed.staff) {
-        // Migrate any legacy staff usernames (e.g. "superadmin") to <handle>@sabpadho.com
-        const migratedStaff = {}
-        for (const [key, acc] of Object.entries(parsed.staff)) {
-          if (!acc || typeof acc !== 'object') continue
-          const canonical = normalizeStaffUsername(acc.username || key, acc.email)
-          const cleanEmail =
-            acc.email && !String(acc.email).endsWith('@sabpadho.in')
-              ? String(acc.email).toLowerCase()
-              : canonical
-          migratedStaff[canonical] = {
-            ...acc,
-            username: canonical,
-            email: cleanEmail,
-            invitedBy: acc.invitedBy
-              ? normalizeStaffUsername(acc.invitedBy)
-              : SUPER_ADMIN_USERNAME,
-          }
-        }
-        if (!migratedStaff[SUPER_ADMIN_USERNAME]) {
-          migratedStaff[SUPER_ADMIN_USERNAME] = defaultState().staff[SUPER_ADMIN_USERNAME]
-        }
-        parsed.staff = migratedStaff
-
-        const migratedTokens = {}
-        for (const [tok, sess] of Object.entries(parsed.staffTokens || {})) {
-          if (!sess || typeof sess !== 'object') continue
-          const canonical = normalizeStaffUsername(sess.username)
-          if (migratedStaff[canonical]) {
-            migratedTokens[tok] = { ...sess, username: canonical }
-          }
-        }
-        parsed.staffTokens = migratedTokens
-
-        parsed.inviteDispatches = Array.isArray(parsed.inviteDispatches)
-          ? parsed.inviteDispatches.map((d) => ({
-              ...d,
-              username: normalizeStaffUsername(d.username, d.email),
-            }))
-          : []
-        parsed.razorpay = { ...defaultState().razorpay, ...(parsed.razorpay || {}) }
-        parsed.catalog = { ...defaultState().catalog, ...(parsed.catalog || {}) }
-        return parsed
-      }
+function normalizePlatformState(parsed) {
+  if (parsed && typeof parsed === 'object' && parsed.staff) {
+  // Migrate any legacy staff usernames (e.g. "superadmin") to <handle>@sabpadho.com
+  const migratedStaff = {}
+  for (const [key, acc] of Object.entries(parsed.staff)) {
+    if (!acc || typeof acc !== 'object') continue
+    const canonical = normalizeStaffUsername(acc.username || key, acc.email)
+    const cleanEmail =
+      acc.email && !String(acc.email).endsWith('@sabpadho.in')
+        ? String(acc.email).toLowerCase()
+        : canonical
+    migratedStaff[canonical] = {
+      ...acc,
+      username: canonical,
+      email: cleanEmail,
+      invitedBy: acc.invitedBy
+        ? normalizeStaffUsername(acc.invitedBy)
+        : SUPER_ADMIN_USERNAME,
     }
-  } catch {
-    // Fallback to clean DB state
   }
-  const initial = defaultState()
-  savePlatformState(initial)
-  return initial
+  if (!migratedStaff[SUPER_ADMIN_USERNAME]) {
+    migratedStaff[SUPER_ADMIN_USERNAME] = defaultState().staff[SUPER_ADMIN_USERNAME]
+  }
+  parsed.staff = migratedStaff
+
+  const migratedTokens = {}
+  for (const [tok, sess] of Object.entries(parsed.staffTokens || {})) {
+    if (!sess || typeof sess !== 'object') continue
+    const canonical = normalizeStaffUsername(sess.username)
+    if (migratedStaff[canonical]) {
+      migratedTokens[tok] = { ...sess, username: canonical }
+    }
+  }
+  parsed.staffTokens = migratedTokens
+
+  parsed.inviteDispatches = Array.isArray(parsed.inviteDispatches)
+    ? parsed.inviteDispatches.map((d) => ({
+        ...d,
+        username: normalizeStaffUsername(d.username, d.email),
+      }))
+    : []
+  parsed.razorpay = { ...defaultState().razorpay, ...(parsed.razorpay || {}) }
+  parsed.catalog = { ...defaultState().catalog, ...(parsed.catalog || {}) }
+    parsed.version = 2
+    return parsed
+  }
+  return defaultState()
+}
+
+async function loadPlatformState() {
+  const raw = await platformStore.load()
+  const state = normalizePlatformState(raw)
+  const needsPersist =
+    !raw ||
+    !raw.staff ||
+    !raw.catalog ||
+    !raw.staffTokens ||
+    raw.version !== state.version
+  if (needsPersist) await platformStore.save(state)
+  return state
 }
 
 function savePlatformState(state) {
-  try {
-    fs.mkdirSync(path.dirname(PLATFORM_FILE), { recursive: true })
-    fs.writeFileSync(PLATFORM_FILE, JSON.stringify(state, null, 2), 'utf8')
-  } catch {
-    // Ignore read-only filesystem errors
-  }
+  return platformStore.save(state)
 }
 
-function loadLearnerAuthStore() {
-  try {
-    if (fs.existsSync(LEARNER_AUTH_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(LEARNER_AUTH_FILE, 'utf8'))
-      if (parsed && typeof parsed === 'object') {
-        return {
-          directory: parsed.directory || {},
-          sessions: parsed.sessions || {},
-        }
-      }
+async function loadLearnerAuthStore() {
+  const raw = await learnerAuthStore.load()
+  if (raw && typeof raw === 'object') {
+    return {
+      directory: raw.directory || {},
+      sessions: raw.sessions || {},
     }
-  } catch {
-    // Fallback
   }
   return { directory: {}, sessions: {} }
 }
 
 function saveLearnerAuthStore(store) {
-  try {
-    fs.mkdirSync(path.dirname(LEARNER_AUTH_FILE), { recursive: true })
-    fs.writeFileSync(LEARNER_AUTH_FILE, JSON.stringify(store, null, 2), 'utf8')
-  } catch {
-    // Ignore read-only filesystem errors
-  }
+  return learnerAuthStore.save(store)
 }
 
-function buildLearnersFromStores(state) {
-  const authStore = loadLearnerAuthStore()
+async function buildLearnersFromStores(state) {
+  const authStore = await loadLearnerAuthStore()
   const directoryEntries = Object.values(authStore.directory || {})
   const sessions = authStore.sessions || {}
   const catalogLearners = Array.isArray(state.catalog.learners) ? state.catalog.learners : []
@@ -442,6 +452,31 @@ function hasPermission(account, permission) {
 }
 
 function readJsonBody(req, limitBytes = 2_000_000) {
+  // Serverless hosts (Vercel) hand over an already-parsed body and a consumed
+  // stream, so prefer the parsed value when it is present.
+  if (req.body !== undefined && req.body !== null) {
+    const parsed = req.body
+    if (Buffer.isBuffer(parsed)) {
+      try {
+        return Promise.resolve(parsed.length ? JSON.parse(parsed.toString('utf8')) : {})
+      } catch (err) {
+        return Promise.reject(err)
+      }
+    }
+    if (typeof parsed === 'string') {
+      if (!parsed) return Promise.resolve({})
+      try {
+        return Promise.resolve(JSON.parse(parsed))
+      } catch (err) {
+        return Promise.reject(err)
+      }
+    }
+    return Promise.resolve(parsed)
+  }
+
+  // Some hosts consume the stream before handing over the request.
+  if (req.readableEnded || req.complete) return Promise.resolve({})
+
   return new Promise((resolve, reject) => {
     let raw = ''
     req.on('data', (chunk) => {
@@ -559,7 +594,7 @@ function getAuthenticatedAdmin(req, state) {
   return { account, token }
 }
 
-function createPlatformMiddleware() {
+export function createPlatformMiddleware() {
   return async (req, res, next) => {
     const rawUrl = req.url || ''
     const url = rawUrl.split('?')[0]
@@ -572,7 +607,7 @@ function createPlatformMiddleware() {
       return next()
     }
 
-    const state = loadPlatformState()
+    const state = await loadPlatformState()
 
     try {
       // ======================================================================
@@ -753,7 +788,7 @@ function createPlatformMiddleware() {
             : 'Signed in to Admin Console',
           account.username,
         )
-        savePlatformState(state)
+        await savePlatformState(state)
 
         return sendJson(res, 200, {
           token,
@@ -774,7 +809,7 @@ function createPlatformMiddleware() {
 
       if (req.method === 'POST' && url === '/api/admin/auth/logout') {
         delete state.staffTokens[actorToken]
-        savePlatformState(state)
+        await savePlatformState(state)
         return sendJson(res, 200, { ok: true })
       }
 
@@ -824,7 +859,7 @@ function createPlatformMiddleware() {
           'Updated account password',
           actorAccount.username,
         )
-        savePlatformState(state)
+        await savePlatformState(state)
 
         return sendJson(res, 200, {
           admin: sanitizeStaffAccount(actorAccount),
@@ -847,7 +882,7 @@ function createPlatformMiddleware() {
           'Updated own profile details',
           actorAccount.username,
         )
-        savePlatformState(state)
+        await savePlatformState(state)
         return sendJson(res, 200, { admin: sanitizeStaffAccount(actorAccount) })
       }
 
@@ -976,7 +1011,7 @@ function createPlatformMiddleware() {
           `Created staff account (${ROLE_PRESETS[role]?.label || role})`,
           `${name} · ${username}`,
         )
-        savePlatformState(state)
+        await savePlatformState(state)
 
         return sendJson(res, 201, {
           account: sanitizeStaffAccount(newAccount),
@@ -1032,7 +1067,7 @@ function createPlatformMiddleware() {
             : 'Changed password for staff account',
           target.username,
         )
-        savePlatformState(state)
+        await savePlatformState(state)
 
         return sendJson(res, 200, {
           ok: true,
@@ -1104,7 +1139,7 @@ function createPlatformMiddleware() {
           'Issued one-time temporary password',
           target.username,
         )
-        savePlatformState(state)
+        await savePlatformState(state)
 
         return sendJson(res, 200, {
           account: sanitizeStaffAccount(target),
@@ -1144,7 +1179,7 @@ function createPlatformMiddleware() {
             'Deleted staff account',
             targetUsername,
           )
-          savePlatformState(state)
+          await savePlatformState(state)
           return sendJson(res, 200, { ok: true })
         }
 
@@ -1210,7 +1245,7 @@ function createPlatformMiddleware() {
           `Updated staff account (${target.role} · ${target.status})`,
           target.username,
         )
-        savePlatformState(state)
+        await savePlatformState(state)
         return sendJson(res, 200, { account: sanitizeStaffAccount(target) })
       }
 
@@ -1238,7 +1273,7 @@ function createPlatformMiddleware() {
           })
         }
 
-        const authStore = loadLearnerAuthStore()
+        const authStore = await loadLearnerAuthStore()
         if (authStore.directory[handle]) {
           return sendJson(res, 409, {
             error: `Learner username @${handle} already exists.`,
@@ -1262,7 +1297,7 @@ function createPlatformMiddleware() {
           createdAt: nowIso,
           updatedAt: nowIso,
         }
-        saveLearnerAuthStore(authStore)
+        await saveLearnerAuthStore(authStore)
 
         appendAudit(
           state,
@@ -1271,10 +1306,10 @@ function createPlatformMiddleware() {
           'Created learner account',
           `${name} (@${handle})`,
         )
-        savePlatformState(state)
+        await savePlatformState(state)
 
         return sendJson(res, 201, {
-          learners: buildLearnersFromStores(state),
+          learners: await buildLearnersFromStores(state),
         })
       }
 
@@ -1288,7 +1323,7 @@ function createPlatformMiddleware() {
         const learnerId = decodeURIComponent(parts[0] || '')
         const subAction = parts[1] || ''
 
-        const authStore = loadLearnerAuthStore()
+        const authStore = await loadLearnerAuthStore()
         const dirEntry = Object.values(authStore.directory).find(
           (e) => e.id === learnerId || e.username === learnerId,
         )
@@ -1342,7 +1377,7 @@ function createPlatformMiddleware() {
           if (revokeSessions && authStore.sessions[handle]) {
             delete authStore.sessions[handle]
           }
-          saveLearnerAuthStore(authStore)
+          await saveLearnerAuthStore(authStore)
 
           if (catEntry) {
             catEntry.passwordSet = true
@@ -1355,11 +1390,11 @@ function createPlatformMiddleware() {
             'Changed learner password',
             `@${handle} (${learnerId})`,
           )
-          savePlatformState(state)
+          await savePlatformState(state)
 
           return sendJson(res, 200, {
             ok: true,
-            learners: buildLearnersFromStores(state),
+            learners: await buildLearnersFromStores(state),
           })
         }
 
@@ -1369,7 +1404,7 @@ function createPlatformMiddleware() {
             dirEntry?.email || catEntry?.email,
           )
           delete authStore.sessions[handle]
-          saveLearnerAuthStore(authStore)
+          await saveLearnerAuthStore(authStore)
 
           appendAudit(
             state,
@@ -1378,11 +1413,11 @@ function createPlatformMiddleware() {
             'Cleared active learner device session',
             `@${handle}`,
           )
-          savePlatformState(state)
+          await savePlatformState(state)
 
           return sendJson(res, 200, {
             ok: true,
-            learners: buildLearnersFromStores(state),
+            learners: await buildLearnersFromStores(state),
           })
         }
 
@@ -1434,7 +1469,7 @@ function createPlatformMiddleware() {
                 delete authStore.sessions[oldHandle]
               }
             }
-            saveLearnerAuthStore(authStore)
+            await saveLearnerAuthStore(authStore)
           }
 
           if (catEntry) {
@@ -1461,11 +1496,11 @@ function createPlatformMiddleware() {
             'Updated learner account details',
             `@${nextHandle} (${learnerId})`,
           )
-          savePlatformState(state)
+          await savePlatformState(state)
 
           return sendJson(res, 200, {
             ok: true,
-            learners: buildLearnersFromStores(state),
+            learners: await buildLearnersFromStores(state),
           })
         }
 
@@ -1476,7 +1511,7 @@ function createPlatformMiddleware() {
           )
           delete authStore.directory[handle]
           delete authStore.sessions[handle]
-          saveLearnerAuthStore(authStore)
+          await saveLearnerAuthStore(authStore)
 
           if (catIndex >= 0) {
             state.catalog.learners.splice(catIndex, 1)
@@ -1489,11 +1524,11 @@ function createPlatformMiddleware() {
             'Removed learner account',
             `@${handle} (${learnerId})`,
           )
-          savePlatformState(state)
+          await savePlatformState(state)
 
           return sendJson(res, 200, {
             ok: true,
-            learners: buildLearnersFromStores(state),
+            learners: await buildLearnersFromStores(state),
           })
         }
       }
@@ -1506,7 +1541,7 @@ function createPlatformMiddleware() {
           hydrated: true,
           catalog: {
             ...state.catalog,
-            learners: buildLearnersFromStores(state),
+            learners: await buildLearnersFromStores(state),
           },
           razorpay: sanitizeRazorpayForAdmin(state.razorpay),
           staffCount: Object.keys(state.staff).length,
@@ -1539,7 +1574,7 @@ function createPlatformMiddleware() {
             )
           : null
 
-        savePlatformState(state)
+        await savePlatformState(state)
         return sendJson(res, 200, {
           ok: true,
           updatedAt: state.updatedAt,
@@ -1613,7 +1648,7 @@ function createPlatformMiddleware() {
           `Updated Razorpay ${nextMode.toUpperCase()} configuration (${state.razorpay.enabled ? 'Enabled' : 'Disabled'})`,
           nextKeyId || 'No Key ID',
         )
-        savePlatformState(state)
+        await savePlatformState(state)
 
         return sendJson(res, 200, {
           razorpay: sanitizeRazorpayForAdmin(state.razorpay),
@@ -1655,7 +1690,7 @@ function createPlatformMiddleware() {
           `Verified Razorpay ${mode.toUpperCase()} API & HMAC pipeline`,
           keyId,
         )
-        savePlatformState(state)
+        await savePlatformState(state)
 
         return sendJson(res, 200, {
           ok: verified,
@@ -1678,6 +1713,7 @@ function createPlatformMiddleware() {
 }
 
 export function platformApiPlugin() {
+  console.log(`[sabpadho-platform] state store: ${isRemoteStore ? 'supabase' : 'local .cache file'}`)
   return {
     name: 'sabpadho-platform-api',
     configureServer(server) {

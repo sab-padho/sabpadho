@@ -16,6 +16,7 @@
     "admin:dev": "vite apps/admin --config apps/admin/vite.config.ts --host 0.0.0.0",
     "build": "npm run web:build && npm run admin:build",
     "build:all": "npm run build",
+    "vercel:build": "node scripts/vercel-build.mjs",
     "web:build": "tsc -p apps/web/tsconfig.json && vite build apps/web --config apps/web/vite.config.ts",
     "admin:build": "tsc -p apps/admin/tsconfig.json && vite build apps/admin --config apps/admin/vite.config.ts",
     "preview": "node scripts/dev-all.mjs --preview",

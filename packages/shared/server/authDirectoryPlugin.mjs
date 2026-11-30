@@ -1,10 +1,5 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import crypto from 'node:crypto'
-import { fileURLToPath } from 'node:url'
-
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const STORE_FILE = path.resolve(REPO_ROOT, '.cache', 'sabpadho-auth-directory.json')
+import { learnerAuthStore } from './stateStore.mjs'
 
 function hashPassword(plain) {
   const salt = crypto.randomBytes(16).toString('hex')
@@ -30,41 +25,54 @@ function defaultState() {
   }
 }
 
-function loadState() {
-  try {
-    if (fs.existsSync(STORE_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8'))
-      if (parsed && typeof parsed === 'object' && parsed.directory && parsed.sessions) {
-        if (
-          parsed.directory.test &&
-          (parsed.directory.test.id === 'L-1040' ||
-            String(parsed.directory.test.email || '').toLowerCase() === 'test@gmail.com')
-        ) {
-          delete parsed.directory.test
-          if (parsed.sessions.test) delete parsed.sessions.test
-          saveState(parsed)
-        }
-        return parsed
-      }
+async function loadState() {
+  const parsed = await learnerAuthStore.load()
+  if (parsed && typeof parsed === 'object' && parsed.directory && parsed.sessions) {
+    if (
+      parsed.directory.test &&
+      (parsed.directory.test.id === 'L-1040' ||
+        String(parsed.directory.test.email || '').toLowerCase() === 'test@gmail.com')
+    ) {
+      delete parsed.directory.test
+      if (parsed.sessions.test) delete parsed.sessions.test
+      await saveState(parsed)
     }
-  } catch {
-    // Fallback to clean state
+    return parsed
   }
   const initial = defaultState()
-  saveState(initial)
+  await saveState(initial)
   return initial
 }
 
 function saveState(state) {
-  try {
-    fs.mkdirSync(path.dirname(STORE_FILE), { recursive: true })
-    fs.writeFileSync(STORE_FILE, JSON.stringify(state, null, 2), 'utf8')
-  } catch {
-    // Ignore filesystem errors in read-only environments
-  }
+  return learnerAuthStore.save(state)
 }
 
 function readJsonBody(req) {
+  // Serverless hosts hand over an already-parsed body and a consumed stream.
+  if (req.body !== undefined && req.body !== null) {
+    const parsed = req.body
+    if (Buffer.isBuffer(parsed)) {
+      try {
+        return Promise.resolve(parsed.length ? JSON.parse(parsed.toString('utf8')) : {})
+      } catch (err) {
+        return Promise.reject(err)
+      }
+    }
+    if (typeof parsed === 'string') {
+      if (!parsed) return Promise.resolve({})
+      try {
+        return Promise.resolve(JSON.parse(parsed))
+      } catch (err) {
+        return Promise.reject(err)
+      }
+    }
+    return Promise.resolve(parsed)
+  }
+
+  // Some hosts consume the stream before handing over the request.
+  if (req.readableEnded || req.complete) return Promise.resolve({})
+
   return new Promise((resolve, reject) => {
     let raw = ''
     req.on('data', (chunk) => {
@@ -102,14 +110,14 @@ function deriveDisplayName(rawName, username) {
     .join(' ') || 'Learner'
 }
 
-function createAuthMiddleware() {
+export function createAuthMiddleware() {
   return async (req, res, next) => {
     const url = req.url ? req.url.split('?')[0] : ''
     if (!url.startsWith('/api/auth/')) {
       return next()
     }
 
-    const state = loadState()
+    const state = await loadState()
 
     try {
       if (req.method === 'GET' && url === '/api/auth/google-accounts') {
@@ -177,7 +185,7 @@ function createAuthMiddleware() {
             updatedAt: now.toISOString(),
           }
           state.directory[username] = entry
-          saveState(state)
+          await saveState(state)
         }
 
         if (entry.status === 'Suspended') {
@@ -215,7 +223,7 @@ function createAuthMiddleware() {
           startedAt: nowIso,
           lastSeenAt: nowIso,
         }
-        saveState(state)
+        await saveState(state)
 
         return sendJson(res, 200, {
           outcome: 'ok',
@@ -294,7 +302,7 @@ function createAuthMiddleware() {
           startedAt: nowIso,
           lastSeenAt: nowIso,
         }
-        saveState(state)
+        await saveState(state)
 
         return sendJson(res, 200, {
           outcome: 'ok',
@@ -328,7 +336,7 @@ function createAuthMiddleware() {
         entry.passwordHash = hashPassword(newPassword)
         entry.passwordSet = true
         entry.updatedAt = new Date().toISOString()
-        saveState(state)
+        await saveState(state)
 
         return sendJson(res, 200, { ok: true })
       }
@@ -369,7 +377,7 @@ function createAuthMiddleware() {
         const active = state.sessions[username]
         if (active && (!sessionToken || active.sessionToken === sessionToken)) {
           delete state.sessions[username]
-          saveState(state)
+          await saveState(state)
         }
         return sendJson(res, 200, { ok: true })
       }
@@ -383,7 +391,7 @@ function createAuthMiddleware() {
         if (entry && active && active.sessionToken === sessionToken && preferredExam) {
           entry.preferredExam = preferredExam
           entry.updatedAt = new Date().toISOString()
-          saveState(state)
+          await saveState(state)
         }
         return sendJson(res, 200, { ok: true })
       }

@@ -76,28 +76,56 @@ Vite 8, React 19, TypeScript 7, React Router 7, Tailwind CSS 4 and lucide-react 
 
 SabPadho is an independent study aid and is not affiliated with the Staff Selection Commission.
 
-## Deploy
+## Deploy (Vercel)
 
-**Learner portal (Vercel).** `vercel.json` at the repository root pins the project to the Vite framework and builds `apps/web`:
+Both apps deploy to Vercel from this one repository as **two projects**. Each project keeps
+**Root Directory empty** (the repository root) and picks the app with an environment variable:
 
-| Setting | Value |
+| Project | `VERCEL_APP` | Builds | Serves |
+| --- | --- | --- | --- |
+| Learner portal (`sabpadho.com`) | `web` (or unset) | `apps/web` | public site |
+| Admin console (`admin.sabpadho.com`) | `admin` | `apps/admin` | staff console + `/api` |
+
+Everything else comes from the committed [`vercel.json`](vercel.json): framework `vite`,
+install `npm install --include=dev --no-audit --no-fund`, build `node scripts/vercel-build.mjs`,
+output `dist`, plus the SPA fallback that leaves `/api/*` and static assets alone. Setting the
+Root Directory to `apps/web` or `apps/admin` also works — each app carries its own
+`vercel.json` and `api/` entry — but the root-directory setup above is the supported one.
+
+**Environment variables (both projects)**
+
+| Variable | Purpose |
 | --- | --- |
-| Framework preset | Vite — do not leave the project on the Next.js preset (it fails with `NEXT_NO_VERSION`) |
-| Install command | `npm install --include=dev --no-audit --no-fund` |
-| Build command | `npm run web:build` |
-| Output directory | `apps/web/dist` |
-| Node.js | `>=22.12.0` (`engines.node` in `package.json`) |
+| `VITE_SUPABASE_URL` | Supabase project URL (browser) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable/anon key (browser) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **server only** — lets `/api` read and write `platform_state` |
+| `VITE_SITE_URL` | canonical URL for SEO tags |
+| `VITE_GOOGLE_CLIENT_ID` | Google sign-in (optional) |
+| `SUPER_ADMIN_PASSWORD` | optional — password for the super admin created on first boot |
+| `VERCEL_APP` | `web` or `admin` |
 
-Environment variables to set in the Vercel project: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SITE_URL`, `VITE_GOOGLE_CLIENT_ID` (see `.env.example`). Run the SQL migrations in `database/migrations/` against that Supabase project before the first deploy.
+`SUPABASE_SERVICE_ROLE_KEY` must never be exposed as a `VITE_` variable: it is what lets the
+serverless functions read staff accounts and session tokens. `platform_state` has RLS enabled
+with no policies, so anon clients cannot read it.
 
-`npm install` is used instead of `npm ci` on purpose: `npm ci` refuses to run when the
-committed `package-lock.json` has drifted (for example after an editor or a different npm
-version rewrites the optional-dependency entries), which blocks the deploy. `npm install`
-reconciles the tree and keeps the build moving.
+**First boot of the admin console.** If no `platform_state` row exists the API seeds one. With
+`SUPER_ADMIN_PASSWORD` set, that is the super admin password; otherwise a generated password is
+written to the function logs once (sign in with it and change it immediately). Sign-in address:
+`superadmin@sabpadho.com`.
 
-**Admin portal.** The console is not a static site: every staff login and write goes through `/api/admin/*`, served by `packages/shared/server`. Deploy it wherever that Node process runs (same host as `npm run admin:dev`, or a small Node service), pointing `VITE_SUPABASE_*` at the same project. Serving it from Vercel requires a serverless implementation of that API — see the note in [apps/admin/README.md](apps/admin/README.md).
+**API.** `/api/*` is served by [`api/[...route].js`](api/[...route].js), which runs the same
+handlers Vite mounts in development (`packages/shared/server`). State lives in
+`platform_state` when `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` are set, and in `.cache/`
+locally. Without the service role key the functions fall back to the local file and log a
+warning — fine for `npm run dev`, not for a deployment.
 
-**Database.** Apply `database/migrations/` in filename order; `20261129_010_remove_all_seed_mock_data.sql` clears the historical sample rows and is safe to re-run.
+**Migrations.** Apply `database/migrations/` in filename order before the first deploy,
+including `20261130_011_platform_state_store.sql` (creates `platform_state`). Migration `010`
+clears the historical sample catalogue and is safe to re-run.
+
+**Why `npm install` instead of `npm ci`.** `npm ci` aborts when the committed lockfile has
+drifted (an editor or a different npm version rewriting optional-dependency entries), which
+blocked deploys twice. `npm install` reconciles the tree and keeps the build moving.
 
 ## Admin portal
 

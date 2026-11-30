@@ -137,8 +137,8 @@ export function Learners() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="LEARNER OPERATIONS & CREDENTIALS"
-        title="Learners Directory"
+        eyebrow="Learners"
+        title="Learners"
         description={`${number(data.learners.length)} database learner ${
           data.learners.length === 1 ? 'account' : 'accounts'
         } · Manage learner profiles, @username credentials, passwords, plans, and active device sessions.`}

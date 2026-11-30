@@ -25,19 +25,29 @@ export function Announcements() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="LEARNER COMMUNICATIONS"
+        eyebrow="Announcements"
         title="Announcements"
-        description="Publish mock test schedules, syllabus updates, and exam alerts targeted to all learners or a specific exam track."
+        description="Messages shown to learners in the study portal."
         actions={
           <button
             type="button"
             onClick={() => setComposeOpen(true)}
             className="btn btn-primary btn-sm"
           >
-            <Send size={14} /> New Broadcast
+            <Send size={14} /> New announcement
           </button>
         }
       />
+
+      {data.announcements.length === 0 ? (
+        <div className="card p-8 text-center">
+          <Megaphone size={22} className="mx-auto text-muted" />
+          <p className="mt-2 text-[14.5px] font-medium text-ink">No announcements yet</p>
+          <p className="mt-1 text-[13px] text-muted">
+            Announcements appear on the learner dashboard once sent.
+          </p>
+        </div>
+      ) : null}
 
       <div className="grid gap-4">
         {data.announcements.map((item) => (
@@ -68,8 +78,8 @@ export function Announcements() {
 
       {composeOpen ? (
         <Modal
-          title="Broadcast Learner Announcement"
-          subtitle="Delivered immediately to the SabPadho learner study desk."
+          title="New announcement"
+          subtitle="Appears on the learner dashboard as soon as it is sent."
           onClose={() => setComposeOpen(false)}
         >
           <form onSubmit={handleSend} className="space-y-4">
@@ -94,7 +104,7 @@ export function Announcements() {
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="SSC CGL Full-Length Mock 06 Opens Tomorrow"
+                placeholder="Mock series opens tomorrow"
                 className="field"
               />
             </div>

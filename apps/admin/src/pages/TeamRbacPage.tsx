@@ -8,7 +8,6 @@ import {
   KeyRound,
   Mail,
   Plus,
-  RefreshCw,
   Shield,
   ShieldCheck,
   Trash2,
@@ -157,26 +156,17 @@ export function TeamRbacPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="ACCESS GOVERNANCE & CREDENTIALS"
-        title="Team Accounts & RBAC"
-        description="Manage @sabpadho.com staff accounts, assign or reset passwords, and scope granular module & exam permissions."
+        eyebrow="Team"
+        title="Team & access"
+        description="Staff accounts, passwords and module permissions."
         actions={
-          <>
-            <button
-              type="button"
-              onClick={() => void loadStaff()}
-              className="btn btn-secondary btn-sm"
-            >
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-            </button>
-            <button
-              type="button"
-              onClick={() => setInviteOpen(true)}
-              className="btn btn-primary btn-sm"
-            >
-              <Plus size={15} /> Add Staff Account
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => setInviteOpen(true)}
+            className="btn btn-primary btn-sm"
+          >
+            <Plus size={15} /> Add staff account
+          </button>
         }
       />
 
@@ -232,6 +222,15 @@ export function TeamRbacPage() {
               </tr>
             </thead>
             <tbody>
+              {loading && staff.length === 0 ? (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="px-4 py-8 text-center text-[13px] text-muted">
+                      Loading staff accounts…
+                    </div>
+                  </td>
+                </tr>
+              ) : null}
               {staff.map((member) => {
                 const isPrimaryOwner = member.username === 'superadmin@sabpadho.com'
                 const isSelf = member.username === admin.username

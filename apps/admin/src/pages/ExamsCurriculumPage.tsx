@@ -132,8 +132,8 @@ export function ExamsCurriculumPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          eyebrow="SABPADHO LIVE CURRICULUM ENGINE"
-          title="Exams & Curriculum Setup"
+          eyebrow="Curriculum"
+          title="Curriculum"
           description="Start with one exam track. Subjects come next, then every chapter, note, question and mock inside each subject."
         />
         <div className="card p-8 text-center">
@@ -248,9 +248,9 @@ export function ExamsCurriculumPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="SABPADHO LIVE CURRICULUM ENGINE"
-        title="Exams & Curriculum Setup"
-        description="Configure target exams and manage every subject, chapter primer, study note, bilingual question, and mock test synced live with the SabPadho learner portal."
+        eyebrow="Curriculum"
+        title="Curriculum"
+        description="Exam tracks, their subjects, and the chapters, notes, questions and mocks inside each subject."
         actions={
           <>
             <button
@@ -327,7 +327,7 @@ export function ExamsCurriculumPage() {
               <h2 className="font-display text-[20px] font-bold text-ink">{activeExam.label}</h2>
               <Badge tone="brand">{activeExam.targetDisplay}</Badge>
               <Badge tone={statusTone(activeExam.status)}>
-                {activeExam.status === 'Published' ? 'Live on SabPadho' : activeExam.status}
+                {activeExam.status}
               </Badge>
             </div>
             <p className="mt-1 text-[13.5px] text-muted">
@@ -339,7 +339,7 @@ export function ExamsCurriculumPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             {canManageExams ? (
               <>
-                <span className="text-[13px] text-muted">Portal Live:</span>
+                <span className="text-[13px] text-muted">Published:</span>
                 <Toggle
                   checked={activeExam.status === 'Published'}
                   label={`Publish ${activeExam.label}`}
@@ -968,7 +968,7 @@ export function ExamsCurriculumPage() {
                   Mock Papers for {activeExam.shortLabel}
                 </h3>
                 <p className="text-[13px] text-muted">
-                  Full-length, sectional, and mini papers synced directly with SabPadho’s Mock Hall.
+                  Full-length, sectional and mini papers published to learners.
                   {scopedSubject
                     ? ` Papers are created for ${activeExam.shortLabel} as a whole and can mix questions from ${scopedSubject.name}.`
                     : ''}
@@ -1154,7 +1154,7 @@ export function ExamsCurriculumPage() {
             await upsertExam(record)
             setSelectedExamId(record.id)
             setExamModal(null)
-            notify(`Saved exam track "${record.label}" & synced with SabPadho`)
+            notify(`Exam track "${record.label}" saved`)
           }}
         />
       ) : null}
@@ -1203,7 +1203,7 @@ export function ExamsCurriculumPage() {
           onSave={async (payload) => {
             await upsertNote(payload)
             setNoteModal(null)
-            notify('Saved bilingual study note & synced with SabPadho')
+            notify('Study note saved')
           }}
         />
       ) : null}
@@ -1220,7 +1220,7 @@ export function ExamsCurriculumPage() {
           onSave={async (payload) => {
             await upsertQuestion(payload)
             setQuestionModal(null)
-            notify('Saved bilingual question & synced with SabPadho')
+            notify('Question saved')
           }}
         />
       ) : null}
@@ -1311,7 +1311,7 @@ function ExamEditorModal({
   return (
     <Modal
       title={initial ? `Edit Exam · ${initial.label}` : 'Add New Exam Track'}
-      subtitle="Appears immediately in SabPadho signup, learner settings, subjects, sprints, and mocks."
+      subtitle="Learners pick this exam at signup and in settings once it is published."
       onClose={onClose}
       maxWidth="max-w-2xl"
     >
@@ -1556,7 +1556,7 @@ function SubjectEditorModal({
   return (
     <Modal
       title={initial ? `Edit Subject · ${initial.name}` : 'Create New Subject'}
-      subtitle="Synced directly to SabPadho’s Subjects & Practice catalogue."
+      subtitle="Add chapters and content after creating the subject."
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">

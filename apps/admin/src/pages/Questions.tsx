@@ -16,7 +16,7 @@ import {
 import { QuestionEditorModal } from './ExamsCurriculumPage'
 
 export function Questions() {
-  const { data, upsertQuestion, setQuestionStatus, deleteQuestions } = useAdmin()
+  const { data, source, syncing, upsertQuestion, setQuestionStatus, deleteQuestions } = useAdmin()
   const notify = useToast()
 
   const [query, setQuery] = useState('')
@@ -41,6 +41,13 @@ export function Questions() {
       )
     })
   }, [data.questions, examFilter, query, statusFilter, subjectFilter])
+
+  const sourceLabel =
+    source === 'supabase'
+      ? 'Reading live Supabase tables'
+      : source === 'api'
+        ? 'Reading the platform API store'
+        : 'Not synced with the database yet'
 
   function exportCsv() {
     downloadCsv('sabpadho-questions.csv', [
@@ -116,6 +123,23 @@ export function Questions() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[12px] text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <i
+            className={
+              source === 'local'
+                ? 'h-1.5 w-1.5 rounded-full bg-negative'
+                : 'h-1.5 w-1.5 rounded-full bg-positive'
+            }
+          />
+          {sourceLabel}
+          {syncing ? ' · syncing…' : ''}
+        </span>
+        <span>
+          {number(filtered.length)} shown of {number(data.questions.length)} stored
+        </span>
+      </div>
+
       <section className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="admin-table">
@@ -130,6 +154,33 @@ export function Questions() {
               </tr>
             </thead>
             <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="px-4 py-12 text-center">
+                      <p className="text-[15px] font-semibold text-ink">
+                        {data.questions.length === 0
+                          ? 'The question bank is empty'
+                          : 'No questions match these filters'}
+                      </p>
+                      <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-muted">
+                        {data.questions.length === 0
+                          ? 'Questions appear here only when they exist in your database. Add one manually or import a PDF/image with AI.'
+                          : 'Clear the search or reset the exam, subject and status filters to see the rest of the bank.'}
+                      </p>
+                      {data.questions.length === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setEditing('new')}
+                          className="btn btn-primary btn-sm mt-4"
+                        >
+                          <Plus size={14} /> Add the first question
+                        </button>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ) : null}
               {filtered.slice(0, 60).map((q) => (
                 <tr key={q.id}>
                   <td className="max-w-md">

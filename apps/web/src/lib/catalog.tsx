@@ -19,8 +19,34 @@ import {
   type ExamId,
 } from '../data/exams'
 
-export const SHARED_QUESTIONS_KEY = 'sabpadho-platform-questions-v1'
-export const SHARED_NOTES_KEY = 'sabpadho-platform-notes-v1'
+export const SHARED_QUESTIONS_KEY = 'sabpadho-platform-questions-v2'
+export const SHARED_NOTES_KEY = 'sabpadho-platform-notes-v2'
+
+/**
+ * Older builds mirrored the seeded demo catalog into localStorage. Those snapshots would
+ * otherwise keep resurrecting mock questions/exams on devices that used the old build, so
+ * they are deleted once at start-up. Durable data always comes from the database/API.
+ */
+const LEGACY_SHARED_KEYS = [
+  'sabpadho-platform-questions-v1',
+  'sabpadho-platform-notes-v1',
+  'sabpadho-platform-exams-v1',
+]
+
+export function purgeLegacyCatalogCaches() {
+  if (typeof window === 'undefined') return
+  for (const key of LEGACY_SHARED_KEYS) {
+    try {
+      window.localStorage.removeItem(key)
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+if (typeof window !== 'undefined') {
+  purgeLegacyCatalogCaches()
+}
 
 export type ChapterNote = {
   id: string

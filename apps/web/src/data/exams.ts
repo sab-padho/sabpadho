@@ -3,7 +3,7 @@ import type { SubjectId } from './subjects'
 export type BuiltInExamId = 'SSC CGL' | 'SSC CHSL' | 'SSC GD' | 'Railways' | 'Banking'
 export type ExamId = BuiltInExamId | (string & {})
 
-export const SHARED_EXAMS_KEY = 'sabpadho-platform-exams-v1'
+export const SHARED_EXAMS_KEY = 'sabpadho-platform-exams-v2'
 
 export type ExamConfig = {
   id: ExamId

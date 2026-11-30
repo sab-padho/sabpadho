@@ -69,29 +69,39 @@ export function ActivityPage() {
                 <th>When</th>
               </tr>
             </thead>
-            <tbody>
-              {filtered.map((entry) => {
-                const roleDef =
-                  entry.actorRole && ROLE_DEFINITIONS[entry.actorRole as AdminRole]
-                    ? ROLE_DEFINITIONS[entry.actorRole as AdminRole]
-                    : null
-                return (
-                  <tr key={entry.id}>
-                    <td className="font-mono font-semibold text-ink">@{entry.actor}</td>
-                    <td>
-                      <Badge tone={roleDef?.tone ?? 'neutral'}>
-                        <Shield size={11} /> {roleDef?.label ?? (entry.actorRole || 'Admin')}
-                      </Badge>
-                    </td>
-                    <td className="text-ink-soft">{entry.action}</td>
-                    <td className="font-medium text-ink">{entry.target}</td>
-                    <td className="text-[12.5px] text-muted" title={formatDate(entry.at)}>
-                      {relativeTime(entry.at)}
+              <tbody>
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-[13.5px] text-muted">
+                      No audit events recorded yet.
                     </td>
                   </tr>
-                )
-              })}
-            </tbody>
+                ) : (
+                  filtered.map((entry) => {
+                    const roleDef =
+                      entry.actorRole && ROLE_DEFINITIONS[entry.actorRole as AdminRole]
+                        ? ROLE_DEFINITIONS[entry.actorRole as AdminRole]
+                        : null
+                    return (
+                      <tr key={entry.id}>
+                        <td className="font-mono text-[13px] font-semibold text-ink">
+                          {entry.actor}
+                        </td>
+                        <td>
+                          <Badge tone={roleDef?.tone ?? 'neutral'}>
+                            <Shield size={11} /> {roleDef?.label ?? (entry.actorRole || 'Admin')}
+                          </Badge>
+                        </td>
+                        <td className="text-ink-soft">{entry.action}</td>
+                        <td className="font-medium text-ink">{entry.target}</td>
+                        <td className="text-[12.5px] text-muted" title={formatDate(entry.at)}>
+                          {relativeTime(entry.at)}
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
           </table>
         </div>
       </section>

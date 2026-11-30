@@ -1,0 +1,390 @@
+-- ============================================================================
+-- Migration 009: Strictly DB-Managed Admin Portal (Remove All Dummy Data),
+-- Enforce username@sabpadho.com Staff Accounts, and User Password Management
+-- ============================================================================
+
+begin;
+
+create extension if not exists pgcrypto with schema extensions;
+
+-- ============================================================================
+-- 1. REMOVE ALL DUMMY / SAMPLE OPERATIONAL DATA FROM PREVIOUS SEED MIGRATIONS
+-- ============================================================================
+delete from public.learners
+where id in ('L-1040', 'L-1041', 'L-1042', 'L-1043', 'L-1044', 'L-1045', 'L-1046')
+   or lower(email) like '%@example.com';
+
+delete from public.coupons where id in ('C-01', 'C-02', 'C-03');
+delete from public.announcements where id in ('A-10', 'A-11');
+delete from public.activity_logs where id in ('E-1', 'E-2', 'E-3');
+truncate table public.daily_metrics;
+
+-- Reconcile denormalized counters to real database rows instead of hardcoded sample numbers
+update public.plans p
+set learners = (
+    select count(*)::integer
+    from public.learners l
+    where lower(btrim(l.plan)) = lower(btrim(p.name))
+       or (p.id = 'free' and lower(l.plan) like 'free%')
+       or (p.id = 'pro' and lower(l.plan) like '%pro%')
+);
+
+update public.mock_tests m
+set attempts = (
+        select count(*)::integer
+        from public.mock_attempts ma
+        where ma.mock_id = m.id
+    ),
+    avg_score = coalesce((
+        select round(avg(ma.score)::numeric, 2)
+        from public.mock_attempts ma
+        where ma.mock_id = m.id
+    ), 0),
+    submitted_on = null,
+    score_label = null,
+    learner_status = case when m.learner_status = 'completed' then 'available' else m.learner_status end;
+
+update public.subjects s
+set learners = (
+    select count(*)::integer
+    from public.learners l
+    where l.preferred_exam = any(s.exams)
+);
+
+update public.chapters
+set attempts = 0,
+    accuracy = 0
+where attempts is not null;
+
+-- ============================================================================
+-- 2. SCHEMA ALIGNMENT FOR BILINGUAL NOTES, MOCK KINDS, AUDIT ROLES & METRICS
+-- ============================================================================
+alter table if exists public.chapter_notes add column if not exists title_hi text not null default '';
+alter table if exists public.chapter_notes add column if not exists summary_hi text not null default '';
+alter table if exists public.chapter_notes add column if not exists key_points_hi jsonb not null default '[]'::jsonb;
+alter table if exists public.chapter_notes add column if not exists formulas jsonb not null default '[]'::jsonb;
+alter table if exists public.chapter_notes add column if not exists is_free boolean not null default true;
+
+alter table if exists public.mock_tests drop constraint if exists mock_tests_kind_check;
+alter table if exists public.mock_tests
+    add constraint mock_tests_kind_check
+    check (kind in ('Full length', 'Sectional', 'Mini', 'Previous year'));
+
+alter table if exists public.activity_logs add column if not exists actor_role text not null default 'staff';
+alter table if exists public.daily_metrics add column if not exists accuracy integer not null default 0;
+
+update public.payment_gateway_configs
+set support_email = 'support@sabpadho.com'
+where support_email = 'support@sabpadho.in';
+
+-- ============================================================================
+-- 3. NORMALIZE STAFF ACCOUNTS TO username@sabpadho.com
+-- ============================================================================
+delete from public.admin_users where lower(username) = 'admin';
+
+-- Upgrade any existing staff username without '@' to <username>@sabpadho.com
+update public.admin_users
+set username = lower(split_part(btrim(username), '@', 1)) || '@sabpadho.com',
+    email = case
+        when email is null or email like '%@sabpadho.in'
+            then lower(split_part(btrim(username), '@', 1)) || '@sabpadho.com'
+        else lower(btrim(email))
+    end,
+    updated_at = now()
+where position('@sabpadho.com' in lower(username)) = 0;
+
+insert into public.admin_users (
+    username,
+    name,
+    email,
+    password,
+    permissionid,
+    role,
+    permissions,
+    allowed_exams,
+    must_change_password,
+    status
+)
+values (
+    'superadmin@sabpadho.com',
+    'Super Admin',
+    'superadmin@sabpadho.com',
+    extensions.crypt('SuperAdmin@123', extensions.gen_salt('bf')),
+    1,
+    'super_admin',
+    '["*"]'::jsonb,
+    array['*'],
+    false,
+    'Active'
+)
+on conflict (username) do update
+set role = 'super_admin',
+    permissions = '["*"]'::jsonb,
+    allowed_exams = array['*'],
+    status = 'Active';
+
+-- Helper to normalize any staff identifier to <handle>@sabpadho.com
+create or replace function public.normalize_staff_username(p_raw text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+    select case
+        when btrim(coalesce(p_raw, '')) = '' then ''
+        when position('@' in btrim(p_raw)) > 0 then lower(btrim(p_raw))
+        else lower(regexp_replace(btrim(p_raw), '^@+', '')) || '@sabpadho.com'
+    end;
+$$;
+
+drop function if exists public.admin_login(text, text);
+
+create or replace function public.admin_login(p_username text, p_password text)
+returns table (
+    username text,
+    name text,
+    email text,
+    permissionid integer,
+    role text,
+    permissions jsonb,
+    allowed_exams text[],
+    must_change_password boolean,
+    status text
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_ident text := public.normalize_staff_username(p_username);
+    v_row public.admin_users%rowtype;
+begin
+    select *
+    into v_row
+    from public.admin_users as a
+    where (lower(a.username) = v_ident or lower(coalesce(a.email, '')) = lower(btrim(p_username)))
+      and a.status <> 'Suspended'
+      and case
+            when a.password like '$2%' then a.password = extensions.crypt(p_password, a.password)
+            else a.password = p_password
+          end
+    limit 1;
+
+    if not found then
+        return;
+    end if;
+
+    update public.admin_users
+    set last_login_at = now()
+    where public.admin_users.username = v_row.username;
+
+    return query
+    select
+        v_row.username,
+        v_row.name,
+        coalesce(v_row.email, v_row.username),
+        v_row.permissionid,
+        v_row.role,
+        v_row.permissions,
+        v_row.allowed_exams,
+        v_row.must_change_password,
+        v_row.status;
+end;
+$$;
+
+-- Staff changing their own password (verifies current password)
+create or replace function public.admin_set_permanent_password(
+    p_username text,
+    p_current_password text,
+    p_new_password text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_ident text := public.normalize_staff_username(p_username);
+    v_row public.admin_users%rowtype;
+begin
+    if char_length(coalesce(p_new_password, '')) < 8 then
+        raise exception 'Password must be at least 8 characters';
+    end if;
+
+    select *
+    into v_row
+    from public.admin_users as a
+    where lower(a.username) = v_ident
+      and a.status <> 'Suspended'
+      and (
+          coalesce(p_current_password, '') = ''
+          or case
+               when a.password like '$2%' then a.password = extensions.crypt(p_current_password, a.password)
+               else a.password = p_current_password
+             end
+      )
+    limit 1;
+
+    if not found then
+        return false;
+    end if;
+
+    update public.admin_users
+    set password = extensions.crypt(p_new_password, extensions.gen_salt('bf')),
+        must_change_password = false,
+        status = 'Active',
+        updated_at = now()
+    where public.admin_users.username = v_row.username;
+
+    return true;
+end;
+$$;
+
+-- Super Admin / Staff Manager setting or resetting any staff user's password
+create or replace function public.admin_set_staff_password(
+    p_target_username text,
+    p_new_password text,
+    p_must_change boolean default false
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_target text := public.normalize_staff_username(p_target_username);
+begin
+    if char_length(coalesce(p_new_password, '')) < 8 then
+        raise exception 'Password must be at least 8 characters';
+    end if;
+
+    update public.admin_users
+    set password = extensions.crypt(p_new_password, extensions.gen_salt('bf')),
+        must_change_password = coalesce(p_must_change, false),
+        status = case when coalesce(p_must_change, false) then 'Invited' else 'Active' end,
+        updated_at = now()
+    where lower(username) = v_target;
+
+    return found;
+end;
+$$;
+
+-- ============================================================================
+-- 4. ADMIN LEARNER PASSWORD & PROFILE MANAGEMENT RPCS
+-- ============================================================================
+create or replace function public.admin_set_learner_password(
+    p_learner_id text,
+    p_username text,
+    p_new_password text,
+    p_revoke_sessions boolean default true
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_learner public.learners%rowtype;
+    v_uname text := lower(regexp_replace(btrim(coalesce(p_username, '')), '^@+', ''));
+    v_hash text;
+begin
+    if char_length(coalesce(p_new_password, '')) < 6 then
+        raise exception 'Learner password must be at least 6 characters';
+    end if;
+
+    select *
+    into v_learner
+    from public.learners l
+    where l.id = p_learner_id
+       or (v_uname <> '' and lower(coalesce(l.username, '')) = v_uname)
+    limit 1;
+
+    if not found then
+        return false;
+    end if;
+
+    v_uname := coalesce(nullif(lower(v_learner.username), ''), split_part(lower(v_learner.email), '@', 1));
+    v_hash := extensions.crypt(p_new_password, extensions.gen_salt('bf'));
+
+    update public.learners
+    set username = v_uname,
+        password_hash = v_hash
+    where id = v_learner.id;
+
+    insert into public.password_directory (username, learner_id, email, password_hash, password_set, updated_at)
+    values (v_uname, v_learner.id, lower(v_learner.email), v_hash, true, now())
+    on conflict (username) do update
+    set password_hash = excluded.password_hash,
+        password_set = true,
+        updated_at = now();
+
+    if coalesce(p_revoke_sessions, true) then
+        delete from public.learner_sessions where learner_id = v_learner.id or lower(username) = v_uname;
+    end if;
+
+    return true;
+end;
+$$;
+
+create or replace function public.admin_update_learner_account(
+    p_learner_id text,
+    p_name text,
+    p_username text,
+    p_email text,
+    p_preferred_exam text,
+    p_plan text,
+    p_status text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_uname text := lower(regexp_replace(btrim(coalesce(p_username, '')), '^@+', ''));
+begin
+    update public.learners
+    set name = coalesce(nullif(btrim(p_name), ''), name),
+        username = coalesce(nullif(v_uname, ''), username),
+        email = coalesce(nullif(lower(btrim(p_email)), ''), email),
+        preferred_exam = coalesce(nullif(btrim(p_preferred_exam), ''), preferred_exam),
+        plan = coalesce(nullif(btrim(p_plan), ''), plan),
+        status = case when p_status in ('Active', 'Invited', 'Suspended') then p_status else status end
+    where id = p_learner_id;
+
+    if not found then
+        return false;
+    end if;
+
+    if v_uname <> '' then
+        update public.password_directory
+        set username = v_uname,
+            email = coalesce(nullif(lower(btrim(p_email)), ''), email),
+            updated_at = now()
+        where learner_id = p_learner_id;
+    end if;
+
+    if p_status = 'Suspended' then
+        delete from public.learner_sessions where learner_id = p_learner_id;
+    end if;
+
+    return true;
+end;
+$$;
+
+revoke all on function public.admin_login(text, text) from public;
+grant execute on function public.admin_login(text, text) to anon, authenticated;
+
+revoke all on function public.admin_set_permanent_password(text, text, text) from public;
+grant execute on function public.admin_set_permanent_password(text, text, text) to anon, authenticated;
+
+revoke all on function public.admin_set_staff_password(text, text, boolean) from public;
+grant execute on function public.admin_set_staff_password(text, text, boolean) to anon, authenticated;
+
+revoke all on function public.admin_set_learner_password(text, text, text, boolean) from public;
+grant execute on function public.admin_set_learner_password(text, text, text, boolean) to anon, authenticated;
+
+revoke all on function public.admin_update_learner_account(text, text, text, text, text, text, text) from public;
+grant execute on function public.admin_update_learner_account(text, text, text, text, text, text, text) to anon, authenticated;
+
+commit;

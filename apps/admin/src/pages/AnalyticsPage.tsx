@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { Download, Filter, Flame, Layers, Target, TrendingUp } from 'lucide-react'
-import { TOTAL_LEARNERS } from '../data'
 import { useAdmin } from '../store'
 import {
   Badge,
@@ -25,14 +24,11 @@ export function AnalyticsPage() {
   const series = useMemo(() => data.daily.slice(-days), [data.daily, days])
 
   const totalAttemptsInWindow = series.reduce((sum, d) => sum + d.attempts, 0)
-  const avgDailyLearners = Math.round(
-    series.reduce((sum, d) => sum + d.learners, 0) / Math.max(1, series.length),
-  )
-  const totalMocksInWindow = series.reduce(
-    (sum, d) => sum + (d.mockCompletions ?? Math.round(d.attempts / 28)),
-    0,
-  )
-  const revenueInWindow = series.reduce((sum, d) => sum + (d.revenueInr ?? 249), 0)
+  const avgDailyLearners = series.length
+    ? Math.round(series.reduce((sum, d) => sum + d.learners, 0) / series.length)
+    : 0
+  const totalMocksInWindow = series.reduce((sum, d) => sum + (d.mockCompletions ?? 0), 0)
+  const revenueInWindow = series.reduce((sum, d) => sum + (d.revenueInr ?? 0), 0)
 
   const examOptions = ['All Exams', ...data.exams.map((e) => e.id)]
 
@@ -43,7 +39,7 @@ export function AnalyticsPage() {
         ? Math.round(
             matchingLearners.reduce((s, l) => s + l.accuracy, 0) / matchingLearners.length,
           )
-        : 71
+        : 0
       const questionsCount = data.questions.filter(
         (q) => q.status === 'Published' && q.exams.includes(exam.id),
       ).length
@@ -55,7 +51,7 @@ export function AnalyticsPage() {
         .reduce((s, m) => s + m.attempts, 0)
       return {
         exam,
-        learnerShare: matchingLearners.length * 28 + (exam.id === 'SSC CGL' ? 44 : 18),
+        learnerShare: matchingLearners.length,
         avgAcc,
         questionsCount,
         mocksCount,
@@ -89,19 +85,23 @@ export function AnalyticsPage() {
     return all.sort((a, b) => a.accuracy - b.accuracy).slice(0, 8)
   }, [data.questions, data.subjects, examFilter])
 
-  const totalBase = Math.max(TOTAL_LEARNERS, data.learners.length * 32)
-  const paidCount = data.plans.filter((p) => p.price > 0).reduce((s, p) => s + p.learners, 0)
+  const totalBase = data.learners.length
+  const activeCount = data.learners.filter((l) => l.status === 'Active').length
+  const passwordSetCount = data.learners.filter((l) => l.passwordSet).length
+  const practicedCount = data.learners.filter((l) => l.attempts > 0).length
+  const paidFromLearners = data.learners.filter(
+    (l) => l.plan && !l.plan.toLowerCase().startsWith('free'),
+  ).length
+  const paidFromPlans = data.plans.filter((p) => p.price > 0).reduce((s, p) => s + p.learners, 0)
+  const paidCount = Math.max(paidFromLearners, paidFromPlans)
+  const pctOf = (n: number) => (totalBase > 0 ? Math.min(100, Math.round((n / totalBase) * 100)) : 0)
 
   const funnel = [
-    { stage: 'Registered Google Accounts', count: totalBase, pct: 100 },
-    { stage: 'Completed Prep Personalization', count: Math.round(totalBase * 0.88), pct: 88 },
-    { stage: 'Completed ≥3 Topic Sprints', count: Math.round(totalBase * 0.64), pct: 64 },
-    { stage: 'Sat Full-Length Timed Mock', count: Math.round(totalBase * 0.43), pct: 43 },
-    {
-      stage: 'Converted to Paid Pro Subscription',
-      count: paidCount,
-      pct: Math.round((paidCount / totalBase) * 100),
-    },
+    { stage: 'Registered Learner Accounts', count: totalBase, pct: totalBase > 0 ? 100 : 0 },
+    { stage: 'Active Accounts', count: activeCount, pct: pctOf(activeCount) },
+    { stage: 'Password Configured (@username)', count: passwordSetCount, pct: pctOf(passwordSetCount) },
+    { stage: 'Solved Practice Questions', count: practicedCount, pct: pctOf(practicedCount) },
+    { stage: 'Converted to Paid Plan', count: paidCount, pct: pctOf(paidCount) },
   ]
 
   function exportAnalyticsCsv() {

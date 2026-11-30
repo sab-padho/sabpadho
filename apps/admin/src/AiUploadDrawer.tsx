@@ -16,7 +16,7 @@ import {
   type ExtractedNotes,
   type ExtractedQuestion,
 } from './aiImport'
-import { DEFAULT_EXAM_TARGETS, type Difficulty, type ExamTarget } from './data'
+import { type Difficulty, type ExamTarget } from './data'
 import { useAdmin } from './store'
 import { Badge, Drawer, useToast } from './ui'
 
@@ -36,7 +36,7 @@ export function AiUploadDrawer({
   const { data, importQuestions, importChapterNote, source } = useAdmin()
   const notify = useToast()
 
-  const examIds = data.exams.length > 0 ? data.exams.map((e) => e.id) : DEFAULT_EXAM_TARGETS
+  const examIds = data.exams.map((e) => e.id)
   const initialSubject =
     data.subjects.find((s) => s.id === defaultSubjectId) ?? data.subjects[0]
   const [subjectId, setSubjectId] = useState(initialSubject?.id ?? 'maths')

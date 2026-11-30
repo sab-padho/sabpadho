@@ -11,7 +11,7 @@ import { isSupabaseConfigured, supabase } from '../../web/src/lib/supabase'
 import { SHARED_NOTES_KEY, SHARED_QUESTIONS_KEY } from '../../web/src/lib/catalog'
 import { SHARED_EXAMS_KEY } from '../../web/src/data/exams'
 import {
-  buildCanonicalSeed,
+  emptyAdminData,
   type AdminData,
   type Announcement,
   type Chapter,
@@ -29,8 +29,6 @@ import {
   type Subject,
 } from './data'
 import type { StaffAccount } from './rbac'
-
-const KEY = 'sabpadho-admin-state-v2'
 
 export function toLearnerChapterId(chapterId: string): string {
   return chapterId
@@ -107,8 +105,8 @@ const DEFAULT_RAZORPAY: RazorpayAdminConfig = {
   brandName: 'SabPadho',
   checkoutDescription: 'SabPadho Pro Exam Preparation Pass',
   themeColor: '#5b4585',
-  supportEmail: 'support@sabpadho.in',
-  supportPhone: '+91 98765 43210',
+  supportEmail: 'support@sabpadho.com',
+  supportPhone: '',
   allowedMethods: { upi: true, card: true, netbanking: true, wallet: true },
   webhookEvents: [
     'payment.captured',
@@ -119,8 +117,26 @@ const DEFAULT_RAZORPAY: RazorpayAdminConfig = {
     'refund.processed',
   ],
   lastVerifiedAt: null,
-  updatedBy: 'superadmin',
+  updatedBy: 'superadmin@sabpadho.com',
   updatedAt: null,
+}
+
+export type LearnerCreateInput = {
+  name: string
+  username?: string
+  email: string
+  target: string
+  plan: string
+  password?: string
+}
+
+export type LearnerUpdateInput = {
+  name?: string
+  username?: string
+  email?: string
+  target?: string
+  plan?: string
+  status?: LearnerStatus
 }
 
 type AdminStore = {
@@ -159,8 +175,17 @@ type AdminStore = {
   setMockStatus: (id: string, status: PublishStatus) => void
   duplicateMock: (id: string) => void
   deleteMock: (id: string) => Promise<void>
-  // Learners
+  // Learners & User Password Management
   setLearnerStatus: (id: string, status: LearnerStatus) => void
+  createLearner: (input: LearnerCreateInput) => Promise<{ ok: boolean; error?: string }>
+  updateLearner: (id: string, patch: LearnerUpdateInput) => Promise<{ ok: boolean; error?: string }>
+  setLearnerPassword: (
+    id: string,
+    newPassword: string,
+    revokeSessions?: boolean,
+  ) => Promise<{ ok: boolean; error?: string }>
+  revokeLearnerSession: (id: string) => Promise<{ ok: boolean; error?: string }>
+  deleteLearner: (id: string) => Promise<{ ok: boolean; error?: string }>
   // Subscriptions, Coupons & Razorpay
   upsertPlan: (plan: Plan) => Promise<void>
   setPlanStatus: (id: string, status: PublishStatus) => void
@@ -175,27 +200,6 @@ type AdminStore = {
 }
 
 const AdminContext = createContext<AdminStore | null>(null)
-
-function loadLocalFallback(): AdminData {
-  const base = buildCanonicalSeed()
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<AdminData>
-      if (parsed && Array.isArray(parsed.subjects) && Array.isArray(parsed.exams)) {
-        return {
-          ...base,
-          ...parsed,
-          exams: parsed.exams.length ? parsed.exams : base.exams,
-          notes: Array.isArray(parsed.notes) ? parsed.notes : base.notes,
-        }
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-  return base
-}
 
 function mirrorBrowserSharedKeys(data: AdminData) {
   try {
@@ -255,19 +259,16 @@ export function AdminProvider({
   token: string
   children: ReactNode
 }) {
-  const [data, setData] = useState<AdminData>(loadLocalFallback)
+  const [data, setData] = useState<AdminData>(emptyAdminData)
   const [razorpay, setRazorpay] = useState<RazorpayAdminConfig>(DEFAULT_RAZORPAY)
-  const [source, setSource] = useState<'supabase' | 'api' | 'local'>('api')
+  const [source, setSource] = useState<'supabase' | 'api' | 'local'>(
+    isSupabaseConfigured ? 'supabase' : 'api',
+  )
   const [syncing, setSyncing] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
 
   useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(data))
-      mirrorBrowserSharedKeys(data)
-    } catch {
-      /* ignore */
-    }
+    mirrorBrowserSharedKeys(data)
   }, [data])
 
   const pushSectionToBackend = useCallback(
@@ -345,68 +346,288 @@ export function AdminProvider({
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       })
+
+      let nextData = emptyAdminData()
       if (res.ok) {
         const payload = await res.json()
         if (payload.razorpay) {
           setRazorpay(payload.razorpay)
         }
-        if (!payload.hydrated) {
-          const initialSeed = buildCanonicalSeed()
-          await fetch('/api/admin/hydrate', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ catalog: initialSeed }),
-          })
-          setData((prev) => ({
-            ...initialSeed,
-            learners:
-              Array.isArray(payload.catalog?.learners) && payload.catalog.learners.length > 0
-                ? [
-                    ...payload.catalog.learners,
-                    ...initialSeed.learners.filter(
-                      (sl) =>
-                        !payload.catalog.learners.some(
-                          (rl: { email?: string }) =>
-                            String(rl.email || '').toLowerCase() === sl.email.toLowerCase(),
-                        ),
-                    ),
-                  ]
-                : prev.learners,
-          }))
-        } else if (payload.catalog) {
-          const seedBase = buildCanonicalSeed()
-          setData({
-            exams: payload.catalog.exams?.length ? payload.catalog.exams : seedBase.exams,
-            subjects: payload.catalog.subjects?.length
-              ? payload.catalog.subjects
-              : seedBase.subjects,
-            questions: payload.catalog.questions?.length
-              ? payload.catalog.questions
-              : seedBase.questions,
-            notes: Array.isArray(payload.catalog.notes) ? payload.catalog.notes : seedBase.notes,
-            mocks: payload.catalog.mocks?.length ? payload.catalog.mocks : seedBase.mocks,
-            learners: payload.catalog.learners?.length
-              ? payload.catalog.learners
-              : seedBase.learners,
-            plans: payload.catalog.plans?.length ? payload.catalog.plans : seedBase.plans,
-            coupons: Array.isArray(payload.catalog.coupons)
-              ? payload.catalog.coupons
-              : seedBase.coupons,
+        if (payload.catalog) {
+          nextData = {
+            exams: Array.isArray(payload.catalog.exams) ? payload.catalog.exams : [],
+            subjects: Array.isArray(payload.catalog.subjects) ? payload.catalog.subjects : [],
+            questions: Array.isArray(payload.catalog.questions) ? payload.catalog.questions : [],
+            notes: Array.isArray(payload.catalog.notes) ? payload.catalog.notes : [],
+            mocks: Array.isArray(payload.catalog.mocks) ? payload.catalog.mocks : [],
+            learners: Array.isArray(payload.catalog.learners) ? payload.catalog.learners : [],
+            plans: Array.isArray(payload.catalog.plans) ? payload.catalog.plans : [],
+            coupons: Array.isArray(payload.catalog.coupons) ? payload.catalog.coupons : [],
             announcements: Array.isArray(payload.catalog.announcements)
               ? payload.catalog.announcements
-              : seedBase.announcements,
-            activity: payload.catalog.activity?.length
-              ? payload.catalog.activity
-              : seedBase.activity,
-            daily: payload.catalog.daily?.length ? payload.catalog.daily : seedBase.daily,
+              : [],
+            activity: Array.isArray(payload.catalog.activity) ? payload.catalog.activity : [],
+            daily: Array.isArray(payload.catalog.daily) ? payload.catalog.daily : [],
+          }
+        }
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        const [
+          examsRes,
+          subjectsRes,
+          chaptersRes,
+          notesRes,
+          questionsRes,
+          mocksRes,
+          learnersRes,
+          plansRes,
+          couponsRes,
+          annRes,
+          actRes,
+          dailyRes,
+        ] = await Promise.all([
+          supabase.from('exams').select('*').order('sort_order', { ascending: true }),
+          supabase.from('subjects').select('*').order('sort_order', { ascending: true }),
+          supabase.from('chapters').select('*').order('sort_order', { ascending: true }),
+          supabase.from('chapter_notes').select('*').order('updated_at', { ascending: false }),
+          supabase.from('questions').select('*').order('updated_at', { ascending: false }),
+          supabase.from('mock_tests').select('*').order('updated_at', { ascending: false }),
+          supabase.from('learners').select('*').order('joined_at', { ascending: false }),
+          supabase.from('plans').select('*').order('sort_order', { ascending: true }),
+          supabase.from('coupons').select('*').order('created_at', { ascending: false }),
+          supabase.from('announcements').select('*').order('sent_at', { ascending: false }),
+          supabase.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(200),
+          supabase.from('daily_metrics').select('*').order('metric_date', { ascending: true }).limit(30),
+        ])
+
+        if (examsRes.data) {
+          nextData.exams = examsRes.data.map((r) => ({
+            id: String(r.id),
+            label: String(r.label),
+            shortLabel: String(r.short_label || r.label),
+            tagline: String(r.tagline_en || ''),
+            taglineHi: String(r.tagline_hi || ''),
+            targetDisplay: String(r.target_display || r.label),
+            targetDate: String(r.target_date || ''),
+            daysToExam: Number(r.days_to_exam ?? 0),
+            subjects: Array.isArray(r.subjects) ? r.subjects.map(String) : [],
+            questionsCount: Number(r.questions_count ?? 100),
+            durationMinutes: Number(r.duration_minutes ?? 60),
+            sectionsCount: Number(r.sections_count ?? 4),
+            positiveMarks: Number(r.positive_marks ?? 2),
+            negativeMarks: Number(r.negative_marks ?? 0.5),
+            status: (r.status as PublishStatus) || 'Published',
+            updated: String(r.updated_at || new Date().toISOString()),
+          }))
+        }
+
+        if (subjectsRes.data) {
+          const chRows = chaptersRes.data || []
+          const qRows = questionsRes.data || []
+          nextData.subjects = subjectsRes.data.map((s) => ({
+            id: String(s.id),
+            slug: String(s.slug || s.id),
+            name: String(s.name_en),
+            nameHi: String(s.name_hi || s.name_en),
+            short: String(s.short || s.name_en),
+            code: String(s.code || 'SB'),
+            tint: (s.tint as Subject['tint']) || 'violet',
+            tagline: String(s.tagline || ''),
+            description: String(s.description || ''),
+            section: String(s.paper_section || ''),
+            learners: Number(s.learners ?? 0),
+            accuracy: Number(s.accuracy ?? 0),
+            status: (s.status as PublishStatus) || 'Published',
+            exams: Array.isArray(s.exams) ? s.exams.map(String) : [],
+            chapters: chRows
+              .filter((c) => c.subject_id === s.id)
+              .map((c) => ({
+                id: String(c.id),
+                slug: String(c.slug),
+                title: String(c.title_en),
+                titleEn: String(c.title_en),
+                titleHi: String(c.title_hi || c.title_en),
+                blurb: String(c.blurb || ''),
+                outline: Array.isArray(c.outline) ? c.outline.map(String) : [],
+                notesMarkdown: String(c.notes_markdown || ''),
+                minutes: Number(c.minutes ?? 10),
+                questions: qRows.filter((q) => q.chapter_id === c.id).length,
+                status: (c.status as PublishStatus) || 'Published',
+                difficulty: (c.difficulty as Difficulty) || 'Medium',
+                updated: String(c.updated_at || new Date().toISOString()),
+                isFree: Boolean(c.is_free),
+                exams: Array.isArray(c.exams) ? c.exams.map(String) : [],
+                attempts: c.attempts ?? 0,
+                accuracy: c.accuracy ?? 0,
+              })),
+          }))
+        }
+
+        if (notesRes.data) {
+          nextData.notes = notesRes.data.map((n) => ({
+            id: String(n.id),
+            subjectId: String(n.subject_id),
+            chapterId: String(n.chapter_id),
+            titleEn: String(n.title || ''),
+            titleHi: String(n.title_hi || n.title || ''),
+            contentEn: String(n.summary || ''),
+            contentHi: String(n.summary_hi || n.summary || ''),
+            keyPointsEn: Array.isArray(n.key_points) ? n.key_points.map(String) : [],
+            keyPointsHi: Array.isArray(n.key_points_hi) ? n.key_points_hi.map(String) : [],
+            formulas: Array.isArray(n.formulas)
+              ? (n.formulas as Array<{ label: string; expr: string }>)
+              : [],
+            isFree: typeof n.is_free === 'boolean' ? n.is_free : true,
+            exams: Array.isArray(n.exams) ? n.exams.map(String) : [],
+            status: (n.status as PublishStatus) || 'Published',
+            sourceFilename: n.source_file ? String(n.source_file) : undefined,
+            updated: String(n.updated_at || new Date().toISOString()),
+          }))
+        }
+
+        if (questionsRes.data) {
+          const subMap = new Map(nextData.subjects.map((s) => [s.id, s]))
+          nextData.questions = questionsRes.data.map((q) => {
+            const sub = subMap.get(String(q.subject_id))
+            const chap = sub?.chapters.find((c) => c.id === String(q.chapter_id))
+            const optEn = Array.isArray(q.options_en) ? q.options_en.map(String) : ['', '', '', '']
+            const optHi = Array.isArray(q.options_hi) ? q.options_hi.map(String) : optEn
+            return {
+              id: String(q.id),
+              subject: sub?.name || String(q.subject_id),
+              subjectId: String(q.subject_id),
+              chapter: chap?.title || String(q.chapter_id),
+              chapterId: String(q.chapter_id),
+              prompt: String(q.prompt_en),
+              promptHi: String(q.prompt_hi || q.prompt_en),
+              optionsEn: [optEn[0] || '', optEn[1] || '', optEn[2] || '', optEn[3] || ''],
+              optionsHi: [optHi[0] || '', optHi[1] || '', optHi[2] || '', optHi[3] || ''],
+              correct: (Number(q.correct_index ?? 0) as 0 | 1 | 2 | 3),
+              explanationEn: String(q.explanation_en || ''),
+              explanationHi: String(q.explanation_hi || q.explanation_en || ''),
+              exams: Array.isArray(q.exams) ? q.exams.map(String) : [],
+              difficulty: (q.difficulty as Difficulty) || 'Medium',
+              type: q.question_type === 'Numeric' ? 'Numeric' : 'MCQ',
+              language: q.prompt_hi ? 'EN + HI' : 'EN',
+              status: (q.status as PublishStatus) || 'Published',
+              accuracy: Number(q.accuracy ?? 0),
+              sourceFilename: q.source_file ? String(q.source_file) : undefined,
+              updated: String(q.updated_at || new Date().toISOString()),
+            }
           })
         }
-        setLastSyncedAt(new Date().toISOString())
-        setSource(isSupabaseConfigured ? 'supabase' : 'api')
+
+        if (mocksRes.data) {
+          nextData.mocks = mocksRes.data.map((m) => ({
+            id: String(m.id),
+            title: String(m.title),
+            exam: String(m.exam),
+            kind: (m.kind as MockTest['kind']) || 'Full length',
+            learnerStatus: (m.learner_status as MockTest['learnerStatus']) || 'available',
+            sections: Array.isArray(m.sections) ? m.sections.length : 4,
+            sectionDetails: Array.isArray(m.sections) ? m.sections : [],
+            questions: Number(m.total_questions ?? 100),
+            totalMarks: Number(m.total_marks ?? 200),
+            minutes: Number(m.duration_minutes ?? 60),
+            descriptionEn: String(m.description_en || ''),
+            descriptionHi: String(m.description_hi || ''),
+            opensOn: m.opens_on ? String(m.opens_on) : undefined,
+            attempts: Number(m.attempts ?? 0),
+            avgScore: Number(m.avg_score ?? 0),
+            status: (m.status as PublishStatus) || 'Published',
+            updated: String(m.updated_at || new Date().toISOString()),
+          }))
+        }
+
+        if (learnersRes.data) {
+          nextData.learners = learnersRes.data.map((l) => ({
+            id: String(l.id),
+            username: l.username
+              ? String(l.username)
+              : String(l.email || '').split('@')[0],
+            name: String(l.name),
+            email: String(l.email),
+            status: (l.status as LearnerStatus) || 'Active',
+            target: String(l.preferred_exam || 'SSC CGL'),
+            plan: String(l.plan || 'Free plan'),
+            passwordSet: Boolean(l.password_hash),
+            activeDevice: null,
+            joined: String(l.joined_at || new Date().toISOString()),
+            lastActive: String(l.last_active_at || l.joined_at || new Date().toISOString()),
+            attempts: Number(l.attempts ?? 0),
+            accuracy: Number(l.accuracy ?? 0),
+            streak: Number(l.streak ?? 0),
+            saved: Number(l.saved ?? 0),
+          }))
+        }
+
+        if (plansRes.data) {
+          nextData.plans = plansRes.data.map((p) => ({
+            id: String(p.id),
+            name: String(p.name),
+            price: Number(p.price ?? 0),
+            mrpPrice: Number(p.mrp_price ?? p.price ?? 0),
+            period: (p.period as Plan['period']) || 'year',
+            razorpayPlanId: String(p.razorpay_plan_id || ''),
+            examScope: String(p.exam_scope || 'All Exams'),
+            gstInclusive: typeof p.gst_inclusive === 'boolean' ? p.gst_inclusive : true,
+            tagline: String(p.tagline || ''),
+            learners: Number(p.learners ?? 0),
+            status: (p.status as PublishStatus) || 'Published',
+            featured: Boolean(p.featured),
+            features: Array.isArray(p.features) ? p.features.map(String) : [],
+          }))
+        }
+
+        if (couponsRes.data) {
+          nextData.coupons = couponsRes.data.map((c) => ({
+            id: String(c.id),
+            code: String(c.code),
+            discount: Number(c.discount ?? 0),
+            kind: c.kind === 'flat' ? 'flat' : 'percent',
+            plan: String(c.plan || ''),
+            redemptions: Number(c.redemptions ?? 0),
+            limit: Number(c.redemption_limit ?? 100),
+            expires: String(c.expires_at),
+            status: (c.status as CouponStatus) || 'Active',
+          }))
+        }
+
+        if (annRes.data) {
+          nextData.announcements = annRes.data.map((a) => ({
+            id: String(a.id),
+            title: String(a.title),
+            body: String(a.body),
+            audience: String(a.audience || 'All learners'),
+            status: a.status === 'Draft' ? 'Draft' : 'Sent',
+            sentAt: String(a.sent_at || new Date().toISOString()),
+          }))
+        }
+
+        if (actRes.data) {
+          nextData.activity = actRes.data.map((e) => ({
+            id: String(e.id),
+            actor: String(e.actor),
+            actorRole: String(e.actor_role || 'staff'),
+            action: String(e.action),
+            target: String(e.target),
+            at: String(e.created_at || new Date().toISOString()),
+          }))
+        }
+
+        if (dailyRes.data) {
+          nextData.daily = dailyRes.data.map((d) => ({
+            date: String(d.metric_date),
+            attempts: Number(d.attempts ?? 0),
+            learners: Number(d.learners ?? 0),
+          }))
+        }
       }
+
+      setData(nextData)
+      setLastSyncedAt(new Date().toISOString())
+      setSource(isSupabaseConfigured ? 'supabase' : 'api')
     } catch {
       setSource('local')
     } finally {
@@ -1015,30 +1236,155 @@ export function AdminProvider({
   )
 
   // ==========================================================================
-  // LEARNERS
+  // LEARNERS & USER PASSWORD MANAGEMENT
   // ==========================================================================
+  const updateLearner = useCallback(
+    async (id: string, patch: LearnerUpdateInput) => {
+      try {
+        const res = await fetch(`/api/admin/learners/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(patch),
+        })
+        const json = await res.json()
+        if (!res.ok) {
+          return { ok: false, error: json.error || 'Could not update learner account.' }
+        }
+        if (Array.isArray(json.learners)) {
+          setData((prev) => ({ ...prev, learners: json.learners }))
+        }
+        if (isSupabaseConfigured && supabase) {
+          const current = data.learners.find((l) => l.id === id)
+          void supabase.rpc('admin_update_learner_account', {
+            p_learner_id: id,
+            p_name: patch.name ?? current?.name ?? '',
+            p_username: patch.username ?? current?.username ?? '',
+            p_email: patch.email ?? current?.email ?? '',
+            p_preferred_exam: patch.target ?? current?.target ?? 'SSC CGL',
+            p_plan: patch.plan ?? current?.plan ?? 'Free plan',
+            p_status: patch.status ?? current?.status ?? 'Active',
+          })
+        }
+        await refreshState()
+        return { ok: true }
+      } catch {
+        return { ok: false, error: 'Network error while updating learner account.' }
+      }
+    },
+    [data.learners, refreshState, token],
+  )
+
   const setLearnerStatus = useCallback(
     (id: string, status: LearnerStatus) => {
-      let nextLearners = data.learners
-      let targetLabel = id
-      setData((prev) => {
-        nextLearners = prev.learners.map((l) => {
-          if (l.id === id) {
-            targetLabel = `${l.name} (${l.email})`
-            return { ...l, status }
-          }
-          return l
-        })
-        return { ...prev, learners: nextLearners }
-      })
-      void pushSectionToBackend(
-        'learners',
-        nextLearners,
-        `Set learner ${status.toLowerCase()}`,
-        targetLabel,
-      )
+      void updateLearner(id, { status })
     },
-    [data.learners, pushSectionToBackend],
+    [updateLearner],
+  )
+
+  const createLearner = useCallback(
+    async (input: LearnerCreateInput) => {
+      try {
+        const res = await fetch('/api/admin/learners', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(input),
+        })
+        const json = await res.json()
+        if (!res.ok) {
+          return { ok: false, error: json.error || 'Could not create learner account.' }
+        }
+        if (Array.isArray(json.learners)) {
+          setData((prev) => ({ ...prev, learners: json.learners }))
+        }
+        await refreshState()
+        return { ok: true }
+      } catch {
+        return { ok: false, error: 'Network error while creating learner account.' }
+      }
+    },
+    [refreshState, token],
+  )
+
+  const setLearnerPassword = useCallback(
+    async (id: string, newPassword: string, revokeSessions = true) => {
+      try {
+        const res = await fetch(`/api/admin/learners/${encodeURIComponent(id)}/password`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ newPassword, revokeSessions }),
+        })
+        const json = await res.json()
+        if (!res.ok) {
+          return { ok: false, error: json.error || 'Could not update learner password.' }
+        }
+        if (isSupabaseConfigured && supabase) {
+          const current = data.learners.find((l) => l.id === id)
+          void supabase.rpc('admin_set_learner_password', {
+            p_learner_id: id,
+            p_username: current?.username ?? '',
+            p_new_password: newPassword,
+            p_revoke_sessions: revokeSessions,
+          })
+        }
+        await refreshState()
+        return { ok: true }
+      } catch {
+        return { ok: false, error: 'Network error while updating learner password.' }
+      }
+    },
+    [data.learners, refreshState, token],
+  )
+
+  const revokeLearnerSession = useCallback(
+    async (id: string) => {
+      try {
+        const res = await fetch(`/api/admin/learners/${encodeURIComponent(id)}/revoke-session`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        const json = await res.json()
+        if (!res.ok) {
+          return { ok: false, error: json.error || 'Could not clear active session.' }
+        }
+        await refreshState()
+        return { ok: true }
+      } catch {
+        return { ok: false, error: 'Network error while revoking learner session.' }
+      }
+    },
+    [refreshState, token],
+  )
+
+  const deleteLearner = useCallback(
+    async (id: string) => {
+      try {
+        const res = await fetch(`/api/admin/learners/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        const json = await res.json()
+        if (!res.ok) {
+          return { ok: false, error: json.error || 'Could not delete learner account.' }
+        }
+        if (isSupabaseConfigured && supabase) {
+          void supabase.from('learners').delete().eq('id', id)
+        }
+        await refreshState()
+        return { ok: true }
+      } catch {
+        return { ok: false, error: 'Network error while deleting learner account.' }
+      }
+    },
+    [refreshState, token],
   )
 
   // ==========================================================================
@@ -1171,7 +1517,7 @@ export function AdminProvider({
       await refreshState()
       return {
         ok: true,
-        message: `${json.signatureCheck} (${json.mode.toUpperCase()} · ${json.sampleOrderId})`,
+        message: json.message || `${json.signatureCheck} (${json.mode.toUpperCase()})`,
       }
     } catch {
       return { ok: false, message: 'Could not reach verification endpoint.' }
@@ -1251,6 +1597,11 @@ export function AdminProvider({
       duplicateMock,
       deleteMock,
       setLearnerStatus,
+      createLearner,
+      updateLearner,
+      setLearnerPassword,
+      revokeLearnerSession,
+      deleteLearner,
       upsertPlan,
       setPlanStatus,
       deletePlan,
@@ -1293,6 +1644,11 @@ export function AdminProvider({
       duplicateMock,
       deleteMock,
       setLearnerStatus,
+      createLearner,
+      updateLearner,
+      setLearnerPassword,
+      revokeLearnerSession,
+      deleteLearner,
       upsertPlan,
       setPlanStatus,
       deletePlan,

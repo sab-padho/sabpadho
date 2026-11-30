@@ -39,8 +39,9 @@ and learner credentials in one JSON document per key. With `SUPABASE_URL` and
 `.cache/` in the repository, which only works locally because a serverless filesystem is
 ephemeral. The secret key stays server-side — it must never be a `VITE_` variable.
 
-**First boot.** If `platform_state` has no document yet, the API creates the super admin
-(`superadmin@sabpadho.com`). Set `SUPER_ADMIN_PASSWORD` to choose the password; otherwise a
+**First boot.** If `platform_state` has no document yet, the API creates the super admin at
+`SUPER_ADMIN_USERNAME` (default `superadmin@sabpadho.com`). Set `SUPER_ADMIN_PASSWORD` to choose
+the password; otherwise a
 generated one is logged once to the function logs and the account is marked
 `mustChangePassword`. Changing `SUPER_ADMIN_PASSWORD` later and redeploying rotates the
 existing account; an in-app change made afterwards is left alone.

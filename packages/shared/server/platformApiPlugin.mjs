@@ -8,7 +8,26 @@ import {
 } from './stateStore.mjs'
 
 const STAFF_DOMAIN = 'sabpadho.com'
-export const SUPER_ADMIN_USERNAME = `superadmin@${STAFF_DOMAIN}`
+/** The address the super admin was always created with, before it was configurable. */
+export const LEGACY_SUPER_ADMIN_USERNAME = `superadmin@${STAFF_DOMAIN}`
+
+/**
+ * Sign-in address of the super admin account.
+ *
+ * Configurable through SUPER_ADMIN_USERNAME (or SUPER_ADMIN_EMAIL) so a
+ * deployment can own the identity it actually uses. Existing states are renamed
+ * onto the configured address — the account keeps its id, hash and role — and
+ * the legacy address stops working.
+ */
+export const SUPER_ADMIN_USERNAME = (() => {
+  const configured = String(
+    process.env.SUPER_ADMIN_USERNAME || process.env.SUPER_ADMIN_EMAIL || '',
+  )
+    .trim()
+    .toLowerCase()
+  if (!configured) return LEGACY_SUPER_ADMIN_USERNAME
+  return normalizeStaffUsername(configured)
+})()
 
 const ROLE_PRESETS = {
   super_admin: {
@@ -272,6 +291,8 @@ function defaultState() {
   }
 }
 
+let identityMigrated = false
+
 function normalizePlatformState(parsed) {
   if (parsed && typeof parsed === 'object' && parsed.staff) {
   // Migrate any legacy staff usernames (e.g. "superadmin") to <handle>@sabpadho.com
@@ -292,6 +313,27 @@ function normalizePlatformState(parsed) {
         : SUPER_ADMIN_USERNAME,
     }
   }
+  // Rename the legacy super admin onto the configured address instead of leaving
+  // two owners behind. A pre-existing non-owner on that address is never promoted.
+  if (SUPER_ADMIN_USERNAME !== LEGACY_SUPER_ADMIN_USERNAME && migratedStaff[LEGACY_SUPER_ADMIN_USERNAME]) {
+    const legacy = migratedStaff[LEGACY_SUPER_ADMIN_USERNAME]
+    const existing = migratedStaff[SUPER_ADMIN_USERNAME]
+    if (!existing) {
+      migratedStaff[SUPER_ADMIN_USERNAME] = {
+        ...legacy,
+        username: SUPER_ADMIN_USERNAME,
+        email: SUPER_ADMIN_USERNAME,
+        invitedBy: SUPER_ADMIN_USERNAME,
+        updatedAt: new Date().toISOString(),
+      }
+      delete migratedStaff[LEGACY_SUPER_ADMIN_USERNAME]
+      identityMigrated = true
+    } else if (existing.role === 'super_admin' && existing.username !== LEGACY_SUPER_ADMIN_USERNAME) {
+      delete migratedStaff[LEGACY_SUPER_ADMIN_USERNAME]
+      identityMigrated = true
+    }
+  }
+
   if (!migratedStaff[SUPER_ADMIN_USERNAME]) {
     migratedStaff[SUPER_ADMIN_USERNAME] = defaultState().staff[SUPER_ADMIN_USERNAME]
   }
@@ -323,10 +365,12 @@ function normalizePlatformState(parsed) {
 
 async function loadPlatformState() {
   const raw = await platformStore.load()
+  identityMigrated = false
   const state = normalizePlatformState(raw)
   const rotated = applyEnvSuperAdminPassword(state)
   const needsPersist =
     rotated ||
+    identityMigrated ||
     !raw ||
     !raw.staff ||
     !raw.catalog ||
@@ -958,6 +1002,7 @@ export function createPlatformMiddleware() {
         return sendJson(res, 200, {
           staff: Object.values(state.staff).map(sanitizeStaffAccount),
           dispatches: state.inviteDispatches || [],
+          primaryOwner: SUPER_ADMIN_USERNAME,
         })
       }
 

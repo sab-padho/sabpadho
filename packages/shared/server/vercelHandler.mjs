@@ -1,6 +1,6 @@
-import { createPlatformMiddleware } from './platformApiPlugin.mjs'
+import { createPlatformMiddleware, SUPER_ADMIN_USERNAME } from './platformApiPlugin.mjs'
 import { createAuthMiddleware } from './authDirectoryPlugin.mjs'
-import { describeStore, probeStore } from './stateStore.mjs'
+import { describeStore, probeStore, isRemoteStore, isServerlessRuntime } from './stateStore.mjs'
 
 /**
  * Single entry point for the `/api/*` surface on serverless hosts.
@@ -89,10 +89,13 @@ export default async function handler(req, res) {
       ok: true,
       store: describeStore(),
       persistence: store,
-      // Which password the super admin is seeded with; never the value itself.
+      // Identity and password source of the super admin; never the password itself.
+      superAdminUsername: SUPER_ADMIN_USERNAME,
       superAdminBootstrap: String(process.env.SUPER_ADMIN_PASSWORD || '').trim()
         ? 'SUPER_ADMIN_PASSWORD'
-        : 'generated-and-logged-on-first-boot',
+        : isRemoteStore || isServerlessRuntime
+          ? 'generated-and-logged-on-first-boot'
+          : 'default-dev-password',
       catalogue: wantsProbe ? await probeCatalogue() : undefined,
       time: new Date().toISOString(),
     })

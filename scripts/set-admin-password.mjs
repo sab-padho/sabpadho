@@ -6,6 +6,7 @@ import path from 'node:path'
  * Sets a staff password in the platform store, without needing a signed-in session.
  *
  *   node scripts/set-admin-password.mjs <newPassword> [username]
+ *     (username defaults to SUPER_ADMIN_USERNAME, else superadmin@sabpadho.com)
  *   node --env-file=.env scripts/set-admin-password.mjs <newPassword>
  *
  * With SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in the environment (or in .env)
@@ -39,7 +40,9 @@ if (args.length === 0) {
 }
 
 const password = args[0]
-const username = (args[1] || 'superadmin@sabpadho.com').trim().toLowerCase()
+// Defaults to the configured super admin (SUPER_ADMIN_USERNAME), which is the
+// address the API itself bootstraps.
+const username = (args[1] || SUPER_ADMIN_USERNAME).trim().toLowerCase()
 
 if (password.length < 8) {
   console.error('Password must be at least 8 characters.')
@@ -47,7 +50,9 @@ if (password.length < 8) {
 }
 
 const { platformStore, describeStore } = await import('../packages/shared/server/stateStore.mjs')
-const { hashPassword } = await import('../packages/shared/server/platformApiPlugin.mjs')
+const { hashPassword, SUPER_ADMIN_USERNAME } = await import(
+  '../packages/shared/server/platformApiPlugin.mjs'
+)
 
 const state = await platformStore.load()
 if (!state || typeof state !== 'object' || !state.staff) {

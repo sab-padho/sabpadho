@@ -110,6 +110,7 @@ app imports `apps/web` sources.
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** — legacy `service_role` JWT, accepted as an alternative |
 | `VITE_SITE_URL` | canonical URL for SEO tags |
 | `VITE_GOOGLE_CLIENT_ID` | Google sign-in (optional) |
+| `SUPER_ADMIN_USERNAME` | optional — super admin sign-in address (default `superadmin@sabpadho.com`); changing it renames the account |
 | `SUPER_ADMIN_PASSWORD` | optional — super admin password; changing it and redeploying rotates the password |
 | `VERCEL_APP` | `web` or `admin` |
 
@@ -121,8 +122,9 @@ with no policies, so anon clients cannot read it.
 
 **First boot of the admin console.** If no `platform_state` row exists the API seeds one. With
 `SUPER_ADMIN_PASSWORD` set, that is the super admin password; otherwise a generated password is
-written to the function logs once (sign in with it and change it immediately). Sign-in address:
-`superadmin@sabpadho.com`.
+written to the function logs once (sign in with it and change it immediately). The sign-in address
+is `SUPER_ADMIN_USERNAME`, defaulting to `superadmin@sabpadho.com`; when it changes, the existing
+account is renamed (same id, hash and role) and the old address stops working.
 
 **Changing the super admin password.** Three ways, in order of preference:
 

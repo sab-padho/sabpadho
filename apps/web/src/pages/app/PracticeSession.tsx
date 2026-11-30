@@ -21,6 +21,7 @@ import { useLocalStorage, usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
 import { useCopy, subjectShortHindi } from '../../lib/ui-copy'
 import { useShelf, useExtraRevision, formatSavedOn } from '../../lib/shelf'
+import { recordPracticeSprint } from '../../lib/attempt'
 import { useToast } from '../../lib/toast'
 import { LangToggle } from '../../components/brand'
 
@@ -81,8 +82,23 @@ export function PracticeSession() {
   const missed = results.filter((item) => item.attempted && !item.correct).map((item) => item.question.id)
 
   useEffect(() => {
-    if (!finished || missed.length === 0) return
-    extraRevision.addMany(missed)
+    if (!finished) return
+    if (missed.length > 0) {
+      extraRevision.addMany(missed)
+    }
+    if (chapter && subject && session.length > 0) {
+      recordPracticeSprint({
+        subjectId: String(subject.id),
+        subjectShort: subject.short,
+        chapterId: chapter.id,
+        chapterSlug: chapter.slug,
+        chapterTitle: chapter.title.en,
+        totalQuestions: session.length,
+        correctCount,
+        accuracy,
+        durationMinutes: Math.max(1, Math.round(session.length * 1.2)),
+      })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finished])
 

@@ -176,7 +176,7 @@ export function Mocks() {
       {editing ? (
         <MockEditorModal
           initial={editing === 'new' ? undefined : editing}
-          defaultExamId={data.exams[0]?.id ?? 'SSC CGL'}
+          defaultExamId={data.exams[0]?.id ?? ''}
           allExams={data.exams.map((e) => e.id)}
           onClose={() => setEditing(null)}
           onSave={async (paper) => {

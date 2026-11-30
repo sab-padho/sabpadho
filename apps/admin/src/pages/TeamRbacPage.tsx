@@ -819,7 +819,7 @@ function StaffEditorModal({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Rohan Deshmukh"
+              placeholder="Staff full name"
               className="field"
             />
           </div>
@@ -835,7 +835,7 @@ function StaffEditorModal({
                   setHandle(extractLocalHandle(e.target.value))
                 }
               }}
-              placeholder="rohan@sabpadho.com"
+              placeholder="username@sabpadho.com"
               className="field"
             />
           </div>

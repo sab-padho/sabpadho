@@ -549,7 +549,7 @@ export function AdminProvider({
             name: String(l.name),
             email: String(l.email),
             status: (l.status as LearnerStatus) || 'Active',
-            target: String(l.preferred_exam || 'SSC CGL'),
+            target: String(l.preferred_exam || ''),
             plan: String(l.plan || 'Free plan'),
             passwordSet: Boolean(l.password_hash),
             activeDevice: null,
@@ -1263,7 +1263,7 @@ export function AdminProvider({
             p_name: patch.name ?? current?.name ?? '',
             p_username: patch.username ?? current?.username ?? '',
             p_email: patch.email ?? current?.email ?? '',
-            p_preferred_exam: patch.target ?? current?.target ?? 'SSC CGL',
+            p_preferred_exam: patch.target ?? current?.target ?? '',
             p_plan: patch.plan ?? current?.plan ?? 'Free plan',
             p_status: patch.status ?? current?.status ?? 'Active',
           })

@@ -577,7 +577,7 @@ function LearnerEditorModal({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Aarav Kulkarni"
+              placeholder="Full name"
               className="field"
             />
           </div>
@@ -588,7 +588,7 @@ function LearnerEditorModal({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="learner@example.com"
+              placeholder="username@gmail.com"
               className="field"
             />
           </div>

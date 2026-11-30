@@ -5,82 +5,78 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
-  Clock,
   RotateCcw,
+  Sparkles,
   X,
 } from 'lucide-react'
 import { Badge, Button, ButtonLink, Dialog, EmptyState, SectionLabel } from '../../components/ui'
-import { LangToggle } from '../../components/brand'
-import { revisionQueue, revisionWeek } from '../../data/learner'
+import { buildRevisionCalendar } from '../../data/learner'
 import { useCatalog } from '../../lib/catalog'
-import { useExtraRevision, useRevisionDone } from '../../lib/shelf'
-import { useLang } from '../../lib/lang'
-import {
-  useCopy,
-  chapterHindi,
-  lastSeenLabel,
-  subjectShortByLabel,
-  weekdayShort,
-} from '../../lib/ui-copy'
-import { useToast } from '../../lib/toast'
-import { usePageTitle } from '../../lib/hooks'
 import { cn } from '../../lib/utils'
+import { usePageTitle } from '../../lib/hooks'
+import { useLang } from '../../lib/lang'
+import { useCopy, subjectShortHindi, weekdayShort } from '../../lib/ui-copy'
+import { useExtraRevision, useRevisionDone } from '../../lib/shelf'
+import { useToast } from '../../lib/toast'
+import { LangToggle } from '../../components/brand'
 
 type QueueItem = {
   questionId: string
   chapter: string
   subject: string
   lastSeen: string
-  extra?: boolean
 }
 
 export function Revision() {
-  const { done, markDone } = useRevisionDone()
   const { lang } = useLang()
   const copy = useCopy()
   usePageTitle(copy.nav.revision)
-  const extra = useExtraRevision()
   const { notify } = useToast()
   const { questionById, chapterById, subjectById } = useCatalog()
-  const [selectedDay, setSelectedDay] = useState('19')
-  const [retryId, setRetryId] = useState<string | null>(null)
+  const { doneIds: done, isDone, markDone } = useRevisionDone()
+  const extraRevision = useExtraRevision()
 
-  const queue = useMemo<QueueItem[]>(() => {
-    const base: QueueItem[] = revisionQueue.map((item) => ({ ...item, extra: false }))
-    const extras: QueueItem[] = extra.ids
-      .filter((id) => !revisionQueue.some((item) => item.questionId === id))
-      .map((id) => {
-        const question = questionById(id)
-        const chapter = question ? chapterById(question.chapterId) : undefined
-        const subject = chapter ? subjectById[chapter.subjectId] : undefined
+  const queue: QueueItem[] = useMemo(() => {
+    return extraRevision.extraIds
+      .filter((id) => !isDone(id))
+      .map((questionId) => {
+        const question = questionById(questionId)
+        if (!question) return null
+        const chapter = chapterById(question.chapterId)
+        const subject = subjectById[question.subjectId]
         return {
-          questionId: id,
-          chapter: chapter?.title[lang] ?? copy.revision.practiceWord,
+          questionId,
+          chapter: chapter ? chapter.title[lang] : copy.revision.practiceWord,
           subject: subject
             ? lang === 'hi'
-              ? subjectShortByLabel(lang, subject.short)
+              ? subjectShortHindi(subject.id)
               : subject.short
             : copy.revision.mixedWord,
           lastSeen: copy.revision.fromSprint,
-          extra: true,
         }
       })
-    return [...extras, ...base].filter((item) => !done.includes(item.questionId))
-  }, [done, extra.ids, copy.revision.fromSprint, copy.revision.mixedWord, copy.revision.practiceWord, lang, questionById, chapterById, subjectById])
+      .filter((item): item is QueueItem => Boolean(item))
+  }, [extraRevision.extraIds, isDone, questionById, chapterById, subjectById, lang, copy])
 
-  const today = revisionWeek.find((day) => day.today)!
-  const activeDay = revisionWeek.find((day) => day.date === selectedDay) ?? today
-  const isToday = activeDay.date === today.date
+  const calendarSlots = useMemo(() => buildRevisionCalendar(queue.length), [queue.length])
+  const todaySlot = calendarSlots[0]
+  const tomorrowSlot = calendarSlots[1]
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(() => todaySlot.dateKey)
+  const [retryId, setRetryId] = useState<string | null>(null)
+
+  const activeDay =
+    calendarSlots.find((day) => day.dateKey === selectedDateKey) ?? todaySlot
+  const isTodaySelected = activeDay.dateKey === todaySlot.dateKey
 
   function handleReviewed(questionId: string, correct: boolean) {
-    markDone(questionId)
+    markDone(questionId, true)
     setRetryId(null)
-    notify(correct ? copy.revision.correctToast : copy.revision.missedToast, correct ? 'success' : 'default')
+    notify(correct ? copy.revision.correctToast : copy.revision.missedToast, 'success')
   }
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <SectionLabel>{copy.revision.label}</SectionLabel>
           <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
@@ -90,92 +86,101 @@ export function Revision() {
             {copy.revision.intro}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge tone="neutral">
-            <Clock size={11} /> {copy.revision.dueBadge(queue.length)}
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={queue.length > 0 ? 'brand' : 'neutral'}>
+            {copy.revision.dueBadge(queue.length)}
           </Badge>
           {queue.length ? (
             <Button size="sm" onClick={() => setRetryId(queue[0].questionId)}>
-              <RotateCcw size={13} /> {copy.revision.startRevision}
+              {copy.revision.startRevision} <ArrowRight size={13} />
             </Button>
           ) : null}
         </div>
       </header>
 
+      {/* Week strip */}
+      <section className="card p-4">
+        <div className="flex items-center justify-between">
+          <p className="label">{copy.revision.thisWeek}</p>
+          <span className="text-[12px] text-muted">{copy.revision.duePerDay}</span>
+        </div>
+        <div className="mt-3 grid grid-cols-6 gap-2">
+          {calendarSlots.map((day, idx) => {
+            const active = day.dateKey === activeDay.dateKey
+            const isToday = idx === 0
+            return (
+              <button
+                key={day.dateKey}
+                type="button"
+                onClick={() => setSelectedDateKey(day.dateKey)}
+                aria-pressed={active}
+                className={cn(
+                  'flex flex-col items-center rounded-xl border px-2 py-2.5 text-center transition',
+                  active
+                    ? 'border-brand bg-brand-soft text-brand-ink'
+                    : isToday
+                      ? 'border-brand/35 bg-surface text-ink'
+                      : 'border-line bg-surface text-ink-soft hover:border-line-strong',
+                )}
+              >
+                <span className="text-[11px] font-medium text-muted">
+                  {weekdayShort(lang, day.day)}
+                </span>
+                <span className="num mt-0.5 font-display text-[17px] font-semibold">
+                  {day.date}
+                </span>
+                <span
+                  className={cn(
+                    'mt-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium',
+                    day.due === 0
+                      ? 'bg-surface-3 text-muted'
+                      : active
+                        ? 'bg-brand text-white'
+                        : 'bg-brand-soft text-brand-ink',
+                  )}
+                >
+                  {day.due === 0 ? copy.revision.clear : copy.revision.dueN(day.due)}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        <p className="mt-3 text-[12px] text-muted">{copy.revision.todayLine}</p>
+      </section>
+
       <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr] xl:items-start">
         <div className="space-y-4">
-          <section className="card p-3 sm:p-4">
-            <div className="flex items-center justify-between px-1">
-              <p className="text-[13px] font-medium text-ink-soft">{copy.revision.thisWeek}</p>
-              <span className="text-[11.5px] text-muted">{copy.revision.duePerDay}</span>
-            </div>
-            <div className="mt-2.5 grid grid-cols-6 gap-1.5">
-              {revisionWeek.map((day) => {
-                const active = day.date === selectedDay
-                return (
-                  <button
-                    key={day.date}
-                    type="button"
-                    onClick={() => setSelectedDay(day.date)}
-                    aria-pressed={active}
-                    className={cn(
-                      'flex flex-col items-center gap-1 rounded-lg border px-1 py-2 transition',
-                      active
-                        ? 'border-brand bg-brand-soft text-brand-ink'
-                        : 'border-line bg-surface text-ink-soft hover:border-line-strong',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'text-[11px] uppercase tracking-wide',
-                        active ? 'text-brand-ink/70' : 'text-muted',
-                      )}
-                    >
-                      {weekdayShort(lang, day.day)}
-                    </span>
-                    <span className="num text-[16.5px] font-semibold leading-none">{day.date}</span>
-                    <span
-                      className={cn(
-                        'text-[10.5px]',
-                        day.due === 0 ? 'text-muted' : active ? 'text-brand-ink' : 'text-ink-soft',
-                      )}
-                    >
-                      {day.due === 0 ? copy.revision.clear : copy.revision.dueN(day.due)}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-            <p className="mt-2 px-1 text-[11.5px] text-muted">
-              {copy.revision.todayLine}
-            </p>
-          </section>
-
-          {isToday ? (
+          {isTodaySelected ? (
             <section className="card overflow-hidden">
               <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
                 <div>
-                  <p className="text-[15.5px] font-semibold">{copy.revision.dueToday}</p>
-                  <p className="mt-0.5 text-[12.5px] text-muted">
-                    {copy.revision.origPrompts}
-                  </p>
+                  <h2 className="text-[16.5px] font-semibold">{copy.revision.dueToday}</h2>
+                  <p className="text-[12px] text-muted">{copy.revision.origPrompts}</p>
                 </div>
-                <Badge tone="brand">{copy.revision.questionsN(queue.length)}</Badge>
+                <span className="num text-[12.5px] font-medium text-muted">
+                  {copy.revision.questionsN(queue.length)}
+                </span>
               </div>
 
               {queue.length === 0 ? (
                 <EmptyState
-                  icon={<CalendarCheck size={18} />}
+                  icon={<Sparkles size={16} />}
                   title={copy.revision.caughtUp}
                   body={copy.revision.caughtUpBody}
                   action={
                     <div className="flex flex-wrap justify-center gap-2">
                       <ButtonLink to="/app/practice" size="sm">
-                        {copy.revision.startSprint} <ArrowRight size={13} />
+                        {copy.revision.startSprint}
                       </ButtonLink>
-                      <Button variant="secondary" size="sm" onClick={() => setSelectedDay('20')}>
-                        {copy.revision.seeFriday}
-                      </Button>
+                      {tomorrowSlot ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setSelectedDateKey(tomorrowSlot.dateKey)}
+                        >
+                          {copy.revision.seeFriday}
+                        </Button>
+                      ) : null}
                     </div>
                   }
                 />
@@ -184,31 +189,30 @@ export function Revision() {
                   {queue.map((item) => {
                     const question = questionById(item.questionId)
                     return (
-                      <li key={item.questionId} className="flex flex-wrap items-start gap-3 px-4 py-3.5 sm:px-5">
+                      <li
+                        key={item.questionId}
+                        className="flex flex-wrap items-start gap-3 px-4 py-3.5 sm:px-5"
+                      >
                         <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-[14px] font-medium text-ink">
-                              {lang === 'hi' && !item.extra ? chapterHindi(item.chapter) : item.chapter}
-                            </p>
-                            <span className="text-[11.5px] text-muted">
-                              {item.extra ? item.subject : subjectShortByLabel(lang, item.subject)}
-                            </span>
-                            {item.extra ? (
-                              <Badge tone="brand">{copy.revision.new}</Badge>
-                            ) : null}
+                            <p className="text-[14px] font-medium text-ink">{item.chapter}</p>
+                            <span className="text-[11.5px] text-muted">{item.subject}</span>
+                            <Badge tone="brand">{copy.revision.new}</Badge>
                           </div>
                           <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-muted">
                             {question ? question.prompt[lang] : copy.revision.previewMissing}
                           </p>
                           <p className="mt-1 text-[11.5px] text-muted">
-                            {copy.revision.prevHidden(
-                              item.extra ? item.lastSeen : lastSeenLabel(lang, item.lastSeen),
-                            )}
+                            {copy.revision.prevHidden(item.lastSeen)}
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <Button size="sm" variant="secondary" onClick={() => setRetryId(item.questionId)}>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setRetryId(item.questionId)}
+                          >
                             {copy.revision.retry} <ArrowRight size={12} />
                           </Button>
                           <button
@@ -231,16 +235,21 @@ export function Revision() {
 
               {queue.length ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-2/40 px-4 py-3 sm:px-5">
-                  <p className="text-[12px] text-muted">
-                    {copy.revision.gradedNote}
-                  </p>
-                  <ButtonLink
-                    to={`/app/practice/${chapterById(questionById(queue[0].questionId)?.chapterId ?? '')?.slug ?? 'percentages'}`}
-                    variant="ghost"
-                    size="sm"
-                  >
-                    {copy.revision.openPractice} <ArrowRight size={12} />
-                  </ButtonLink>
+                  <p className="text-[12px] text-muted">{copy.revision.gradedNote}</p>
+                  {(() => {
+                    const firstChapter = chapterById(
+                      questionById(queue[0].questionId)?.chapterId ?? '',
+                    )
+                    return firstChapter ? (
+                      <ButtonLink
+                        to={`/app/practice/${firstChapter.slug}`}
+                        variant="ghost"
+                        size="sm"
+                      >
+                        {copy.revision.openPractice} <ArrowRight size={12} />
+                      </ButtonLink>
+                    ) : null
+                  })()}
                 </div>
               ) : null}
             </section>
@@ -248,7 +257,9 @@ export function Revision() {
             <section className="card p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="label">{copy.revision.scheduled(weekdayShort(lang, activeDay.day), activeDay.date)}</p>
+                  <p className="label">
+                    {copy.revision.scheduled(weekdayShort(lang, activeDay.day), activeDay.date)}
+                  </p>
                   <p className="mt-2 text-[16.5px] font-semibold">
                     {activeDay.due === 0
                       ? copy.revision.nothingDue
@@ -261,11 +272,15 @@ export function Revision() {
                 <CalendarCheck size={20} className="shrink-0 text-muted" />
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={() => setSelectedDay(today.date)}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setSelectedDateKey(todaySlot.dateKey)}
+                >
                   {copy.revision.backToday}
                 </Button>
                 <ButtonLink to="/app/practice" size="sm" variant="ghost">
-                  Start a sprint <ArrowRight size={13} />
+                  {copy.revision.startSprint} <ArrowRight size={13} />
                 </ButtonLink>
               </div>
             </section>
@@ -288,7 +303,10 @@ export function Revision() {
             <div className="mt-3 border-t border-line pt-3">
               <p className="text-[12px] text-muted">{copy.revision.typical}</p>
               <div className="mt-2 flex items-center gap-1 text-[11.5px]">
-                {(lang === 'hi' ? ['1 दिन', '3 दिन', '7 दिन', '16 दिन'] : ['1 day', '3 days', '7 days', '16 days']).map((step, index) => (
+                {(lang === 'hi'
+                  ? ['1 दिन', '3 दिन', '7 दिन', '16 दिन']
+                  : ['1 day', '3 days', '7 days', '16 days']
+                ).map((step, index) => (
                   <span key={step} className="flex items-center gap-1">
                     <span className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-ink-soft">
                       {step}
@@ -300,26 +318,6 @@ export function Revision() {
             </div>
             <p className="mt-3 text-[12px] leading-relaxed text-muted">
               {copy.revision.intervalsGrow}
-            </p>
-          </div>
-
-          <div className="card p-4">
-            <p className="label">{copy.revision.comingUp}</p>
-            <ul className="mt-2.5 space-y-2">
-              {revisionWeek
-                .filter((day) => !day.today && day.due > 0)
-                .slice(0, 3)
-                .map((day) => (
-                  <li key={day.date} className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] text-ink-soft">
-                      {copy.revision.dayDue(weekdayShort(lang, day.day), day.date)}
-                    </span>
-                    <span className="text-[12px] text-muted">{copy.revision.dueN(day.due)}</span>
-                  </li>
-                ))}
-            </ul>
-            <p className="mt-3 border-t border-line pt-2.5 text-[12px] leading-relaxed text-muted">
-              {copy.revision.emptyDay}
             </p>
           </div>
 
@@ -340,10 +338,9 @@ export function Revision() {
         />
       ) : null}
 
-      <p className="px-1 text-[11.5px] text-muted">
-        {copy.revision.previewQueue(revisionQueue.length)}{' '}
-        {done.length ? copy.revision.markedN(done.length) : ''}
-      </p>
+      {done.length > 0 ? (
+        <p className="px-1 text-[11.5px] text-muted">{copy.revision.markedN(done.length)}</p>
+      ) : null}
     </div>
   )
 }
@@ -429,12 +426,21 @@ function RetryDialog({
         <div
           className={cn(
             'mt-3 rounded-lg border p-3',
-            correct ? 'border-positive/25 bg-positive-soft/70' : 'border-negative/20 bg-negative-soft/60',
+            correct
+              ? 'border-positive/25 bg-positive-soft/70'
+              : 'border-negative/20 bg-negative-soft/60',
           )}
         >
-          <p className={cn('flex items-center gap-1.5 text-[13px] font-semibold', correct ? 'text-positive' : 'text-negative')}>
+          <p
+            className={cn(
+              'flex items-center gap-1.5 text-[13px] font-semibold',
+              correct ? 'text-positive' : 'text-negative',
+            )}
+          >
             {correct ? <Check size={12} /> : <X size={12} />}
-            {correct ? copy.revision.correctThisTime : copy.revision.notYet(question.options[lang][question.correct])}
+            {correct
+              ? copy.revision.correctThisTime
+              : copy.revision.notYet(question.options[lang][question.correct])}
           </p>
           <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
             {question.explanation[lang]}

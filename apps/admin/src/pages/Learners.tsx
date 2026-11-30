@@ -329,7 +329,7 @@ export function Learners() {
           onClose={() => setSelectedId(null)}
         >
           <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-line bg-surface-2/60 p-3.5">
                 <span className="label">Username</span>
                 <p className="mt-1 font-mono text-[14px] font-semibold text-ink">
@@ -369,7 +369,7 @@ export function Learners() {
               </p>
 
               {selected.activeDevice ? (
-                <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-line bg-surface-2/60 px-3 py-2 text-[12.5px]">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2/60 px-3 py-2 text-[12.5px]">
                   <span className="flex items-center gap-2 text-ink-soft">
                     <Smartphone size={14} className="text-brand" />
                     Active device: <strong className="text-ink">{selected.activeDevice}</strong>
@@ -695,7 +695,7 @@ function LearnerEditorModal({
           </div>
         ) : null}
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>
@@ -797,7 +797,7 @@ function LearnerPasswordModal({
         </div>
 
         <div>
-          <div className="mb-1 flex items-center justify-between">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <label className="text-[13px] font-semibold">New Password (min 8 characters)</label>
             <button
               type="button"
@@ -855,7 +855,7 @@ function LearnerPasswordModal({
           </div>
         ) : null}
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>

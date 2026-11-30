@@ -51,8 +51,8 @@ export function Announcements() {
 
       <div className="grid gap-4">
         {data.announcements.map((item) => (
-          <article key={item.id} className="card flex items-start justify-between gap-4 p-5">
-            <div>
+          <article key={item.id} className="card flex items-start justify-between gap-4 p-4 sm:p-5">
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Megaphone size={15} className="text-brand" />
                 <h3 className="text-[16px] font-semibold text-ink">{item.title}</h3>
@@ -119,7 +119,7 @@ export function Announcements() {
                 className="field"
               />
             </div>
-            <div className="flex justify-end gap-2 border-t border-line pt-4">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
               <button
                 type="button"
                 onClick={() => setComposeOpen(false)}

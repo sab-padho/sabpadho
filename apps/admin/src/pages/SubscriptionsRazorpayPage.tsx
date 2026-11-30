@@ -323,7 +323,7 @@ export function SubscriptionsRazorpayPage() {
                   value={totalMembers > 0 ? Math.round((plan.learners / totalMembers) * 100) : 0}
                   tone={plan.featured ? 'brand' : 'positive'}
                 />
-                <div className="mt-3 flex items-center justify-end gap-2">
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setPlanModal(plan)}
@@ -818,7 +818,7 @@ function PlanEditorModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-[13px] font-semibold">Price (₹ INR)</label>
             <input
@@ -907,7 +907,7 @@ function PlanEditorModal({
           </label>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>
@@ -982,7 +982,7 @@ function CouponEditorModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-[13px] font-semibold">Discount Type</label>
             <select
@@ -1026,7 +1026,7 @@ function CouponEditorModal({
           />
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>

@@ -151,6 +151,11 @@
     text-wrap: pretty;
   }
 
+  /* Endpoints and addresses shown inside <code> must not widen a phone layout. */
+  code {
+    overflow-wrap: anywhere;
+  }
+
   :focus-visible {
     outline: 2px solid var(--brand);
     outline-offset: 2px;
@@ -310,6 +315,8 @@
 
   .field {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 10px;
@@ -325,6 +332,19 @@
     outline: none;
     border-color: var(--brand);
     box-shadow: var(--ring);
+  }
+
+  /*
+   * iOS Safari zooms into any control smaller than 16px on focus, which makes a
+   * form look like it jumped sideways. Keep fields at 16px on phones only.
+   */
+  @media (max-width: 639px) {
+    .field,
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 
   .num {

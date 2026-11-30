@@ -604,7 +604,7 @@ function StaffPasswordModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <div className="mb-1 flex items-center justify-between">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <label className="text-[13px] font-semibold">New Password (min 8 characters)</label>
             <button
               type="button"
@@ -662,7 +662,7 @@ function StaffPasswordModal({
           </div>
         ) : null}
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>
@@ -1015,7 +1015,7 @@ function StaffEditorModal({
           </div>
         ) : null}
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>

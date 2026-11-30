@@ -642,6 +642,16 @@ function AdminShell({
     }
   }, [admin, allowedNavItems, page])
 
+  // The phone navigation drawer covers the page, so stop the page behind it from scrolling.
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [mobileMenuOpen])
+
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
@@ -1093,7 +1103,7 @@ function AccountProfileModal({
           />
         </div>
         {error ? <p className="text-[13px] text-negative">{error}</p> : null}
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>
@@ -1229,7 +1239,7 @@ function ChangePasswordModal({
             {error}
           </div>
         ) : null}
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>

@@ -294,7 +294,7 @@ export function AiUploadDrawer({
         </section>
 
         <section className="space-y-3 rounded-xl border border-line bg-surface-2/40 p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <h3 className="text-[14.5px] font-semibold text-ink">2. Upload PDF or Image</h3>
             <button
               type="button"

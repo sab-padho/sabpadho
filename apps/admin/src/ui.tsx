@@ -71,13 +71,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={notify}>
       {children}
       <div
-        className="pointer-events-none fixed bottom-4 right-4 z-[80] flex flex-col gap-2"
+        className="pointer-events-none fixed bottom-4 right-4 z-[80] flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2"
         aria-live="polite"
       >
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className="animate-pop pointer-events-auto rounded-xl border border-line bg-surface px-4 py-2.5 text-[14px] font-medium text-ink shadow-[var(--shadow-pop)]"
+            className="animate-pop pointer-events-auto max-w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-[14px] font-medium text-ink shadow-[var(--shadow-pop)]"
           >
             {toast.message}
           </div>
@@ -111,7 +111,11 @@ export function PageHeader({
           </p>
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div> : null}
+      {actions ? (
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
+          {actions}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -196,7 +200,7 @@ export function SearchInput({
   placeholder?: string
 }) {
   return (
-    <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
+    <div className="relative w-full min-w-0 flex-1 sm:min-w-[210px] sm:max-w-xs">
       <Search
         size={15}
         className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
@@ -232,7 +236,7 @@ export function Select<T extends string>({
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value as T)}
-      className="field h-10 w-auto min-w-[140px] py-0 pr-8 text-[14px]"
+      className="field h-10 w-full min-w-0 py-0 pr-8 text-[14px] sm:w-auto sm:min-w-[140px]"
     >
       {items.map((item) => (
         <option key={item.value} value={item.value}>
@@ -372,12 +376,12 @@ export function Drawer({
         onClick={onClose}
       />
       <div
-        className={`animate-pop relative z-10 flex h-full w-full flex-col border-l border-line bg-surface shadow-[var(--shadow-pop)] ${
+        className={`animate-pop relative z-10 flex h-dvh w-full flex-col border-l border-line bg-surface shadow-[var(--shadow-pop)] ${
           wide ? 'max-w-3xl' : 'max-w-xl'
         }`}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
-          <div>
+        <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
+          <div className="min-w-0">
             <h2 className="font-display text-[19px] font-semibold text-ink">{title}</h2>
             {subtitle ? <p className="mt-0.5 text-[13.5px] text-muted">{subtitle}</p> : null}
           </div>
@@ -392,7 +396,7 @@ export function Drawer({
         </header>
         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
         {footer ? (
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2/60 px-5 py-3.5 sm:px-6">
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2/60 px-4 py-3 sm:px-6 sm:py-3.5 [&>*]:min-w-0">
             {footer}
           </footer>
         ) : null}
@@ -431,7 +435,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
     >
@@ -442,10 +446,10 @@ export function Modal({
         onClick={onClose}
       />
       <div
-        className={`animate-pop relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-pop)] ${maxWidth}`}
+        className={`animate-pop relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-pop)] ${maxWidth}`}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
-          <div>
+        <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
+          <div className="min-w-0">
             <h2 className="font-display text-[19px] font-semibold text-ink">{title}</h2>
             {subtitle ? <p className="mt-0.5 text-[13.5px] text-muted">{subtitle}</p> : null}
           </div>
@@ -460,7 +464,7 @@ export function Modal({
         </header>
         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
         {footer ? (
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2/60 px-5 py-3.5 sm:px-6">
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2/60 px-4 py-3 sm:px-6 sm:py-3.5 [&>*]:min-w-0">
             {footer}
           </footer>
         ) : null}

@@ -800,7 +800,7 @@ export function ExamsCurriculumPage() {
                       </div>
 
                       {canManageCurriculum ? (
-                        <div className="mt-4 flex items-center justify-end gap-2 border-t border-line pt-3">
+                        <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
                           <button
                             type="button"
                             onClick={() => setNoteModal(note)}
@@ -1582,7 +1582,7 @@ function SubjectEditorModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-[13px] font-semibold">Short Label</label>
             <input
@@ -1677,7 +1677,7 @@ function SubjectEditorModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>
@@ -1817,7 +1817,7 @@ function ChapterEditorModal({
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-[13px] font-semibold">Difficulty</label>
             <select
@@ -1879,7 +1879,7 @@ function ChapterEditorModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>
@@ -2130,7 +2130,7 @@ export function NoteEditorModal({
           </label>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>
@@ -2395,7 +2395,7 @@ export function QuestionEditorModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>
@@ -2531,7 +2531,7 @@ export function MockEditorModal({
           ) : null}
         </div>
 
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div>
             <label className="mb-1 block text-[12.5px] font-semibold">Sections</label>
             <input
@@ -2593,7 +2593,7 @@ export function MockEditorModal({
           />
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>

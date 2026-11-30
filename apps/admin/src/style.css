@@ -82,3 +82,22 @@
 .admin-table tbody tr:hover {
   background: color-mix(in oklab, var(--surface-2) 70%, transparent);
 }
+
+/* Phones: tighter cells so a table needs less sideways scrolling. */
+@media (max-width: 639px) {
+  .admin-table {
+    font-size: 13.5px;
+  }
+  .admin-table thead th {
+    padding: 9px 12px;
+  }
+  .admin-table tbody td {
+    padding: 11px 12px;
+  }
+}
+
+/* Horizontal scrollers should feel native on touch. */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}

@@ -1,13 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
-  "buildCommand": "node scripts/vercel-build.mjs",
-  "outputDirectory": "dist",
+  "framework": null,
   "installCommand": "npm install --include=dev --no-audit --no-fund",
-  "rewrites": [
-    {
-      "source": "/((?!api/|assets/|brand/|sw\\.js|site\\.webmanifest|robots\\.txt|sitemap\\.xml|offline\\.html).*)",
-      "destination": "/index.html"
-    }
-  ]
+  "buildCommand": "node scripts/vercel-build.mjs"
 }

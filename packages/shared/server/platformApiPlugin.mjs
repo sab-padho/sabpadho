@@ -3,11 +3,31 @@ import {
   platformStore,
   learnerAuthStore,
   isRemoteStore,
+  isServerlessRuntime,
   mirrorPaymentGatewayConfig,
 } from './stateStore.mjs'
 
 const STAFF_DOMAIN = 'sabpadho.com'
-const SUPER_ADMIN_USERNAME = `superadmin@${STAFF_DOMAIN}`
+/** The address the super admin was always created with, before it was configurable. */
+export const LEGACY_SUPER_ADMIN_USERNAME = `superadmin@${STAFF_DOMAIN}`
+
+/**
+ * Sign-in address of the super admin account.
+ *
+ * Configurable through SUPER_ADMIN_USERNAME (or SUPER_ADMIN_EMAIL) so a
+ * deployment can own the identity it actually uses. Existing states are renamed
+ * onto the configured address — the account keeps its id, hash and role — and
+ * the legacy address stops working.
+ */
+export const SUPER_ADMIN_USERNAME = (() => {
+  const configured = String(
+    process.env.SUPER_ADMIN_USERNAME || process.env.SUPER_ADMIN_EMAIL || '',
+  )
+    .trim()
+    .toLowerCase()
+  if (!configured) return LEGACY_SUPER_ADMIN_USERNAME
+  return normalizeStaffUsername(configured)
+})()
 
 const ROLE_PRESETS = {
   super_admin: {
@@ -71,7 +91,7 @@ const SECTION_REQUIRED_PERMISSION = {
   announcements: 'announcements.manage',
 }
 
-function hashPassword(plain) {
+export function hashPassword(plain) {
   const salt = crypto.randomBytes(16).toString('hex')
   const derived = crypto.scryptSync(plain, salt, 32).toString('hex')
   return `scrypt:${salt}:${derived}`
@@ -126,6 +146,49 @@ function normalizeLearnerHandle(raw, fallbackEmail = '') {
   )
 }
 
+let appliedEnvSuperAdminPassword = null
+
+/**
+ * Keeps the super admin password in sync with SUPER_ADMIN_PASSWORD.
+ *
+ * The env var is authoritative: change it and redeploy to rotate the password,
+ * even when the stored document already exists (for example a deployment whose
+ * filesystem is ephemeral and re-seeds on every cold start).
+ */
+function applyEnvSuperAdminPassword(state) {
+  const desired = String(process.env.SUPER_ADMIN_PASSWORD || '').trim()
+  if (!desired) return false
+  if (appliedEnvSuperAdminPassword === desired) return false
+
+  appliedEnvSuperAdminPassword = desired
+  const account = state?.staff?.[SUPER_ADMIN_USERNAME]
+  if (!account) return false
+
+  const fingerprint = crypto.createHash('sha256').update(desired).digest('hex')
+  if (verifyPassword(desired, account.passwordHash)) {
+    // Already in sync — remember which value the deployment was seeded from so a
+    // later in-app change is not silently reverted on the next cold start.
+    if (account.envPasswordFingerprint !== fingerprint) {
+      account.envPasswordFingerprint = fingerprint
+      return true
+    }
+    return false
+  }
+
+  // The stored password was changed in-app after this exact env value was applied:
+  // the person already owns a newer password, so leave it alone.
+  if (account.envPasswordFingerprint === fingerprint) return false
+
+  account.envPasswordFingerprint = fingerprint
+  account.passwordHash = hashPassword(desired)
+  // Sessions minted under the previous password stop working.
+  for (const sid of Object.keys(state.staffTokens || {})) revokeSession(state, sid)
+  account.mustChangePassword = false
+  account.updatedAt = new Date().toISOString()
+  if (account.status === 'Invited') account.status = 'Active'
+  return true
+}
+
 let cachedBootstrapPassword = null
 
 function bootstrapSuperAdminPassword() {
@@ -137,13 +200,14 @@ function bootstrapSuperAdminPassword() {
     return fromEnv
   }
 
-  if (!isRemoteStore) {
+  if (!isRemoteStore && !isServerlessRuntime) {
     cachedBootstrapPassword = 'SuperAdmin@123'
     return cachedBootstrapPassword
   }
 
-  // Serverless production: never ship a known password. Generate one once per
-  // process, log it for the operator, and require a change at first sign-in.
+  // A deployed environment must never ship a known password, even when it is
+  // misconfigured and running without the Supabase service key. Generate one
+  // once per process, log it for the operator, require a change at sign-in.
   const generated = generateTempPassword()
   console.warn(
     `[sabpadho-platform] created the super admin with a generated password: ${generated}` +
@@ -168,7 +232,9 @@ function defaultState() {
         role: 'super_admin',
         permissions: ['*'],
         allowedExams: ['*'],
-        mustChangePassword: isRemoteStore && !String(process.env.SUPER_ADMIN_PASSWORD || '').trim(),
+        mustChangePassword:
+          (isRemoteStore || isServerlessRuntime) &&
+          !String(process.env.SUPER_ADMIN_PASSWORD || '').trim(),
         status: 'Active',
         invitedBy: SUPER_ADMIN_USERNAME,
         createdAt: now,
@@ -177,6 +243,7 @@ function defaultState() {
       },
     },
     staffTokens: {},
+    revokedSessions: {},
     inviteDispatches: [],
     razorpay: {
       enabled: false,
@@ -225,6 +292,8 @@ function defaultState() {
   }
 }
 
+let identityMigrated = false
+
 function normalizePlatformState(parsed) {
   if (parsed && typeof parsed === 'object' && parsed.staff) {
   // Migrate any legacy staff usernames (e.g. "superadmin") to <handle>@sabpadho.com
@@ -245,6 +314,27 @@ function normalizePlatformState(parsed) {
         : SUPER_ADMIN_USERNAME,
     }
   }
+  // Rename the legacy super admin onto the configured address instead of leaving
+  // two owners behind. A pre-existing non-owner on that address is never promoted.
+  if (SUPER_ADMIN_USERNAME !== LEGACY_SUPER_ADMIN_USERNAME && migratedStaff[LEGACY_SUPER_ADMIN_USERNAME]) {
+    const legacy = migratedStaff[LEGACY_SUPER_ADMIN_USERNAME]
+    const existing = migratedStaff[SUPER_ADMIN_USERNAME]
+    if (!existing) {
+      migratedStaff[SUPER_ADMIN_USERNAME] = {
+        ...legacy,
+        username: SUPER_ADMIN_USERNAME,
+        email: SUPER_ADMIN_USERNAME,
+        invitedBy: SUPER_ADMIN_USERNAME,
+        updatedAt: new Date().toISOString(),
+      }
+      delete migratedStaff[LEGACY_SUPER_ADMIN_USERNAME]
+      identityMigrated = true
+    } else if (existing.role === 'super_admin' && existing.username !== LEGACY_SUPER_ADMIN_USERNAME) {
+      delete migratedStaff[LEGACY_SUPER_ADMIN_USERNAME]
+      identityMigrated = true
+    }
+  }
+
   if (!migratedStaff[SUPER_ADMIN_USERNAME]) {
     migratedStaff[SUPER_ADMIN_USERNAME] = defaultState().staff[SUPER_ADMIN_USERNAME]
   }
@@ -258,7 +348,15 @@ function normalizePlatformState(parsed) {
       migratedTokens[tok] = { ...sess, username: canonical }
     }
   }
+  // Sessions that passed their expiry are dropped, signed or not.
+  const nowMs = Date.now()
+  for (const [sid, session] of Object.entries(migratedTokens)) {
+    if (Number(session?.expiresAt) > 0 && Number(session.expiresAt) <= nowMs) {
+      delete migratedTokens[sid]
+    }
+  }
   parsed.staffTokens = migratedTokens
+  pruneRevokedSessions(parsed)
 
   parsed.inviteDispatches = Array.isArray(parsed.inviteDispatches)
     ? parsed.inviteDispatches.map((d) => ({
@@ -276,8 +374,12 @@ function normalizePlatformState(parsed) {
 
 async function loadPlatformState() {
   const raw = await platformStore.load()
+  identityMigrated = false
   const state = normalizePlatformState(raw)
+  const rotated = applyEnvSuperAdminPassword(state)
   const needsPersist =
+    rotated ||
+    identityMigrated ||
     !raw ||
     !raw.staff ||
     !raw.catalog ||
@@ -585,18 +687,135 @@ async function dispatchStaffOnboardingEmail({
   }
 }
 
-function getAuthenticatedAdmin(req, state) {
+/** Staff sessions stay valid across restarts and across serverless instances. */
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+let cachedSessionKey = null
+let warnedUnstableSessions = false
+
+/**
+ * Key for the signed session tokens.
+ *
+ * SESSION_SECRET wins; otherwise a key derived from SUPER_ADMIN_PASSWORD is used
+ * so sessions survive a cold start on a deployment that has no persistent store
+ * yet (the account itself is re-seeded deterministically from the same secret).
+ */
+function sessionKey() {
+  if (cachedSessionKey) return cachedSessionKey
+  const explicit = String(process.env.SESSION_SECRET || '').trim()
+  const password = String(process.env.SUPER_ADMIN_PASSWORD || '').trim()
+  const material = explicit || password
+  if (material) {
+    cachedSessionKey = crypto
+      .createHmac('sha256', material)
+      .update('sabpadho-admin-session-v1')
+      .digest()
+  } else {
+    cachedSessionKey = crypto.randomBytes(32)
+    if (!warnedUnstableSessions) {
+      warnedUnstableSessions = true
+      console.warn(
+        '[sabpadho-platform] no SESSION_SECRET or SUPER_ADMIN_PASSWORD: sessions end when this process restarts',
+      )
+    }
+  }
+  return cachedSessionKey
+}
+
+function signSessionToken({ username, sid, expiresAt }) {
+  const body = Buffer.from(
+    JSON.stringify({ u: username, s: sid, e: expiresAt }),
+  ).toString('base64url')
+  const signature = crypto
+    .createHmac('sha256', sessionKey())
+    .update(body)
+    .digest('base64url')
+  return `adm_${body}.${signature}`
+}
+
+/** Returns the payload of a valid signed token, or null. */
+function readSessionToken(token) {
+  if (!token.startsWith('adm_')) return null
+  const separator = token.indexOf('.')
+  if (separator === -1) return null
+  const body = token.slice(4, separator)
+  const signature = token.slice(separator + 1)
+  const expected = crypto.createHmac('sha256', sessionKey()).update(body).digest('base64url')
+  const given = Buffer.from(signature)
+  const want = Buffer.from(expected)
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return null
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))
+    if (!payload?.u || !payload?.s || !Number.isFinite(payload.e)) return null
+    if (payload.e <= Date.now()) return null
+    return payload
+  } catch {
+    return null
+  }
+}
+
+function bearerToken(req) {
   const authHeader = String(req.headers.authorization || '')
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+  return authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+}
+
+function getAuthenticatedAdmin(req, state) {
+  const token = bearerToken(req)
   if (!token) return null
-  const session = state.staffTokens?.[token]
-  if (!session) return null
-  const account = state.staff?.[session.username]
+
+  const payload = readSessionToken(token)
+  if (payload) {
+    if (state.revokedSessions?.[payload.s]) return null
+    const account = state.staff?.[payload.u]
+    if (!account || account.status === 'Suspended') return null
+    return { account, token, sid: payload.s }
+  }
+
+  // Opaque tokens issued before signed sessions existed.
+  const legacy = state.staffTokens?.[token]
+  if (!legacy) return null
+  const account = state.staff?.[legacy.username]
   if (!account || account.status === 'Suspended') {
     delete state.staffTokens[token]
     return null
   }
-  return { account, token }
+  return { account, token, sid: null, legacyToken: token }
+}
+
+/**
+ * Drops the stored session records that match `predicate` and remembers them as
+ * revoked, so the signed tokens stop working even though they carry no server
+ * state of their own.
+ */
+function revokeSessions(state, predicate, { exceptSid = null } = {}) {
+  let revoked = 0
+  const now = Date.now()
+  for (const [sid, session] of Object.entries(state.staffTokens || {})) {
+    if (!session || typeof session !== 'object') continue
+    if (exceptSid && sid === exceptSid) continue
+    if (!predicate(session)) continue
+    delete state.staffTokens[sid]
+    state.revokedSessions = state.revokedSessions || {}
+    state.revokedSessions[sid] = now + SESSION_TTL_MS
+    revoked += 1
+  }
+  return revoked
+}
+
+function revokeSession(state, sid) {
+  if (!sid) return
+  if (state.staffTokens?.[sid]) delete state.staffTokens[sid]
+  state.revokedSessions = state.revokedSessions || {}
+  state.revokedSessions[sid] = Date.now() + SESSION_TTL_MS
+}
+
+function pruneRevokedSessions(state) {
+  const now = Date.now()
+  const kept = {}
+  for (const [sid, expiresAt] of Object.entries(state.revokedSessions || {})) {
+    if (Number(expiresAt) > now) kept[sid] = expiresAt
+  }
+  state.revokedSessions = kept
 }
 
 export function createPlatformMiddleware() {
@@ -778,12 +997,20 @@ export function createPlatformMiddleware() {
           })
         }
 
-        const token = `adm_${crypto.randomBytes(24).toString('hex')}`
+        const sid = crypto.randomBytes(16).toString('hex')
+        const expiresAt = Date.now() + SESSION_TTL_MS
+        const token = signSessionToken({
+          username: account.username,
+          sid,
+          expiresAt,
+        })
         account.lastLoginAt = new Date().toISOString()
-        state.staffTokens[token] = {
+        state.staffTokens[sid] = {
           username: account.username,
           createdAt: account.lastLoginAt,
+          expiresAt,
         }
+        pruneRevokedSessions(state)
         appendAudit(
           state,
           account.username,
@@ -806,14 +1033,15 @@ export function createPlatformMiddleware() {
       if (!auth) {
         return sendJson(res, 401, { error: 'Your admin session expired. Please sign in again.' })
       }
-      const { account: actorAccount, token: actorToken } = auth
+      const { account: actorAccount, sid: actorSessionId } = auth
 
       if (req.method === 'GET' && url === '/api/admin/auth/me') {
         return sendJson(res, 200, { admin: sanitizeStaffAccount(actorAccount) })
       }
 
       if (req.method === 'POST' && url === '/api/admin/auth/logout') {
-        delete state.staffTokens[actorToken]
+        if (actorSessionId) revokeSession(state, actorSessionId)
+        else delete state.staffTokens[auth.legacyToken]
         await savePlatformState(state)
         return sendJson(res, 200, { ok: true })
       }
@@ -856,6 +1084,10 @@ export function createPlatformMiddleware() {
         actorAccount.mustChangePassword = false
         actorAccount.status = 'Active'
         actorAccount.updatedAt = new Date().toISOString()
+        // Everyone else signed in as this account is signed out.
+        revokeSessions(state, (sess) => sess.username === actorAccount.username, {
+          exceptSid: actorSessionId,
+        })
 
         appendAudit(
           state,
@@ -909,6 +1141,7 @@ export function createPlatformMiddleware() {
         return sendJson(res, 200, {
           staff: Object.values(state.staff).map(sanitizeStaffAccount),
           dispatches: state.inviteDispatches || [],
+          primaryOwner: SUPER_ADMIN_USERNAME,
         })
       }
 
@@ -1057,11 +1290,9 @@ export function createPlatformMiddleware() {
         target.status = target.mustChangePassword ? 'Invited' : 'Active'
         target.updatedAt = new Date().toISOString()
 
-        for (const [tok, sess] of Object.entries(state.staffTokens)) {
-          if (sess.username === target.username && tok !== actorToken) {
-            delete state.staffTokens[tok]
-          }
-        }
+        revokeSessions(state, (sess) => sess.username === target.username, {
+          exceptSid: actorSessionId,
+        })
 
         appendAudit(
           state,
@@ -1106,11 +1337,9 @@ export function createPlatformMiddleware() {
         target.status = 'Invited'
         target.updatedAt = now
 
-        for (const [tok, sess] of Object.entries(state.staffTokens)) {
-          if (sess.username === target.username && tok !== actorToken) {
-            delete state.staffTokens[tok]
-          }
-        }
+        revokeSessions(state, (sess) => sess.username === target.username, {
+          exceptSid: actorSessionId,
+        })
 
         const delivery = await dispatchStaffOnboardingEmail({
           name: target.name,
@@ -1174,9 +1403,7 @@ export function createPlatformMiddleware() {
             })
           }
           delete state.staff[targetUsername]
-          for (const [tok, sess] of Object.entries(state.staffTokens)) {
-            if (sess.username === targetUsername) delete state.staffTokens[tok]
-          }
+          revokeSessions(state, (sess) => sess.username === targetUsername)
           appendAudit(
             state,
             actorAccount.username,
@@ -1212,9 +1439,8 @@ export function createPlatformMiddleware() {
             delete state.staff[target.username]
             target.username = nextUname
             state.staff[nextUname] = target
-            for (const sess of Object.values(state.staffTokens)) {
-              if (sess.username === targetUsername) sess.username = nextUname
-            }
+            // Signed tokens carry the old address, so those sessions end here.
+            revokeSessions(state, (sess) => sess.username === targetUsername)
           }
         }
 
@@ -1235,9 +1461,7 @@ export function createPlatformMiddleware() {
           ) {
             target.status = body.status
             if (body.status === 'Suspended') {
-              for (const [tok, sess] of Object.entries(state.staffTokens)) {
-                if (sess.username === target.username) delete state.staffTokens[tok]
-              }
+              revokeSessions(state, (sess) => sess.username === target.username)
             }
           }
         }

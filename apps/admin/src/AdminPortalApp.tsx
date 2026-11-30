@@ -218,11 +218,14 @@ export function AdminPortalApp() {
     })
       .then(async (res) => {
         if (cancelled) return
-        if (!res.ok) {
+        // Only a rejected token ends the session; a server hiccup must not sign
+        // an administrator out in the middle of their work.
+        if (res.status === 401) {
           window.localStorage.removeItem(SESSION_STORAGE_KEY)
           setSession(null)
           return
         }
+        if (!res.ok) return
         const json = await res.json()
         if (json?.admin) {
           const updated: AdminSession = { token: current.token, admin: json.admin }

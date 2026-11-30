@@ -122,7 +122,7 @@ const DEFAULT_RAZORPAY: RazorpayAdminConfig = {
     'refund.processed',
   ],
   lastVerifiedAt: null,
-  updatedBy: 'superadmin@sabpadho.com',
+  updatedBy: '',
   updatedAt: null,
 }
 

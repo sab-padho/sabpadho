@@ -7,15 +7,16 @@ import { fileURLToPath } from 'node:url'
  *
  * Two backends, chosen at runtime:
  *
- *  - `supabase` — used when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are both
- *    available in the server environment. State lives in the `platform_state`
+ *  - `supabase` — used when SUPABASE_URL and a server key are both available in
+ *    the server environment. The key is SUPABASE_SECRET_KEY (the current
+ *    `sb_secret_…` key) or SUPABASE_SERVICE_ROLE_KEY (the legacy JWT). State lives in the `platform_state`
  *    table (see database/migrations/..._011_platform_state_store.sql) as one
  *    JSON document per key. This is what makes the API work on serverless hosts
  *    such as Vercel, where the filesystem is read-only and per-invocation.
  *  - `file` — the local development fallback, writing to `.cache/` in the repo.
  *
- * The service role key never reaches the browser: it is only read from
- * non-`VITE_` environment variables on the server.
+ * The server key never reaches the browser: it is only read from non-`VITE_`
+ * environment variables on the server.
  */
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -38,7 +39,41 @@ const SUPABASE_SERVICE_KEY = readEnv(
 const STATE_TABLE = readEnv('SUPABASE_STATE_TABLE') || 'platform_state'
 
 export const storeBackend = SUPABASE_URL && SUPABASE_SERVICE_KEY ? 'supabase' : 'file'
+const SERVER_KEY_IS_JWT = SUPABASE_SERVICE_KEY.split('.').length === 3
 export const isRemoteStore = storeBackend === 'supabase'
+
+/** True when the process runs on a serverless host with an ephemeral filesystem. */
+export const isServerlessRuntime = Boolean(
+  process.env.VERCEL ||
+    process.env.VERCEL_ENV ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.env.NETLIFY,
+)
+
+/** Verifies the remote store answers; used by /api/health. */
+export async function probeStore() {
+  if (!isRemoteStore) {
+    return {
+      backend: 'file',
+      persistent: !isServerlessRuntime,
+      ok: !isServerlessRuntime,
+      detail: isServerlessRuntime
+        ? 'no server key: set SUPABASE_SECRET_KEY (sb_secret_…) or SUPABASE_SERVICE_ROLE_KEY, otherwise state is written to the ephemeral function filesystem'
+        : 'local .cache files',
+    }
+  }
+  try {
+    await readRemote('platform')
+    return { backend: 'supabase', persistent: true, ok: true, detail: `table ${STATE_TABLE} reachable` }
+  } catch (err) {
+    return {
+      backend: 'supabase',
+      persistent: true,
+      ok: false,
+      detail: String(err?.message || err),
+    }
+  }
+}
 
 const warned = new Set()
 
@@ -49,14 +84,22 @@ function warn(message) {
   console.warn(`[sabpadho-store] ${message}`)
 }
 
+/**
+ * PostgREST takes the database role from the API key. `sb_secret_…` keys are
+ * opaque — sending one as a Bearer token is pointless and can be rejected as a
+ * malformed JWT, so the Authorization header is only added for legacy
+ * service-role keys, which are JWTs.
+ */
+function serverKeyHeaders(extra = {}) {
+  const headers = { apikey: SUPABASE_SERVICE_KEY, ...extra }
+  if (SERVER_KEY_IS_JWT) headers.Authorization = `Bearer ${SUPABASE_SERVICE_KEY}`
+  return headers
+}
+
 async function readRemote(key) {
   const url = `${SUPABASE_URL}/rest/v1/${STATE_TABLE}?key=eq.${encodeURIComponent(key)}&select=value`
   const response = await fetch(url, {
-    headers: {
-      apikey: SUPABASE_SERVICE_KEY,
-      Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
-      Accept: 'application/json',
-    },
+    headers: serverKeyHeaders({ Accept: 'application/json' }),
   })
   if (!response.ok) {
     throw new Error(`read ${key} failed with ${response.status} ${await response.text()}`)
@@ -70,12 +113,10 @@ async function writeRemote(key, value) {
   const url = `${SUPABASE_URL}/rest/v1/${STATE_TABLE}?on_conflict=key`
   const response = await fetch(url, {
     method: 'POST',
-    headers: {
-      apikey: SUPABASE_SERVICE_KEY,
-      Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+    headers: serverKeyHeaders({
       'Content-Type': 'application/json',
       Prefer: 'resolution=merge-duplicates,return=minimal',
-    },
+    }),
     body: JSON.stringify([{ key, value, updated_at: new Date().toISOString() }]),
   })
   if (!response.ok) {

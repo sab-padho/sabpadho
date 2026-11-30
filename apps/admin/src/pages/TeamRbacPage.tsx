@@ -51,6 +51,7 @@ export function TeamRbacPage() {
   const notify = useToast()
 
   const [staff, setStaff] = useState<StaffAccount[]>([])
+  const [primaryOwner, setPrimaryOwner] = useState('')
   const [dispatches, setDispatches] = useState<InviteDispatchRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -68,6 +69,7 @@ export function TeamRbacPage() {
       if (res.ok) {
         const json = await res.json()
         setStaff(Array.isArray(json.staff) ? json.staff : [])
+        setPrimaryOwner(typeof json.primaryOwner === 'string' ? json.primaryOwner : '')
         setDispatches(Array.isArray(json.dispatches) ? json.dispatches : [])
       }
     } finally {
@@ -232,7 +234,7 @@ export function TeamRbacPage() {
                 </tr>
               ) : null}
               {staff.map((member) => {
-                const isPrimaryOwner = member.username === 'superadmin@sabpadho.com'
+                const isPrimaryOwner = Boolean(primaryOwner) && member.username === primaryOwner
                 const isSelf = member.username === admin.username
                 const roleDef = ROLE_DEFINITIONS[member.role] ?? ROLE_DEFINITIONS.custom
                 return (
@@ -419,6 +421,7 @@ export function TeamRbacPage() {
         <StaffEditorModal
           token={token}
           initial={editingStaff}
+          primaryOwner={primaryOwner}
           exams={data.exams.map((e) => e.id)}
           onClose={() => setEditingStaff(null)}
           onUpdated={async () => {
@@ -676,6 +679,7 @@ function StaffPasswordModal({
 function StaffEditorModal({
   token,
   initial,
+  primaryOwner = '',
   exams,
   onClose,
   onInvited,
@@ -683,12 +687,13 @@ function StaffEditorModal({
 }: {
   token: string
   initial?: StaffAccount
+  primaryOwner?: string
   exams: string[]
   onClose: () => void
   onInvited?: (res: DispatchedResult) => Promise<void>
   onUpdated?: () => Promise<void>
 }) {
-  const isPrimaryOwner = initial?.username === 'superadmin@sabpadho.com'
+  const isPrimaryOwner = Boolean(primaryOwner) && initial?.username === primaryOwner
 
   const [name, setName] = useState(initial?.name ?? '')
   const [email, setEmail] = useState(initial?.email ?? '')

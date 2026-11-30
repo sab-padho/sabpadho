@@ -22,26 +22,33 @@ The console ships with its own serverless API, so it deploys to Vercel as a norm
 
 1. Create a Vercel project from this repository with **Root Directory** left empty.
 2. Set `VERCEL_APP=admin` in the project's environment variables.
-3. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
-   `VITE_SITE_URL`, and optionally `SUPER_ADMIN_PASSWORD`.
+3. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`
+   (`sb_secret_…`, or a legacy `SUPABASE_SERVICE_ROLE_KEY`), `VITE_SITE_URL`, and optionally
+   `SUPER_ADMIN_PASSWORD`.
 4. Point the project at a domain such as `admin.sabpadho.com`.
 
-`vercel.json` builds `apps/admin` through `scripts/vercel-build.mjs` and publishes it to `dist`.
-The `/api` directory (`api/[...route].js`) runs the same handlers Vite mounts in development —
-auth, staff, learners, catalogue sync and Razorpay configuration — so the deployed console
-behaves exactly like `admin:dev`.
+`scripts/vercel-build.mjs` builds `apps/admin` and emits the whole Build Output API tree:
+static assets, `/api` as one Node function, and the SPA fallback. That function runs the same
+handlers Vite mounts in development — auth, staff, learners, catalogue and Razorpay
+configuration — so the deployed console behaves exactly like `admin:dev`.
 
 **State.** The handlers in `packages/shared/server` keep staff accounts, sessions, catalogue
 and learner credentials in one JSON document per key. With `SUPABASE_URL` and
-`SUPABASE_SERVICE_ROLE_KEY` present they read and write the `platform_state` table
+`SUPABASE_SECRET_KEY` present they read and write the `platform_state` table
 (`database/migrations/20261130_011_platform_state_store.sql`); without them they fall back to
 `.cache/` in the repository, which only works locally because a serverless filesystem is
-ephemeral. The service role key stays server-side — it must never be a `VITE_` variable.
+ephemeral. The secret key stays server-side — it must never be a `VITE_` variable.
 
-**First boot.** If `platform_state` has no document yet, the API creates the super admin
-(`superadmin@sabpadho.com`). Set `SUPER_ADMIN_PASSWORD` to choose the password; otherwise a
+**First boot.** If `platform_state` has no document yet, the API creates the super admin at
+`SUPER_ADMIN_USERNAME` (default `superadmin@sabpadho.com`). Set `SUPER_ADMIN_PASSWORD` to choose
+the password; otherwise a
 generated one is logged once to the function logs and the account is marked
-`mustChangePassword`.
+`mustChangePassword`. Changing `SUPER_ADMIN_PASSWORD` later and redeploying rotates the
+existing account; an in-app change made afterwards is left alone.
+
+**Password resets.** Signed in: *Account → Change Password*. Locked out: change
+`SUPER_ADMIN_PASSWORD` and redeploy, or run `node scripts/set-admin-password.mjs '<password>'`
+against the same store (both revoke active sessions).
 
 Hosting the console beside a long-running Node process works too: serve `apps/admin/dist` and
 mount the two middlewares from `packages/shared/server` at `/api`, or run `npm run admin:dev`.

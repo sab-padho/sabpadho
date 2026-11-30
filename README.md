@@ -86,11 +86,19 @@ Both apps deploy to Vercel from this one repository as **two projects**. Each pr
 | Learner portal (`sabpadho.com`) | `web` (or unset) | `apps/web` | public site |
 | Admin console (`admin.sabpadho.com`) | `admin` | `apps/admin` | staff console + `/api` |
 
-Everything else comes from the committed [`vercel.json`](vercel.json): framework `vite`,
-install `npm install --include=dev --no-audit --no-fund`, build `node scripts/vercel-build.mjs`,
-output `dist`, plus the SPA fallback that leaves `/api/*` and static assets alone. Setting the
-Root Directory to `apps/web` or `apps/admin` also works — each app carries its own
-`vercel.json` and `api/` entry — but the root-directory setup above is the supported one.
+`vercel.json` sets the install and build commands; the build script writes a complete
+[Build Output API](https://vercel.com/docs/build-output-api) directory, because Vercel's
+zero-config `api/` folder is not deployed when a project has a custom build command with the
+Vite preset — every `/api` request silently 404'd. The build produces:
+
+```text
+.vercel/output/static/                 the built app (web or admin)
+.vercel/output/functions/api.func/     the platform API, self-contained ESM + Node built-ins
+.vercel/output/config.json             routes: /api/* -> function, then files, then index.html
+```
+
+The Root Directory **must** stay empty: the API needs `packages/shared/server`, and the admin
+app imports `apps/web` sources.
 
 **Environment variables (both projects)**
 
@@ -98,26 +106,54 @@ Root Directory to `apps/web` or `apps/admin` also works — each app carries its
 | --- | --- |
 | `VITE_SUPABASE_URL` | Supabase project URL (browser) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable/anon key (browser) |
-| `SUPABASE_SERVICE_ROLE_KEY` | **server only** — lets `/api` read and write `platform_state` |
+| `SUPABASE_SECRET_KEY` | **server only** — `sb_secret_…` key that lets `/api` read and write `platform_state` |
+| `SUPABASE_SERVICE_ROLE_KEY` | **server only** — legacy `service_role` JWT, accepted as an alternative |
 | `VITE_SITE_URL` | canonical URL for SEO tags |
 | `VITE_GOOGLE_CLIENT_ID` | Google sign-in (optional) |
-| `SUPER_ADMIN_PASSWORD` | optional — password for the super admin created on first boot |
+| `SESSION_SECRET` | optional — HMAC key for admin session tokens (falls back to a key derived from `SUPER_ADMIN_PASSWORD`) |
+| `SUPER_ADMIN_USERNAME` | optional — super admin sign-in address (default `superadmin@sabpadho.com`); changing it renames the account |
+| `SUPER_ADMIN_PASSWORD` | optional — super admin password; changing it and redeploying rotates the password |
 | `VERCEL_APP` | `web` or `admin` |
 
-`SUPABASE_SERVICE_ROLE_KEY` must never be exposed as a `VITE_` variable: it is what lets the
-serverless functions read staff accounts and session tokens. `platform_state` has RLS enabled
+The Supabase secret key must never be exposed as a `VITE_` variable: it is what lets the
+serverless functions read staff accounts and session tokens. Publishable (`VITE_SUPABASE_PUBLISHABLE_KEY`)
+and secret (`SUPABASE_SECRET_KEY`) keys are distinct — the publishable key cannot read or write
+`platform_state`. `platform_state` has RLS enabled
 with no policies, so anon clients cannot read it.
 
 **First boot of the admin console.** If no `platform_state` row exists the API seeds one. With
 `SUPER_ADMIN_PASSWORD` set, that is the super admin password; otherwise a generated password is
-written to the function logs once (sign in with it and change it immediately). Sign-in address:
-`superadmin@sabpadho.com`.
+written to the function logs once (sign in with it and change it immediately). The sign-in address
+is `SUPER_ADMIN_USERNAME`, defaulting to `superadmin@sabpadho.com`; when it changes, the existing
+account is renamed (same id, hash and role) and the old address stops working.
 
-**API.** `/api/*` is served by [`api/[...route].js`](api/[...route].js), which runs the same
-handlers Vite mounts in development (`packages/shared/server`). State lives in
-`platform_state` when `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` are set, and in `.cache/`
-locally. Without the service role key the functions fall back to the local file and log a
-warning — fine for `npm run dev`, not for a deployment.
+**Changing the super admin password.** Three ways, in order of preference:
+
+1. *Signed in*: **Account → Change password** in the admin console. This is the normal path and
+   needs `SUPABASE_SECRET_KEY` so the new hash survives the next cold start.
+2. *Locked out on a deployment*: change `SUPER_ADMIN_PASSWORD` in the project's environment
+   variables and redeploy. On boot the API compares the stored hash with the variable and rotates
+   the account when they differ, so the variable always wins. Remove the variable afterwards if
+   you want the password to live only in the database.
+3. *From a machine with the server credentials*: `node scripts/set-admin-password.mjs '<password>'`
+   writes the hash straight to the store and revokes every active session for the account.
+
+**Admin sessions.** Session tokens are signed (`adm_<payload>.<hmac>`) and carry their own
+expiry, so they keep working across restarts and across serverless instances. Revocation is
+recorded server-side: signing out, changing a password, resetting a staff password, suspending or
+deleting an account, renaming an address, or rotating `SUPER_ADMIN_PASSWORD` all invalidate the
+affected tokens. A token lives for 7 days.
+
+**API.** `/api/*` is served by the function built from `packages/shared/server` — the same
+handlers Vite mounts in development. State lives in `platform_state` when `SUPABASE_URL` and
+`SUPABASE_SECRET_KEY` (or a legacy `SUPABASE_SERVICE_ROLE_KEY`) are set, and in `.cache/`
+locally. On a deployment without a server key the function falls back to the ephemeral filesystem, which loses data on every
+cold start; `/api/health` reports this explicitly:
+
+```bash
+curl -s https://admin.example.com/api/health
+# {"ok":true,"store":"supabase:platform_state","persistence":{"ok":true,...}}
+```
 
 **Migrations.** Apply `database/migrations/` in filename order before the first deploy,
 including `20261130_011_platform_state_store.sql` (creates `platform_state`). Migration `010`

@@ -18,25 +18,30 @@ The dev server binds to port `5174`. `npm run admin:build` emits `apps/admin/dis
 
 ## Deployment
 
-The console is not a static site. Sign-in (`/api/admin/auth/login`), staff administration
-(`/api/admin/staff/*`), learner credentials and Razorpay configuration are served by the
-Node handlers in [`packages/shared/server/`](../../packages/shared/server):
+The console ships with its own serverless API, so it deploys to Vercel as a normal project.
 
-- `platformApiPlugin.mjs` — platform catalogue, admin auth/session, staff, learners, Razorpay
-- `authDirectoryPlugin.mjs` — learner username/password directory
+1. Create a Vercel project from this repository with **Root Directory** left empty.
+2. Set `VERCEL_APP=admin` in the project's environment variables.
+3. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
+   `VITE_SITE_URL`, and optionally `SUPER_ADMIN_PASSWORD`.
+4. Point the project at a domain such as `admin.sabpadho.com`.
 
-`npm run admin:dev` mounts them inside Vite, so the console works end-to-end in development.
+`vercel.json` builds `apps/admin` through `scripts/vercel-build.mjs` and publishes it to `dist`.
+The `/api` directory (`api/[...route].js`) runs the same handlers Vite mounts in development —
+auth, staff, learners, catalogue sync and Razorpay configuration — so the deployed console
+behaves exactly like `admin:dev`.
 
-Deploying `apps/admin/dist` to a static host such as Vercel is not enough on its own: the
-browser will call `/api/admin/*` and receive 404s, so staff cannot sign in. Two supported options:
+**State.** The handlers in `packages/shared/server` keep staff accounts, sessions, catalogue
+and learner credentials in one JSON document per key. With `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` present they read and write the `platform_state` table
+(`database/migrations/20261130_011_platform_state_store.sql`); without them they fall back to
+`.cache/` in the repository, which only works locally because a serverless filesystem is
+ephemeral. The service role key stays server-side — it must never be a `VITE_` variable.
 
-1. **Run the console next to the API process** — serve `apps/admin/dist` behind the same host
-   that exposes `/api/admin/*` and `/api/platform/*`.
-2. **Add a serverless API** — port the endpoints in `packages/shared/server/` to Vercel
-   functions. They need durable storage for staff accounts, session tokens and the catalogue
-   (Supabase tables are the natural home; the current file-backed `.cache/` store does not
-   survive serverless invocations).
+**First boot.** If `platform_state` has no document yet, the API creates the super admin
+(`superadmin@sabpadho.com`). Set `SUPER_ADMIN_PASSWORD` to choose the password; otherwise a
+generated one is logged once to the function logs and the account is marked
+`mustChangePassword`.
 
-The learner portal has no such constraint: it reads Supabase directly when
-`VITE_SUPABASE_URL` is configured, so it deploys as a static site (see the root
-[`vercel.json`](../../vercel.json)).
+Hosting the console beside a long-running Node process works too: serve `apps/admin/dist` and
+mount the two middlewares from `packages/shared/server` at `/api`, or run `npm run admin:dev`.

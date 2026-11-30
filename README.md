@@ -106,14 +106,17 @@ app imports `apps/web` sources.
 | --- | --- |
 | `VITE_SUPABASE_URL` | Supabase project URL (browser) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable/anon key (browser) |
-| `SUPABASE_SERVICE_ROLE_KEY` | **server only** — lets `/api` read and write `platform_state` |
+| `SUPABASE_SECRET_KEY` | **server only** — `sb_secret_…` key that lets `/api` read and write `platform_state` |
+| `SUPABASE_SERVICE_ROLE_KEY` | **server only** — legacy `service_role` JWT, accepted as an alternative |
 | `VITE_SITE_URL` | canonical URL for SEO tags |
 | `VITE_GOOGLE_CLIENT_ID` | Google sign-in (optional) |
 | `SUPER_ADMIN_PASSWORD` | optional — super admin password; changing it and redeploying rotates the password |
 | `VERCEL_APP` | `web` or `admin` |
 
-`SUPABASE_SERVICE_ROLE_KEY` must never be exposed as a `VITE_` variable: it is what lets the
-serverless functions read staff accounts and session tokens. `platform_state` has RLS enabled
+The Supabase secret key must never be exposed as a `VITE_` variable: it is what lets the
+serverless functions read staff accounts and session tokens. Publishable (`VITE_SUPABASE_PUBLISHABLE_KEY`)
+and secret (`SUPABASE_SECRET_KEY`) keys are distinct — the publishable key cannot read or write
+`platform_state`. `platform_state` has RLS enabled
 with no policies, so anon clients cannot read it.
 
 **First boot of the admin console.** If no `platform_state` row exists the API seeds one. With
@@ -124,7 +127,7 @@ written to the function logs once (sign in with it and change it immediately). S
 **Changing the super admin password.** Three ways, in order of preference:
 
 1. *Signed in*: **Account → Change password** in the admin console. This is the normal path and
-   needs `SUPABASE_SERVICE_ROLE_KEY` so the new hash survives the next cold start.
+   needs `SUPABASE_SECRET_KEY` so the new hash survives the next cold start.
 2. *Locked out on a deployment*: change `SUPER_ADMIN_PASSWORD` in the project's environment
    variables and redeploy. On boot the API compares the stored hash with the variable and rotates
    the account when they differ, so the variable always wins. Remove the variable afterwards if
@@ -134,8 +137,8 @@ written to the function logs once (sign in with it and change it immediately). S
 
 **API.** `/api/*` is served by the function built from `packages/shared/server` — the same
 handlers Vite mounts in development. State lives in `platform_state` when `SUPABASE_URL` and
-`SUPABASE_SERVICE_ROLE_KEY` are set, and in `.cache/` locally. On a deployment without the
-service role key the function falls back to the ephemeral filesystem, which loses data on every
+`SUPABASE_SECRET_KEY` (or a legacy `SUPABASE_SERVICE_ROLE_KEY`) are set, and in `.cache/`
+locally. On a deployment without a server key the function falls back to the ephemeral filesystem, which loses data on every
 cold start; `/api/health` reports this explicitly:
 
 ```bash

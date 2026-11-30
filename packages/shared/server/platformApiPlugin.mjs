@@ -3,6 +3,7 @@ import {
   platformStore,
   learnerAuthStore,
   isRemoteStore,
+  isServerlessRuntime,
   mirrorPaymentGatewayConfig,
 } from './stateStore.mjs'
 
@@ -137,13 +138,14 @@ function bootstrapSuperAdminPassword() {
     return fromEnv
   }
 
-  if (!isRemoteStore) {
+  if (!isRemoteStore && !isServerlessRuntime) {
     cachedBootstrapPassword = 'SuperAdmin@123'
     return cachedBootstrapPassword
   }
 
-  // Serverless production: never ship a known password. Generate one once per
-  // process, log it for the operator, and require a change at first sign-in.
+  // A deployed environment must never ship a known password, even when it is
+  // misconfigured and running without the Supabase service key. Generate one
+  // once per process, log it for the operator, require a change at sign-in.
   const generated = generateTempPassword()
   console.warn(
     `[sabpadho-platform] created the super admin with a generated password: ${generated}` +
@@ -168,7 +170,9 @@ function defaultState() {
         role: 'super_admin',
         permissions: ['*'],
         allowedExams: ['*'],
-        mustChangePassword: isRemoteStore && !String(process.env.SUPER_ADMIN_PASSWORD || '').trim(),
+        mustChangePassword:
+          (isRemoteStore || isServerlessRuntime) &&
+          !String(process.env.SUPER_ADMIN_PASSWORD || '').trim(),
         status: 'Active',
         invitedBy: SUPER_ADMIN_USERNAME,
         createdAt: now,

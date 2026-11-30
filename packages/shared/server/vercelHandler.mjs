@@ -1,12 +1,16 @@
 import { createPlatformMiddleware } from './platformApiPlugin.mjs'
 import { createAuthMiddleware } from './authDirectoryPlugin.mjs'
-import { describeStore } from './stateStore.mjs'
+import { describeStore, probeStore } from './stateStore.mjs'
 
 /**
  * Single entry point for the `/api/*` surface on serverless hosts.
  *
  * The two middlewares are the exact same handlers Vite mounts in development,
  * so behaviour is identical between `npm run dev` and a Vercel deployment.
+ *
+ * The build (`scripts/vercel-build.mjs`) routes `/api/*` to this function. Some
+ * hosts report the rewritten destination on `req.url`; the original path is
+ * then recovered from the headers they add.
  */
 
 const platform = createPlatformMiddleware()
@@ -14,18 +18,47 @@ const auth = createAuthMiddleware()
 
 let announced = false
 
-function sendFallback(res) {
+function resolveUrl(req) {
+  const current = String(req.url || '')
+  const header =
+    req.headers['x-vercel-original-path'] ||
+    req.headers['x-original-url'] ||
+    req.headers['x-rewrite-url'] ||
+    req.headers['x-invoke-path'] ||
+    ''
+
+  const original = typeof header === 'string' ? header : ''
+  if (original.startsWith('/api/')) return original
+  if (current === '/api' || current === '/api/' || !current) {
+    return original || current
+  }
+  return current
+}
+
+function sendJson(res, statusCode, payload) {
   if (res.writableEnded) return
-  res.statusCode = 404
+  res.statusCode = statusCode
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify({ error: 'Unknown API endpoint.' }))
+  res.end(JSON.stringify(payload))
 }
 
 export default async function handler(req, res) {
   if (!announced) {
     announced = true
     console.log(`[sabpadho-api] state store: ${describeStore()}`)
+  }
+
+  req.url = resolveUrl(req)
+
+  if (req.url.split('?')[0] === '/api/health') {
+    const store = await probeStore()
+    return sendJson(res, 200, {
+      ok: true,
+      store: describeStore(),
+      persistence: store,
+      time: new Date().toISOString(),
+    })
   }
 
   const next = () => {}
@@ -35,11 +68,10 @@ export default async function handler(req, res) {
     if (res.writableEnded) return
     await auth(req, res, next)
     if (res.writableEnded) return
-    sendFallback(res)
+    sendJson(res, 404, { error: 'Unknown API endpoint.', path: req.url.split('?')[0] })
   } catch (err) {
     if (res.writableEnded) return
-    res.statusCode = 500
-    res.setHeader('Content-Type', 'application/json; charset=utf-8')
-    res.end(JSON.stringify({ error: err instanceof Error ? err.message : 'API error' }))
+    console.error('[sabpadho-api] unhandled error', err)
+    sendJson(res, 500, { error: err instanceof Error ? err.message : 'API error' })
   }
 }

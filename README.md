@@ -86,11 +86,19 @@ Both apps deploy to Vercel from this one repository as **two projects**. Each pr
 | Learner portal (`sabpadho.com`) | `web` (or unset) | `apps/web` | public site |
 | Admin console (`admin.sabpadho.com`) | `admin` | `apps/admin` | staff console + `/api` |
 
-Everything else comes from the committed [`vercel.json`](vercel.json): framework `vite`,
-install `npm install --include=dev --no-audit --no-fund`, build `node scripts/vercel-build.mjs`,
-output `dist`, plus the SPA fallback that leaves `/api/*` and static assets alone. Setting the
-Root Directory to `apps/web` or `apps/admin` also works — each app carries its own
-`vercel.json` and `api/` entry — but the root-directory setup above is the supported one.
+`vercel.json` sets the install and build commands; the build script writes a complete
+[Build Output API](https://vercel.com/docs/build-output-api) directory, because Vercel's
+zero-config `api/` folder is not deployed when a project has a custom build command with the
+Vite preset — every `/api` request silently 404'd. The build produces:
+
+```text
+.vercel/output/static/                 the built app (web or admin)
+.vercel/output/functions/api.func/     the platform API, self-contained ESM + Node built-ins
+.vercel/output/config.json             routes: /api/* -> function, then files, then index.html
+```
+
+The Root Directory **must** stay empty: the API needs `packages/shared/server`, and the admin
+app imports `apps/web` sources.
 
 **Environment variables (both projects)**
 
@@ -113,11 +121,16 @@ with no policies, so anon clients cannot read it.
 written to the function logs once (sign in with it and change it immediately). Sign-in address:
 `superadmin@sabpadho.com`.
 
-**API.** `/api/*` is served by [`api/[...route].js`](api/[...route].js), which runs the same
-handlers Vite mounts in development (`packages/shared/server`). State lives in
-`platform_state` when `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` are set, and in `.cache/`
-locally. Without the service role key the functions fall back to the local file and log a
-warning — fine for `npm run dev`, not for a deployment.
+**API.** `/api/*` is served by the function built from `packages/shared/server` — the same
+handlers Vite mounts in development. State lives in `platform_state` when `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` are set, and in `.cache/` locally. On a deployment without the
+service role key the function falls back to the ephemeral filesystem, which loses data on every
+cold start; `/api/health` reports this explicitly:
+
+```bash
+curl -s https://admin.example.com/api/health
+# {"ok":true,"store":"supabase:platform_state","persistence":{"ok":true,...}}
+```
 
 **Migrations.** Apply `database/migrations/` in filename order before the first deploy,
 including `20261130_011_platform_state_store.sql` (creates `platform_state`). Migration `010`

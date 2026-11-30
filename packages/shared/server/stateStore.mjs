@@ -40,6 +40,39 @@ const STATE_TABLE = readEnv('SUPABASE_STATE_TABLE') || 'platform_state'
 export const storeBackend = SUPABASE_URL && SUPABASE_SERVICE_KEY ? 'supabase' : 'file'
 export const isRemoteStore = storeBackend === 'supabase'
 
+/** True when the process runs on a serverless host with an ephemeral filesystem. */
+export const isServerlessRuntime = Boolean(
+  process.env.VERCEL ||
+    process.env.VERCEL_ENV ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.env.NETLIFY,
+)
+
+/** Verifies the remote store answers; used by /api/health. */
+export async function probeStore() {
+  if (!isRemoteStore) {
+    return {
+      backend: 'file',
+      persistent: !isServerlessRuntime,
+      ok: !isServerlessRuntime,
+      detail: isServerlessRuntime
+        ? 'SUPABASE_SERVICE_ROLE_KEY is missing, so state is written to the ephemeral function filesystem'
+        : 'local .cache files',
+    }
+  }
+  try {
+    await readRemote('platform')
+    return { backend: 'supabase', persistent: true, ok: true, detail: `table ${STATE_TABLE} reachable` }
+  } catch (err) {
+    return {
+      backend: 'supabase',
+      persistent: true,
+      ok: false,
+      detail: String(err?.message || err),
+    }
+  }
+}
+
 const warned = new Set()
 
 function warn(message) {

@@ -8,7 +8,7 @@ import {
 } from './stateStore.mjs'
 
 const STAFF_DOMAIN = 'sabpadho.com'
-const SUPER_ADMIN_USERNAME = `superadmin@${STAFF_DOMAIN}`
+export const SUPER_ADMIN_USERNAME = `superadmin@${STAFF_DOMAIN}`
 
 const ROLE_PRESETS = {
   super_admin: {
@@ -72,7 +72,7 @@ const SECTION_REQUIRED_PERMISSION = {
   announcements: 'announcements.manage',
 }
 
-function hashPassword(plain) {
+export function hashPassword(plain) {
   const salt = crypto.randomBytes(16).toString('hex')
   const derived = crypto.scryptSync(plain, salt, 32).toString('hex')
   return `scrypt:${salt}:${derived}`
@@ -125,6 +125,49 @@ function normalizeLearnerHandle(raw, fallbackEmail = '') {
       .replace(/[^a-z0-9._-]/g, '')
       .replace(/^[._-]+|[._-]+$/g, '') || `learner${Math.floor(1000 + Math.random() * 9000)}`
   )
+}
+
+let appliedEnvSuperAdminPassword = null
+
+/**
+ * Keeps the super admin password in sync with SUPER_ADMIN_PASSWORD.
+ *
+ * The env var is authoritative: change it and redeploy to rotate the password,
+ * even when the stored document already exists (for example a deployment whose
+ * filesystem is ephemeral and re-seeds on every cold start).
+ */
+function applyEnvSuperAdminPassword(state) {
+  const desired = String(process.env.SUPER_ADMIN_PASSWORD || '').trim()
+  if (!desired) return false
+  if (appliedEnvSuperAdminPassword === desired) return false
+
+  appliedEnvSuperAdminPassword = desired
+  const account = state?.staff?.[SUPER_ADMIN_USERNAME]
+  if (!account) return false
+
+  const fingerprint = crypto.createHash('sha256').update(desired).digest('hex')
+  if (verifyPassword(desired, account.passwordHash)) {
+    // Already in sync — remember which value the deployment was seeded from so a
+    // later in-app change is not silently reverted on the next cold start.
+    if (account.envPasswordFingerprint !== fingerprint) {
+      account.envPasswordFingerprint = fingerprint
+      return true
+    }
+    return false
+  }
+
+  // The stored password was changed in-app after this exact env value was applied:
+  // the person already owns a newer password, so leave it alone.
+  if (account.envPasswordFingerprint === fingerprint) return false
+
+  account.envPasswordFingerprint = fingerprint
+  account.passwordHash = hashPassword(desired)
+  // Sessions minted under the previous password stop working.
+  state.staffTokens = {}
+  account.mustChangePassword = false
+  account.updatedAt = new Date().toISOString()
+  if (account.status === 'Invited') account.status = 'Active'
+  return true
 }
 
 let cachedBootstrapPassword = null
@@ -281,7 +324,9 @@ function normalizePlatformState(parsed) {
 async function loadPlatformState() {
   const raw = await platformStore.load()
   const state = normalizePlatformState(raw)
+  const rotated = applyEnvSuperAdminPassword(state)
   const needsPersist =
+    rotated ||
     !raw ||
     !raw.staff ||
     !raw.catalog ||

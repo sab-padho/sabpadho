@@ -109,7 +109,7 @@ app imports `apps/web` sources.
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** — lets `/api` read and write `platform_state` |
 | `VITE_SITE_URL` | canonical URL for SEO tags |
 | `VITE_GOOGLE_CLIENT_ID` | Google sign-in (optional) |
-| `SUPER_ADMIN_PASSWORD` | optional — password for the super admin created on first boot |
+| `SUPER_ADMIN_PASSWORD` | optional — super admin password; changing it and redeploying rotates the password |
 | `VERCEL_APP` | `web` or `admin` |
 
 `SUPABASE_SERVICE_ROLE_KEY` must never be exposed as a `VITE_` variable: it is what lets the
@@ -120,6 +120,17 @@ with no policies, so anon clients cannot read it.
 `SUPER_ADMIN_PASSWORD` set, that is the super admin password; otherwise a generated password is
 written to the function logs once (sign in with it and change it immediately). Sign-in address:
 `superadmin@sabpadho.com`.
+
+**Changing the super admin password.** Three ways, in order of preference:
+
+1. *Signed in*: **Account → Change password** in the admin console. This is the normal path and
+   needs `SUPABASE_SERVICE_ROLE_KEY` so the new hash survives the next cold start.
+2. *Locked out on a deployment*: change `SUPER_ADMIN_PASSWORD` in the project's environment
+   variables and redeploy. On boot the API compares the stored hash with the variable and rotates
+   the account when they differ, so the variable always wins. Remove the variable afterwards if
+   you want the password to live only in the database.
+3. *From a machine with the server credentials*: `node scripts/set-admin-password.mjs '<password>'`
+   writes the hash straight to the store and revokes every active session for the account.
 
 **API.** `/api/*` is served by the function built from `packages/shared/server` — the same
 handlers Vite mounts in development. State lives in `platform_state` when `SUPABASE_URL` and

@@ -182,7 +182,7 @@ export function AiUploadDrawer({
       }
 
       notify(
-        `Saved ${savedCount ? `${savedCount} questions` : ''}${savedCount && notes ? ' and ' : ''}${notes ? 'chapter notes' : ''} & synced live`,
+        `Saved ${savedCount ? `${savedCount} questions` : ''}${savedCount && notes ? ' and ' : ''}${notes ? 'chapter notes' : ''}`,
       )
       onClose()
     } catch (err) {
@@ -202,7 +202,7 @@ export function AiUploadDrawer({
         <div className="flex flex-wrap gap-2">
           <Badge tone="brand">OpenAI GPT-4o Vision + JSON</Badge>
           <Badge tone="positive">
-            {source === 'supabase' ? 'Supabase + SabPadho Live Sync' : 'SabPadho Live Sync'}
+            {source === 'supabase' ? 'Supabase' : 'Local server'}
           </Badge>
         </div>
 

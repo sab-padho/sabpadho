@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import {
+  ArrowLeft,
   BookOpen,
   Check,
   ClipboardList,
@@ -80,6 +81,7 @@ export function ExamsCurriculumPage() {
 
   const [tab, setTab] = useState<SubTab>('curriculum')
   const [search, setSearch] = useState('')
+  const [subjectScope, setSubjectScope] = useState<string | null>(null)
 
   // Modals & Drawers state
   const [examModal, setExamModal] = useState<ExamRecord | 'new' | null>(null)
@@ -102,10 +104,97 @@ export function ExamsCurriculumPage() {
   const canManageQuestions = hasAdminPermission(admin, 'questions.manage')
   const canManageMocks = hasAdminPermission(admin, 'mocks.manage')
 
+  const pipelineSteps = [
+    {
+      step: '1',
+      title: 'Create an exam track',
+      body: 'One exam track (CGL, CHSL, MTS, Banking…) that learners pick at signup.',
+      cta: 'Add exam',
+      onClick: () => setExamModal('new'),
+    },
+    {
+      step: '2',
+      title: 'Add subjects under it',
+      body: 'Attach the sections this exam actually tests, in the order they appear on the paper.',
+      cta: 'Add subject',
+      onClick: () => setSubjectModal('new'),
+    },
+    {
+      step: '3',
+      title: 'Fill each subject with content',
+      body: 'Chapters & primers, study notes, bilingual questions and mock papers for that subject.',
+      cta: '',
+      onClick: () => undefined,
+    },
+  ]
+
   if (!activeExam) {
     return (
-      <div className="card p-8 text-center">
-        <p className="text-[16px] font-semibold text-ink">No exam tracks assigned to your role.</p>
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Curriculum"
+          title="Curriculum"
+          description="Start with one exam track. Subjects come next, then every chapter, note, question and mock inside each subject."
+        />
+        <div className="card p-8 text-center">
+          <GraduationCap size={26} className="mx-auto text-brand" />
+          <p className="mt-3 font-display text-[19px] font-semibold text-ink">
+            No exam tracks yet
+          </p>
+          <p className="mx-auto mt-1.5 max-w-lg text-[13.5px] leading-relaxed text-muted">
+            Nothing is published to SabPadho until you create the first exam track. After that
+            you add subjects beneath it and manage the content of each subject.
+          </p>
+          {canManageExams ? (
+            <button
+              type="button"
+              onClick={() => setExamModal('new')}
+              className="btn btn-primary btn-sm mt-4"
+            >
+              <Plus size={15} /> Add your first exam track
+            </button>
+          ) : (
+            <p className="mt-4 text-[13px] text-negative">
+              Your role cannot create exams. Ask a Super Admin for the exams.manage permission.
+            </p>
+          )}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          {pipelineSteps.map((step) => (
+            <div key={step.step} className="card p-4">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-soft font-display text-[12.5px] font-bold text-brand-ink">
+                {step.step}
+              </span>
+              <p className="mt-2.5 text-[14.5px] font-semibold text-ink">{step.title}</p>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{step.body}</p>
+              {step.cta ? (
+                <button
+                  type="button"
+                  onClick={step.onClick}
+                  className="btn btn-secondary btn-sm mt-3"
+                >
+                  {step.cta}
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+
+        {examModal ? (
+          <ExamEditorModal
+            initial={examModal === 'new' ? undefined : examModal}
+            subjects={data.subjects}
+            onClose={() => setExamModal(null)}
+            onSave={async (record) => {
+              await upsertExam(record)
+              setSelectedExamId(record.id)
+              setExamModal(null)
+              setSubjectModal('new')
+              notify(`Created ${record.label}. Now add its subjects.`)
+            }}
+          />
+        ) : null}
       </div>
     )
   }
@@ -126,6 +215,14 @@ export function ExamsCurriculumPage() {
     )
   })
   const examMocks = data.mocks.filter((m) => m.exam === activeExam.id)
+  const scopedSubject = subjectScope ? data.subjects.find((s) => s.id === subjectScope) : undefined
+  const visibleSubjects = scopedSubject ? [scopedSubject] : examSubjects
+  const visibleNotes = scopedSubject
+    ? examNotes.filter((n) => n.subjectId === scopedSubject.id)
+    : examNotes
+  const visibleQuestions = scopedSubject
+    ? examQuestions.filter((q) => q.subjectId === scopedSubject.id)
+    : examQuestions
   const totalExamChapters = examSubjects.reduce(
     (sum, s) => sum + s.chapters.filter((c) => c.exams.includes(activeExam.id)).length,
     0,
@@ -151,14 +248,19 @@ export function ExamsCurriculumPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="SABPADHO LIVE CURRICULUM ENGINE"
-        title="Exams & Curriculum Setup"
-        description="Configure target exams and manage every subject, chapter primer, study note, bilingual question, and mock test synced live with the SabPadho learner portal."
+        eyebrow="Curriculum"
+        title="Curriculum"
+        description="Exam tracks, their subjects, and the chapters, notes, questions and mocks inside each subject."
         actions={
           <>
             <button
               type="button"
-              onClick={() => setAiDrawer({ mode: 'both', subjectId: examSubjects[0]?.id })}
+              onClick={() =>
+                setAiDrawer({
+                  mode: 'both',
+                  subjectId: scopedSubject?.id ?? examSubjects[0]?.id,
+                })
+              }
               className="btn btn-secondary btn-sm"
             >
               <Sparkles size={14} className="text-brand" />
@@ -190,7 +292,10 @@ export function ExamsCurriculumPage() {
             <button
               key={exam.id}
               type="button"
-              onClick={() => setSelectedExamId(exam.id)}
+              onClick={() => {
+                setSelectedExamId(exam.id)
+                setSubjectScope(null)
+              }}
               className={`card flex flex-col justify-between p-4 text-left transition ${
                 selected
                   ? 'border-brand bg-brand-soft/45 ring-1 ring-brand/35'
@@ -222,7 +327,7 @@ export function ExamsCurriculumPage() {
               <h2 className="font-display text-[20px] font-bold text-ink">{activeExam.label}</h2>
               <Badge tone="brand">{activeExam.targetDisplay}</Badge>
               <Badge tone={statusTone(activeExam.status)}>
-                {activeExam.status === 'Published' ? 'Live on SabPadho' : activeExam.status}
+                {activeExam.status}
               </Badge>
             </div>
             <p className="mt-1 text-[13.5px] text-muted">
@@ -234,7 +339,7 @@ export function ExamsCurriculumPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             {canManageExams ? (
               <>
-                <span className="text-[13px] text-muted">Portal Live:</span>
+                <span className="text-[13px] text-muted">Published:</span>
                 <Toggle
                   checked={activeExam.status === 'Published'}
                   label={`Publish ${activeExam.label}`}
@@ -259,18 +364,40 @@ export function ExamsCurriculumPage() {
           </div>
         </div>
 
+        {scopedSubject ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-brand-soft/35 px-5 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
+              <span className="font-semibold text-ink">{activeExam.shortLabel}</span>
+              <span>/</span>
+              <span className="font-semibold text-brand-ink">{scopedSubject.name}</span>
+              <Badge tone={statusTone(scopedSubject.status)}>{scopedSubject.status}</Badge>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSubjectScope(null)}
+              className="btn btn-secondary btn-sm"
+            >
+              <ArrowLeft size={13} /> All subjects
+            </button>
+          </div>
+        ) : null}
+
         {/* Sub-Tabs */}
         <div className="flex flex-wrap items-center gap-1 border-b border-line px-4 py-2">
           {(
             [
               {
                 id: 'curriculum',
-                label: `Subjects & Chapters (${examSubjects.length} · ${totalExamChapters})`,
+                label: `${scopedSubject ? 'Chapters & Primers' : 'Subjects & Chapters'} (${
+                  scopedSubject
+                    ? scopedSubject.chapters.filter((c) => c.exams.includes(activeExam.id)).length
+                    : examSubjects.length
+                }${scopedSubject ? '' : ` · ${totalExamChapters}`})`,
                 icon: Layers,
               },
               {
                 id: 'notes',
-                label: `Study Notes & Primers (${examNotes.length})`,
+                label: `Study Notes & Primers (${visibleNotes.length})`,
                 icon: FileText,
               },
               {
@@ -316,10 +443,14 @@ export function ExamsCurriculumPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-[16px] font-semibold text-ink">
-                  Subjects &amp; Chapters under {activeExam.shortLabel}
+                  {scopedSubject
+                    ? `${scopedSubject.name} content under ${activeExam.shortLabel}`
+                    : `Subjects & Chapters under ${activeExam.shortLabel}`}
                 </h3>
                 <p className="text-[13px] text-muted">
-                  Published subjects and chapters immediately populate SabPadho’s Subjects, Primers, and Practice Sprints.
+                  {scopedSubject
+                    ? 'Add chapters & primers, study notes, questions and mock papers for this subject.'
+                    : 'Step 2: attach subjects to this exam. Step 3: open a subject to manage all of its content.'}
                 </p>
               </div>
               {canManageCurriculum ? (
@@ -328,12 +459,35 @@ export function ExamsCurriculumPage() {
                   onClick={() => setSubjectModal('new')}
                   className="btn btn-primary btn-sm"
                 >
-                  <Plus size={14} /> New Subject
+                  <Plus size={14} /> {scopedSubject ? 'Add another subject' : 'Add Subject'}
                 </button>
               ) : null}
             </div>
 
-            {examSubjects.map((subject) => {
+            {visibleSubjects.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-line-strong p-8 text-center">
+                <Layers size={24} className="mx-auto text-muted" />
+                <p className="mt-2 text-[14.5px] font-medium text-ink">
+                  No subjects under {activeExam.shortLabel} yet
+                </p>
+                <p className="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">
+                  Add the sections this exam tests (Quantitative Aptitude, Reasoning, English,
+                  General Awareness…). You will then manage chapters, notes, questions and mocks
+                  inside each subject.
+                </p>
+                {canManageCurriculum ? (
+                  <button
+                    type="button"
+                    onClick={() => setSubjectModal('new')}
+                    className="btn btn-primary btn-sm mt-4"
+                  >
+                    <Plus size={14} /> Add the first subject
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {visibleSubjects.map((subject) => {
               const subjectChapters = subject.chapters.filter((ch) =>
                 ch.exams.includes(activeExam.id),
               )
@@ -377,6 +531,16 @@ export function ExamsCurriculumPage() {
                             )
                           }}
                         />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSubjectScope(subject.id)
+                            setTab('curriculum')
+                          }}
+                          className="btn btn-primary btn-sm"
+                        >
+                          <Layers size={13} /> Manage content
+                        </button>
                         <button
                           type="button"
                           onClick={() => setSubjectModal(subject)}
@@ -556,7 +720,12 @@ export function ExamsCurriculumPage() {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => setAiDrawer({ mode: 'notes', subjectId: examSubjects[0]?.id })}
+                  onClick={() =>
+                    setAiDrawer({
+                      mode: 'notes',
+                      subjectId: scopedSubject?.id ?? examSubjects[0]?.id,
+                    })
+                  }
                   className="btn btn-secondary btn-sm"
                 >
                   <Sparkles size={14} className="text-brand" /> Extract Notes from PDF
@@ -573,11 +742,11 @@ export function ExamsCurriculumPage() {
               </div>
             </div>
 
-            {examNotes.length === 0 ? (
+            {visibleNotes.length === 0 ? (
               <div className="rounded-xl border border-dashed border-line-strong p-8 text-center">
                 <BookOpen size={24} className="mx-auto text-muted" />
                 <p className="mt-2 text-[14.5px] font-medium text-ink">
-                  No dedicated study notes for {activeExam.shortLabel} yet
+                  No dedicated study notes for {scopedSubject ? scopedSubject.name : activeExam.shortLabel} yet
                 </p>
                 <p className="mt-1 text-[13px] text-muted">
                   Create bilingual revision notes &amp; formula sheets or extract them from a PDF.
@@ -585,7 +754,7 @@ export function ExamsCurriculumPage() {
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
-                {examNotes.map((note) => {
+                {visibleNotes.map((note) => {
                   const sub = data.subjects.find((s) => s.id === note.subjectId)
                   const ch = sub?.chapters.find((c) => c.id === note.chapterId)
                   return (
@@ -671,7 +840,12 @@ export function ExamsCurriculumPage() {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => setAiDrawer({ mode: 'questions', subjectId: examSubjects[0]?.id })}
+                  onClick={() =>
+                    setAiDrawer({
+                      mode: 'questions',
+                      subjectId: scopedSubject?.id ?? examSubjects[0]?.id,
+                    })
+                  }
                   className="btn btn-secondary btn-sm"
                 >
                   <Sparkles size={14} className="text-brand" /> AI Question Import
@@ -701,7 +875,21 @@ export function ExamsCurriculumPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {examQuestions.slice(0, 40).map((q) => (
+                  {visibleQuestions.length === 0 ? (
+                    <tr>
+                      <td colSpan={6}>
+                        <div className="px-4 py-10 text-center">
+                          <p className="text-[14.5px] font-medium text-ink">
+                            No questions {scopedSubject ? `in ${scopedSubject.name}` : `for ${activeExam.shortLabel}`} yet
+                          </p>
+                          <p className="mt-1 text-[13px] text-muted">
+                            Add them one by one, or import a PDF/image with AI.
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                  {visibleQuestions.slice(0, 40).map((q) => (
                     <tr key={q.id}>
                       <td className="max-w-md">
                         <p className="line-clamp-2 font-medium text-ink">{q.prompt}</p>
@@ -780,7 +968,10 @@ export function ExamsCurriculumPage() {
                   Mock Papers for {activeExam.shortLabel}
                 </h3>
                 <p className="text-[13px] text-muted">
-                  Full-length, sectional, and mini papers synced directly with SabPadho’s Mock Hall.
+                  Full-length, sectional and mini papers published to learners.
+                  {scopedSubject
+                    ? ` Papers are created for ${activeExam.shortLabel} as a whole and can mix questions from ${scopedSubject.name}.`
+                    : ''}
                 </p>
               </div>
               {canManageMocks ? (
@@ -807,6 +998,21 @@ export function ExamsCurriculumPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {examMocks.length === 0 ? (
+                    <tr>
+                      <td colSpan={6}>
+                        <div className="px-4 py-10 text-center">
+                          <p className="text-[14.5px] font-medium text-ink">
+                            No mock papers for {activeExam.shortLabel} yet
+                          </p>
+                          <p className="mt-1 text-[13px] text-muted">
+                            Create a full-length, sectional or mini paper once your question bank
+                            has enough questions.
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
                   {examMocks.map((m) => (
                     <tr key={m.id}>
                       <td>
@@ -948,7 +1154,7 @@ export function ExamsCurriculumPage() {
             await upsertExam(record)
             setSelectedExamId(record.id)
             setExamModal(null)
-            notify(`Saved exam track "${record.label}" & synced with SabPadho`)
+            notify(`Exam track "${record.label}" saved`)
           }}
         />
       ) : null}
@@ -962,7 +1168,10 @@ export function ExamsCurriculumPage() {
           onSave={async (subj) => {
             await upsertSubject(subj)
             setSubjectModal(null)
-            notify(`Saved subject "${subj.name}"`)
+            setSelectedExamId(activeExam.id)
+            setSubjectScope(subj.id)
+            setTab('curriculum')
+            notify(`Added ${subj.name}. Next: add its chapters and content.`)
           }}
         />
       ) : null}
@@ -985,14 +1194,16 @@ export function ExamsCurriculumPage() {
       {noteModal ? (
         <NoteEditorModal
           initial={noteModal === 'new' ? undefined : noteModal}
-          subjects={examSubjects.length ? examSubjects : data.subjects}
+          subjects={
+            scopedSubject ? [scopedSubject] : examSubjects.length ? examSubjects : data.subjects
+          }
           defaultExamId={activeExam.id}
           allExams={data.exams.map((e) => e.id)}
           onClose={() => setNoteModal(null)}
           onSave={async (payload) => {
             await upsertNote(payload)
             setNoteModal(null)
-            notify('Saved bilingual study note & synced with SabPadho')
+            notify('Study note saved')
           }}
         />
       ) : null}
@@ -1000,14 +1211,16 @@ export function ExamsCurriculumPage() {
       {questionModal ? (
         <QuestionEditorModal
           initial={questionModal === 'new' ? undefined : questionModal}
-          subjects={examSubjects.length ? examSubjects : data.subjects}
+          subjects={
+            scopedSubject ? [scopedSubject] : examSubjects.length ? examSubjects : data.subjects
+          }
           defaultExamId={activeExam.id}
           allExams={data.exams.map((e) => e.id)}
           onClose={() => setQuestionModal(null)}
           onSave={async (payload) => {
             await upsertQuestion(payload)
             setQuestionModal(null)
-            notify('Saved bilingual question & synced with SabPadho')
+            notify('Question saved')
           }}
         />
       ) : null}
@@ -1098,7 +1311,7 @@ function ExamEditorModal({
   return (
     <Modal
       title={initial ? `Edit Exam · ${initial.label}` : 'Add New Exam Track'}
-      subtitle="Appears immediately in SabPadho signup, learner settings, subjects, sprints, and mocks."
+      subtitle="Learners pick this exam at signup and in settings once it is published."
       onClose={onClose}
       maxWidth="max-w-2xl"
     >
@@ -1343,7 +1556,7 @@ function SubjectEditorModal({
   return (
     <Modal
       title={initial ? `Edit Subject · ${initial.name}` : 'Create New Subject'}
-      subtitle="Synced directly to SabPadho’s Subjects & Practice catalogue."
+      subtitle="Add chapters and content after creating the subject."
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">

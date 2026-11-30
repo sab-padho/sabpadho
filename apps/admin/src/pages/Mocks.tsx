@@ -53,9 +53,9 @@ export function Mocks() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="TIMED EXAM HALL STUDIO"
-        title="Mock Tests"
-        description={`${data.mocks.filter((m) => m.status === 'Published').length} live papers across ${data.exams.length} exam tracks · Directly powers SabPadho Public Mocks & Learner Exam Hall.`}
+        eyebrow="Mock tests"
+        title="Mock tests"
+        description={`${data.mocks.filter((m) => m.status === 'Published').length} published of ${data.mocks.length} papers across ${data.exams.length} exam tracks.`}
         actions={
           <>
             <button type="button" onClick={exportCsv} className="btn btn-secondary btn-sm">
@@ -100,6 +100,22 @@ export function Mocks() {
               </tr>
             </thead>
             <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8}>
+                    <div className="px-4 py-10 text-center">
+                      <p className="text-[14.5px] font-medium text-ink">
+                        {data.mocks.length === 0 ? 'No mock papers yet' : 'No papers match these filters'}
+                      </p>
+                      <p className="mt-1 text-[13px] text-muted">
+                        {data.mocks.length === 0
+                          ? 'Create a paper once the question bank has questions for this exam.'
+                          : 'Clear the search or reset the exam filter.'}
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : null}
               {filtered.map((mock) => (
                 <tr key={mock.id}>
                   <td>

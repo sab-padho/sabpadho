@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 
 import {
   Activity as ActivityIcon,
   BarChart3,
-  BookOpen,
   CheckCircle2,
   CreditCard,
   Eye,
@@ -65,7 +64,7 @@ function canAccessPage(admin: StaffAccount, page: AdminPage): boolean {
 type NavItem = {
   id: AdminPage
   label: string
-  group: 'Workspace' | 'Curriculum & Sync' | 'Operations & Billing' | 'Governance'
+  group: 'Workspace' | 'Content' | 'Commerce' | 'Governance'
   icon: ComponentType<{ size?: number; className?: string }>
   badgeKey?: 'exams' | 'questions' | 'mocks'
 }
@@ -76,35 +75,35 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: 'Exams & Curriculum',
     label: 'Exams & Curriculum',
-    group: 'Curriculum & Sync',
+    group: 'Content',
     icon: Layers,
     badgeKey: 'exams',
   },
   {
     id: 'Question Bank',
     label: 'Question Bank',
-    group: 'Curriculum & Sync',
+    group: 'Content',
     icon: FileQuestion,
     badgeKey: 'questions',
   },
   {
     id: 'Mock Tests',
     label: 'Mock Tests',
-    group: 'Curriculum & Sync',
+    group: 'Content',
     icon: GraduationCap,
     badgeKey: 'mocks',
   },
-  { id: 'Learners', label: 'Learners', group: 'Operations & Billing', icon: Users },
+  { id: 'Learners', label: 'Learners', group: 'Commerce', icon: Users },
   {
     id: 'Subscriptions & Razorpay',
     label: 'Subscriptions & Razorpay',
-    group: 'Operations & Billing',
+    group: 'Commerce',
     icon: CreditCard,
   },
   {
     id: 'Announcements',
     label: 'Announcements',
-    group: 'Operations & Billing',
+    group: 'Commerce',
     icon: Megaphone,
   },
   { id: 'Team & RBAC', label: 'Team & RBAC', group: 'Governance', icon: ShieldCheck },
@@ -359,38 +358,24 @@ function AdminSignIn({
         <button
           type="button"
           onClick={onToggleTheme}
-          className="btn btn-secondary btn-sm"
+          className="rounded-lg border border-line p-2 text-muted transition hover:bg-surface-2 hover:text-ink"
           aria-label="Toggle color theme"
         >
           {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-          <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
         </button>
       </header>
 
       <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-8 px-5 py-10 lg:grid-cols-[1fr_1.08fr]">
-        {/* Left Calm Brand Panel */}
+        {/* Left panel */}
         <section className="hidden flex-col items-center justify-center rounded-3xl border border-line bg-surface p-10 text-center lg:flex">
           <AdminBrandLockup emblemWidth={92} />
-          <h1 className="mt-7 font-display text-[25px] font-bold leading-snug tracking-[-0.025em] text-ink">
-            Curriculum, RBAC &amp; Portal Operations
-          </h1>
-          <p className="mt-2.5 max-w-sm text-[14.5px] leading-relaxed text-muted">
-            Configure target exams, bilingual study primers, topic sprints, mock papers, and Razorpay billing in live sync with SabPadho.
+          <p className="mt-7 max-w-xs text-[14px] leading-relaxed text-muted">
+            Restricted area for SabPadho staff. Access and every change made here are recorded
+            in the audit log.
           </p>
-
-          <div className="mt-7 grid w-full gap-2.5 text-left text-[13px] text-ink-soft">
-            <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5">
-              <Layers size={15} className="shrink-0 text-brand" />
-              <span>Unified exam, subject, primer, question &amp; mock sync</span>
-            </div>
-            <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5">
-              <ShieldCheck size={15} className="shrink-0 text-positive" />
-              <span>Role-based staff onboarding with one-time temp passwords</span>
-            </div>
-            <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5">
-              <CreditCard size={15} className="shrink-0 text-gold" />
-              <span>Subscription plans, promo coupons &amp; Razorpay API</span>
-            </div>
+          <div className="mt-6 inline-flex items-center gap-2 rounded-xl border border-line bg-surface-2/60 px-3.5 py-2 text-[12.5px] text-ink-soft">
+            <ShieldCheck size={14} className="text-positive" />
+            Only @sabpadho.com accounts can sign in
           </div>
         </section>
 
@@ -664,6 +649,22 @@ function AdminShell({
     return () => window.removeEventListener('mousedown', handleOutside)
   }, [])
 
+  // Keep the console current without a manual "sync" button: refresh when the tab regains
+  // focus and on a slow interval. All writes go through the API, so this is read-only.
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      void refreshState()
+    }, 120_000)
+    const onFocus = () => {
+      void refreshState()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [refreshState])
+
   function toggleCollapsed() {
     setCollapsed((prev) => {
       const next = !prev
@@ -679,7 +680,7 @@ function AdminShell({
     return null
   }
 
-  const groups = ['Workspace', 'Curriculum & Sync', 'Operations & Billing', 'Governance'] as const
+  const groups = ['Workspace', 'Content', 'Commerce', 'Governance'] as const
   const roleDef = ROLE_DEFINITIONS[admin.role] ?? ROLE_DEFINITIONS.custom
 
   function renderNavList(isMobile = false) {
@@ -793,13 +794,9 @@ function AdminShell({
               <PanelLeftOpen size={18} />
             </button>
           ) : (
-            <div className="flex items-center justify-between rounded-xl border border-line bg-surface-2/60 px-3 py-2 text-[12px]">
-              <span className="flex items-center gap-1.5 font-medium text-ink-soft">
-                <span className="h-2 w-2 rounded-full bg-positive" />
-                SabPadho Sync Live
-              </span>
-              <BookOpen size={13} className="text-muted" />
-            </div>
+            <p className="px-1 text-[11.5px] leading-relaxed text-faint">
+              Staff access is logged. Changes apply to SabPadho immediately.
+            </p>
           )}
         </div>
       </aside>
@@ -852,30 +849,18 @@ function AdminShell({
             </button>
             <div className="hidden items-center gap-2 sm:flex">
               <Badge tone={roleDef.tone}>{roleDef.label}</Badge>
-              <span className="text-[12.5px] text-muted">
+              <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+                <span className="h-1.5 w-1.5 rounded-full bg-positive" />
                 {syncing
-                  ? 'Syncing changes…'
+                  ? 'Updating…'
                   : lastSyncedAt
-                    ? `Synced ${relativeTime(lastSyncedAt)}`
-                    : 'Live portal catalog'}
+                    ? `Updated ${relativeTime(lastSyncedAt)}`
+                    : 'Connected'}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                void refreshState()
-                notify('Refreshed live catalog & learner directory')
-              }}
-              className="btn btn-secondary btn-sm"
-              title="Refresh live catalog"
-            >
-              <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
-              <span className="hidden sm:inline">Sync</span>
-            </button>
-
             <button
               type="button"
               onClick={onToggleTheme}
@@ -920,7 +905,7 @@ function AdminShell({
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] text-ink-soft hover:bg-surface-2 hover:text-ink"
                     >
-                      <User size={15} /> Account Details
+                      <User size={15} /> Account
                     </button>
 
                     <button
@@ -957,7 +942,7 @@ function AdminShell({
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] font-medium text-negative hover:bg-negative-soft"
                     >
-                      <LogOut size={15} /> Sign Out
+                      <LogOut size={15} /> Sign out
                     </button>
                   </div>
                 </div>

@@ -39,9 +39,9 @@ export function ActivityPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="COMPLIANCE & GOVERNANCE"
-        title="Security & Audit Log"
-        description="Chronological trail of every curriculum edit, Razorpay configuration update, learner moderation, and RBAC event."
+        eyebrow="Audit"
+        title="Audit log"
+        description="Every curriculum, billing, learner and access change made by staff."
         actions={
           <button type="button" onClick={exportCsv} className="btn btn-secondary btn-sm">
             <Download size={14} /> Export Audit CSV

@@ -111,7 +111,7 @@ export function AnalyticsPage() {
         pt.date.slice(0, 10),
         pt.attempts,
         pt.learners,
-        pt.mockCompletions ?? Math.round(pt.attempts / 28),
+        pt.mockCompletions ?? 0,
         pt.revenueInr ?? 0,
       ]),
     ])
@@ -121,9 +121,9 @@ export function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="INTELLIGENCE & TELEMETRY"
-        title="Platform Analytics"
-        description="Track study velocity, exam-track demand, chapter accuracy bottlenecks, and subscription conversion funnels."
+        eyebrow="Analytics"
+        title="Analytics"
+        description="Study volume, chapter accuracy and plan conversion."
         actions={
           <>
             <div className="inline-flex items-center rounded-xl border border-line bg-surface p-0.5">

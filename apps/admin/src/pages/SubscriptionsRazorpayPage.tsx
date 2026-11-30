@@ -144,9 +144,9 @@ export function SubscriptionsRazorpayPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="MONETIZATION & PAYMENT GATEWAY"
-        title="Subscriptions & Razorpay Setup"
-        description="Manage learner subscription tiers, promotional discount codes, and Razorpay API / Webhook credentials."
+        eyebrow="Billing"
+        title="Billing & plans"
+        description="Plans, coupons and Razorpay gateway credentials."
         actions={
           <>
             {tab === 'plans' ? (

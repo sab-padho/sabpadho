@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -263,7 +264,21 @@ export function AdminProvider({
   token: string
   children: ReactNode
 }) {
-  const [data, setData] = useState<AdminData>(emptyAdminData)
+  const [data, setDataState] = useState<AdminData>(emptyAdminData)
+  const dataRef = useRef<AdminData>(emptyAdminData())
+
+  /**
+   * Applies an update immediately (ref + state) so handlers can read the value they just
+   * wrote. React runs functional `setState` updaters during the next render, which used to
+   * leave code like `setData(...); await pushSectionToBackend('exams', nextExams)` pushing
+   * an empty/stale array and silently wiping the row on the server.
+   */
+  const setData = useCallback((update: AdminData | ((prev: AdminData) => AdminData)) => {
+    const next =
+      typeof update === 'function' ? (update as (prev: AdminData) => AdminData)(dataRef.current) : update
+    dataRef.current = next
+    setDataState(next)
+  }, [])
   const [razorpay, setRazorpay] = useState<RazorpayAdminConfig>(DEFAULT_RAZORPAY)
   const [source, setSource] = useState<'supabase' | 'api' | 'local'>(
     isSupabaseConfigured ? 'supabase' : 'api',

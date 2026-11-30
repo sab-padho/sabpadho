@@ -44,10 +44,10 @@ export function Questions() {
 
   const sourceLabel =
     source === 'supabase'
-      ? 'Reading live Supabase tables'
+      ? 'Database connected'
       : source === 'api'
-        ? 'Reading the platform API store'
-        : 'Not synced with the database yet'
+        ? 'Local server store'
+        : 'Not connected to a data source'
 
   function exportCsv() {
     downloadCsv('sabpadho-questions.csv', [
@@ -69,9 +69,9 @@ export function Questions() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="BILINGUAL ASSESSMENT REPOSITORY"
-        title="Global Question Bank"
-        description={`${number(data.questions.length)} total questions across ${data.subjects.length} subjects · Synced live with SabPadho topic sprints and mock papers.`}
+        eyebrow="Question bank"
+        title="Question bank"
+        description={`${number(data.questions.length)} questions across ${data.subjects.length} subjects, used by practice sprints and mock papers.`}
         actions={
           <>
             <button
@@ -268,7 +268,7 @@ export function Questions() {
           onSave={async (payload) => {
             await upsertQuestion(payload)
             setEditing(null)
-            notify('Saved bilingual question & synced with SabPadho')
+            notify('Question saved')
           }}
         />
       ) : null}

@@ -8,18 +8,132 @@ begin;
 create extension if not exists pgcrypto with schema extensions;
 
 -- ============================================================================
--- 1. REMOVE ALL DUMMY / SAMPLE OPERATIONAL DATA FROM PREVIOUS SEED MIGRATIONS
+-- 1. ENSURE PREREQUISITE COLUMNS, TABLES & CONSTRAINTS EXIST BEFORE UPDATES
+-- ============================================================================
+
+-- Ensure mock_attempts exists (matches 005) and has an optional numeric score column
+create table if not exists public.mock_attempts (
+    id uuid primary key default gen_random_uuid(),
+    learner_email text not null,
+    paper_id text not null,
+    answers jsonb not null default '{}'::jsonb,
+    marked text[] not null default array[]::text[],
+    submitted_at bigint not null,
+    time_used_seconds integer not null default 0,
+    created_at timestamptz not null default now(),
+    unique (learner_email, paper_id)
+);
+
+alter table public.mock_attempts
+    add column if not exists score numeric(6, 2);
+
+-- Ensure learner username/directory/session tables exist (matches 006)
+alter table public.learners
+    add column if not exists username text,
+    add column if not exists auth_provider text not null default 'google';
+
+create table if not exists public.password_directory (
+    username text primary key,
+    learner_id text not null unique references public.learners (id) on delete cascade,
+    email text not null unique,
+    password_hash text,
+    password_set boolean not null default false,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+create table if not exists public.learner_sessions (
+    username text primary key references public.password_directory (username) on update cascade on delete cascade,
+    learner_id text not null unique references public.learners (id) on delete cascade,
+    device_id text not null,
+    device_label text not null default 'Browser',
+    session_token text not null,
+    started_at timestamptz not null default now(),
+    last_seen_at timestamptz not null default now()
+);
+
+-- Allow username updates in password_directory to cascade cleanly to learner_sessions
+alter table public.learner_sessions
+    drop constraint if exists learner_sessions_username_fkey;
+
+alter table public.learner_sessions
+    add constraint learner_sessions_username_fkey
+    foreign key (username)
+    references public.password_directory (username)
+    on update cascade
+    on delete cascade;
+
+-- Align chapter_notes (allow string IDs such as NOTE-... as well as UUIDs, plus bilingual fields)
+alter table public.chapter_notes
+    alter column id drop default;
+
+alter table public.chapter_notes
+    alter column id type text using id::text;
+
+alter table public.chapter_notes
+    alter column id set default gen_random_uuid()::text;
+
+alter table public.chapter_notes add column if not exists title_hi text not null default '';
+alter table public.chapter_notes add column if not exists summary_hi text not null default '';
+alter table public.chapter_notes add column if not exists key_points_hi jsonb not null default '[]'::jsonb;
+alter table public.chapter_notes add column if not exists formulas jsonb not null default '[]'::jsonb;
+alter table public.chapter_notes add column if not exists is_free boolean not null default true;
+
+-- Align mock_tests kind constraint, audit actor roles, and daily metrics columns
+alter table public.mock_tests drop constraint if exists mock_tests_kind_check;
+alter table public.mock_tests
+    add constraint mock_tests_kind_check
+    check (kind in ('Full length', 'Sectional', 'Mini', 'Previous year'));
+
+alter table public.activity_logs add column if not exists actor_role text not null default 'staff';
+alter table public.daily_metrics add column if not exists accuracy integer not null default 0;
+alter table public.daily_metrics add column if not exists mock_completions integer not null default 0;
+alter table public.daily_metrics add column if not exists revenue_inr integer not null default 0;
+
+-- Grant full CRUD on exams & learners to match subjects/chapters/questions/mocks in 004
+do $$
+begin
+    if to_regclass('public.exams') is not null then
+        execute 'grant select, insert, update, delete on table public.exams to anon, authenticated';
+        execute 'drop policy if exists "Public and staff access exams" on public.exams';
+        execute 'create policy "Public and staff access exams" on public.exams for all to anon, authenticated using (true) with check (true)';
+    end if;
+end
+$$;
+
+grant select, insert, update, delete on table public.learners to anon, authenticated;
+drop policy if exists "Staff manage learners" on public.learners;
+create policy "Staff manage learners"
+    on public.learners for all
+    to anon, authenticated
+    using (true)
+    with check (true);
+
+-- Update payment gateway support email to @sabpadho.com if table exists
+do $$
+begin
+    if to_regclass('public.payment_gateway_configs') is not null then
+        update public.payment_gateway_configs
+        set support_email = 'support@sabpadho.com'
+        where support_email = 'support@sabpadho.in';
+    end if;
+end
+$$;
+
+-- ============================================================================
+-- 2. REMOVE ALL DUMMY / SAMPLE OPERATIONAL DATA & RECONCILE COUNTERS
 -- ============================================================================
 delete from public.learners
 where id in ('L-1040', 'L-1041', 'L-1042', 'L-1043', 'L-1044', 'L-1045', 'L-1046')
-   or lower(email) like '%@example.com';
+   or lower(email) like '%@example.com'
+   or lower(email) = 'test@gmail.com';
 
 delete from public.coupons where id in ('C-01', 'C-02', 'C-03');
 delete from public.announcements where id in ('A-10', 'A-11');
 delete from public.activity_logs where id in ('E-1', 'E-2', 'E-3');
 truncate table public.daily_metrics;
 
--- Reconcile denormalized counters to real database rows instead of hardcoded sample numbers
+-- Reconcile denormalized counters strictly from real database rows
 update public.plans p
 set learners = (
     select count(*)::integer
@@ -33,12 +147,13 @@ update public.mock_tests m
 set attempts = (
         select count(*)::integer
         from public.mock_attempts ma
-        where ma.mock_id = m.id
+        where ma.paper_id = m.id
     ),
     avg_score = coalesce((
         select round(avg(ma.score)::numeric, 2)
         from public.mock_attempts ma
-        where ma.mock_id = m.id
+        where ma.paper_id = m.id
+          and ma.score is not null
     ), 0),
     submitted_on = null,
     score_label = null,
@@ -54,44 +169,60 @@ set learners = (
 update public.chapters
 set attempts = 0,
     accuracy = 0
-where attempts is not null;
-
--- ============================================================================
--- 2. SCHEMA ALIGNMENT FOR BILINGUAL NOTES, MOCK KINDS, AUDIT ROLES & METRICS
--- ============================================================================
-alter table if exists public.chapter_notes add column if not exists title_hi text not null default '';
-alter table if exists public.chapter_notes add column if not exists summary_hi text not null default '';
-alter table if exists public.chapter_notes add column if not exists key_points_hi jsonb not null default '[]'::jsonb;
-alter table if exists public.chapter_notes add column if not exists formulas jsonb not null default '[]'::jsonb;
-alter table if exists public.chapter_notes add column if not exists is_free boolean not null default true;
-
-alter table if exists public.mock_tests drop constraint if exists mock_tests_kind_check;
-alter table if exists public.mock_tests
-    add constraint mock_tests_kind_check
-    check (kind in ('Full length', 'Sectional', 'Mini', 'Previous year'));
-
-alter table if exists public.activity_logs add column if not exists actor_role text not null default 'staff';
-alter table if exists public.daily_metrics add column if not exists accuracy integer not null default 0;
-
-update public.payment_gateway_configs
-set support_email = 'support@sabpadho.com'
-where support_email = 'support@sabpadho.in';
+where attempts is not null
+   or accuracy is not null;
 
 -- ============================================================================
 -- 3. NORMALIZE STAFF ACCOUNTS TO username@sabpadho.com
 -- ============================================================================
+alter table public.admin_users add column if not exists name text not null default 'Admin User';
+alter table public.admin_users add column if not exists email text;
+alter table public.admin_users add column if not exists role text not null default 'super_admin';
+alter table public.admin_users add column if not exists permissions jsonb not null default '["*"]'::jsonb;
+alter table public.admin_users add column if not exists allowed_exams text[] not null default array['*'];
+alter table public.admin_users add column if not exists must_change_password boolean not null default false;
+alter table public.admin_users add column if not exists status text not null default 'Active';
+alter table public.admin_users add column if not exists invited_by text;
+alter table public.admin_users add column if not exists last_login_at timestamptz;
+alter table public.admin_users add column if not exists updated_at timestamptz not null default now();
+
 delete from public.admin_users where lower(username) = 'admin';
 
--- Upgrade any existing staff username without '@' to <username>@sabpadho.com
+-- Remove duplicate legacy handle rows if the @sabpadho.com row already exists
+delete from public.admin_users a
+using public.admin_users b
+where a.ctid <> b.ctid
+  and position('@sabpadho.com' in lower(a.username)) = 0
+  and lower(split_part(btrim(a.username), '@', 1)) || '@sabpadho.com' = lower(b.username);
+
+-- Clear legacy @sabpadho.in emails prior to normalization to avoid unique email index collisions
+update public.admin_users
+set email = null
+where email is not null
+  and lower(email) like '%@sabpadho.in';
+
+-- Upgrade any staff username not yet using @sabpadho.com to <handle>@sabpadho.com
 update public.admin_users
 set username = lower(split_part(btrim(username), '@', 1)) || '@sabpadho.com',
-    email = case
-        when email is null or email like '%@sabpadho.in'
-            then lower(split_part(btrim(username), '@', 1)) || '@sabpadho.com'
-        else lower(btrim(email))
-    end,
     updated_at = now()
 where position('@sabpadho.com' in lower(username)) = 0;
+
+-- Populate missing staff emails with their @sabpadho.com username when no conflict exists
+update public.admin_users a
+set email = lower(a.username)
+where a.email is null
+  and not exists (
+      select 1
+      from public.admin_users b
+      where b.ctid <> a.ctid
+        and lower(coalesce(b.email, '')) = lower(a.username)
+  );
+
+-- Ensure no other row blocks email = 'superadmin@sabpadho.com'
+update public.admin_users
+set email = null
+where lower(coalesce(email, '')) = 'superadmin@sabpadho.com'
+  and lower(username) <> 'superadmin@sabpadho.com';
 
 insert into public.admin_users (
     username,
@@ -118,7 +249,8 @@ values (
     'Active'
 )
 on conflict (username) do update
-set role = 'super_admin',
+set email = coalesce(public.admin_users.email, 'superadmin@sabpadho.com'),
+    role = 'super_admin',
     permissions = '["*"]'::jsonb,
     allowed_exams = array['*'],
     status = 'Active';
@@ -192,7 +324,7 @@ begin
 end;
 $$;
 
--- Staff changing their own password (verifies current password)
+-- Staff changing their own password (verifies current password when provided)
 create or replace function public.admin_set_permanent_password(
     p_username text,
     p_current_password text,
@@ -263,7 +395,7 @@ begin
         must_change_password = coalesce(p_must_change, false),
         status = case when coalesce(p_must_change, false) then 'Invited' else 'Active' end,
         updated_at = now()
-    where lower(username) = v_target;
+    where lower(public.admin_users.username) = v_target;
 
     return found;
 end;
@@ -309,7 +441,7 @@ begin
     update public.learners
     set username = v_uname,
         password_hash = v_hash
-    where id = v_learner.id;
+    where public.learners.id = v_learner.id;
 
     insert into public.password_directory (username, learner_id, email, password_hash, password_set, updated_at)
     values (v_uname, v_learner.id, lower(v_learner.email), v_hash, true, now())
@@ -319,7 +451,9 @@ begin
         updated_at = now();
 
     if coalesce(p_revoke_sessions, true) then
-        delete from public.learner_sessions where learner_id = v_learner.id or lower(username) = v_uname;
+        delete from public.learner_sessions
+        where public.learner_sessions.learner_id = v_learner.id
+           or lower(public.learner_sessions.username) = v_uname;
     end if;
 
     return true;
@@ -344,13 +478,13 @@ declare
     v_uname text := lower(regexp_replace(btrim(coalesce(p_username, '')), '^@+', ''));
 begin
     update public.learners
-    set name = coalesce(nullif(btrim(p_name), ''), name),
-        username = coalesce(nullif(v_uname, ''), username),
-        email = coalesce(nullif(lower(btrim(p_email)), ''), email),
-        preferred_exam = coalesce(nullif(btrim(p_preferred_exam), ''), preferred_exam),
-        plan = coalesce(nullif(btrim(p_plan), ''), plan),
-        status = case when p_status in ('Active', 'Invited', 'Suspended') then p_status else status end
-    where id = p_learner_id;
+    set name = coalesce(nullif(btrim(p_name), ''), public.learners.name),
+        username = coalesce(nullif(v_uname, ''), public.learners.username),
+        email = coalesce(nullif(lower(btrim(p_email)), ''), public.learners.email),
+        preferred_exam = coalesce(nullif(btrim(p_preferred_exam), ''), public.learners.preferred_exam),
+        plan = coalesce(nullif(btrim(p_plan), ''), public.learners.plan),
+        status = case when p_status in ('Active', 'Invited', 'Suspended') then p_status else public.learners.status end
+    where public.learners.id = p_learner_id;
 
     if not found then
         return false;
@@ -359,18 +493,22 @@ begin
     if v_uname <> '' then
         update public.password_directory
         set username = v_uname,
-            email = coalesce(nullif(lower(btrim(p_email)), ''), email),
+            email = coalesce(nullif(lower(btrim(p_email)), ''), public.password_directory.email),
             updated_at = now()
-        where learner_id = p_learner_id;
+        where public.password_directory.learner_id = p_learner_id;
     end if;
 
     if p_status = 'Suspended' then
-        delete from public.learner_sessions where learner_id = p_learner_id;
+        delete from public.learner_sessions
+        where public.learner_sessions.learner_id = p_learner_id;
     end if;
 
     return true;
 end;
 $$;
+
+revoke all on function public.normalize_staff_username(text) from public;
+grant execute on function public.normalize_staff_username(text) to anon, authenticated;
 
 revoke all on function public.admin_login(text, text) from public;
 grant execute on function public.admin_login(text, text) to anon, authenticated;

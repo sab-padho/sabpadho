@@ -8,7 +8,11 @@ import {
   type ReactNode,
 } from 'react'
 import { isSupabaseConfigured, supabase } from '../../web/src/lib/supabase'
-import { SHARED_NOTES_KEY, SHARED_QUESTIONS_KEY } from '../../web/src/lib/catalog'
+import {
+  SHARED_NOTES_KEY,
+  SHARED_QUESTIONS_KEY,
+  purgeLegacyCatalogCaches,
+} from '../../web/src/lib/catalog'
 import { SHARED_EXAMS_KEY } from '../../web/src/data/exams'
 import {
   emptyAdminData,
@@ -266,6 +270,10 @@ export function AdminProvider({
   )
   const [syncing, setSyncing] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
+
+  useEffect(() => {
+    purgeLegacyCatalogCaches()
+  }, [])
 
   useEffect(() => {
     mirrorBrowserSharedKeys(data)

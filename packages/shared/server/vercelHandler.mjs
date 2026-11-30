@@ -43,6 +43,37 @@ function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload))
 }
 
+/**
+ * Runs the public catalogue endpoint in-process and reports the result, so a
+ * deployment can be checked without a browser: /api/health?probe=1
+ */
+async function probeCatalogue() {
+  const captured = { status: 0, body: '' }
+  const fakeRes = {
+    statusCode: 200,
+    writableEnded: false,
+    setHeader() {},
+    end(chunk) {
+      this.writableEnded = true
+      captured.status = this.statusCode
+      captured.body = String(chunk ?? '').slice(0, 300)
+    },
+  }
+  const fakeReq = { method: 'GET', url: '/api/platform/catalog', headers: {} }
+
+  try {
+    await platform(fakeReq, fakeRes, () => {})
+  } catch (err) {
+    return { ok: false, error: String(err?.stack || err) }
+  }
+
+  return {
+    ok: captured.status === 200,
+    status: captured.status,
+    body: captured.body,
+  }
+}
+
 export default async function handler(req, res) {
   if (!announced) {
     announced = true
@@ -53,10 +84,12 @@ export default async function handler(req, res) {
 
   if (req.url.split('?')[0] === '/api/health') {
     const store = await probeStore()
+    const wantsProbe = /(?:^|[?&])probe=1(?:&|$)/.test(req.url)
     return sendJson(res, 200, {
       ok: true,
       store: describeStore(),
       persistence: store,
+      catalogue: wantsProbe ? await probeCatalogue() : undefined,
       time: new Date().toISOString(),
     })
   }

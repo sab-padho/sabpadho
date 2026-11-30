@@ -158,6 +158,56 @@ export const learnerAuthStore = createStore({
   fallback: () => ({ directory: {}, sessions: {} }),
 })
 
+/**
+ * Mirrors the Razorpay settings into public.payment_gateway_configs so the
+ * learner portal can read them with the anon key through
+ * get_public_razorpay_config() (migration 012). Best effort: a missing table or
+ * key must not fail the admin request.
+ */
+export async function mirrorPaymentGatewayConfig(rzp) {
+  if (!isRemoteStore || !rzp) return
+  const row = {
+    provider: 'razorpay',
+    enabled: Boolean(rzp.enabled),
+    mode: rzp.mode === 'live' ? 'live' : 'test',
+    key_id: rzp.keyId || '',
+    key_secret: rzp.keySecret || '',
+    webhook_secret: rzp.webhookSecret || '',
+    currency: rzp.currency || 'INR',
+    auto_capture: rzp.autoCapture !== false,
+    brand_name: rzp.brandName || 'SabPadho',
+    checkout_description: rzp.checkoutDescription || '',
+    theme_color: rzp.themeColor || '#5b4585',
+    support_email: rzp.supportEmail || '',
+    support_phone: rzp.supportPhone || '',
+    allowed_methods: rzp.allowedMethods || {},
+    webhook_events: Array.isArray(rzp.webhookEvents) ? rzp.webhookEvents : [],
+    updated_by: rzp.updatedBy || null,
+    updated_at: new Date().toISOString(),
+  }
+
+  try {
+    const response = await fetch(
+      `${SUPABASE_URL}/rest/v1/payment_gateway_configs?on_conflict=provider`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_SERVICE_KEY,
+          Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal',
+        },
+        body: JSON.stringify([row]),
+      },
+    )
+    if (!response.ok) {
+      throw new Error(`${response.status} ${await response.text()}`)
+    }
+  } catch (err) {
+    warn(`could not mirror razorpay settings: ${err?.message || err}`)
+  }
+}
+
 export function describeStore() {
   return isRemoteStore
     ? `supabase:${STATE_TABLE}`

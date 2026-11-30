@@ -1,5 +1,10 @@
 import crypto from 'node:crypto'
-import { platformStore, learnerAuthStore, isRemoteStore } from './stateStore.mjs'
+import {
+  platformStore,
+  learnerAuthStore,
+  isRemoteStore,
+  mirrorPaymentGatewayConfig,
+} from './stateStore.mjs'
 
 const STAFF_DOMAIN = 'sabpadho.com'
 const SUPER_ADMIN_USERNAME = `superadmin@${STAFF_DOMAIN}`
@@ -1649,6 +1654,7 @@ export function createPlatformMiddleware() {
           nextKeyId || 'No Key ID',
         )
         await savePlatformState(state)
+        await mirrorPaymentGatewayConfig(state.razorpay)
 
         return sendJson(res, 200, {
           razorpay: sanitizeRazorpayForAdmin(state.razorpay),

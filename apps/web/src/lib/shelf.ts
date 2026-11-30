@@ -13,6 +13,20 @@ const SHELF_KEY = 'sabpadho-shelf-v2'
 const REVISION_DONE_KEY = 'sabpadho-revision-done-v2'
 const REVISION_EXTRA_KEY = 'sabpadho-revision-extra-v2'
 
+/**
+ * Rows in saved_questions / revision_queue are keyed by `learner_email`
+ * (see database/migrations/20261124_005_learner_activity_tables.sql), so the
+ * database identity is the signed-in learner's address. Local storage keeps
+ * using the learner id, which lets a guest use the app before signing in.
+ */
+function learnerEmail(learner: { email?: string; username?: string } | null | undefined) {
+  const email = String(learner?.email || '').trim().toLowerCase()
+  if (email.includes('@')) return email
+  const username = String(learner?.username || '').trim().toLowerCase()
+  if (username.includes('@')) return username
+  return null
+}
+
 export function formatSavedOn(date = new Date()) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
   return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`
@@ -20,16 +34,17 @@ export function formatSavedOn(date = new Date()) {
 
 export function useShelf() {
   const { user } = useAuth()
-  const learnerScope = user?.id || user?.username || 'guest'
-  const [entries, setEntries] = useLocalStorage<ShelfEntry[]>(`${SHELF_KEY}:${learnerScope}`, [])
+  const scope = user?.id || user?.username || 'guest'
+  const owner = learnerEmail(user)
+  const [entries, setEntries] = useLocalStorage<ShelfEntry[]>(`${SHELF_KEY}:${scope}`, [])
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase || !user?.id) return
+    if (!isSupabaseConfigured || !supabase || !owner) return
     let active = true
     supabase
       .from('saved_questions')
       .select('question_id, note, saved_on')
-      .eq('learner_id', user.id)
+      .eq('learner_email', owner)
       .order('created_at', { ascending: false })
       .then(({ data, error }) => {
         if (!active || error || !Array.isArray(data)) return
@@ -44,7 +59,7 @@ export function useShelf() {
     return () => {
       active = false
     }
-  }, [user?.id, setEntries])
+  }, [owner, setEntries])
 
   function isSaved(questionId: string) {
     return entries.some((entry) => entry.questionId === questionId)
@@ -58,19 +73,20 @@ export function useShelf() {
         ? current.filter((entry) => entry.questionId !== questionId)
         : [{ questionId, savedOn }, ...current],
     )
-    if (isSupabaseConfigured && supabase && user?.id) {
+    if (isSupabaseConfigured && supabase && owner) {
       if (exists) {
         void supabase
           .from('saved_questions')
           .delete()
-          .eq('learner_id', user.id)
+          .eq('learner_email', owner)
           .eq('question_id', questionId)
       } else {
-        void supabase.from('saved_questions').upsert({
-          learner_id: user.id,
-          question_id: questionId,
-          saved_on: savedOn,
-        })
+        void supabase
+          .from('saved_questions')
+          .upsert(
+            { learner_email: owner, question_id: questionId, saved_on: savedOn },
+            { onConflict: 'learner_email,question_id' },
+          )
       }
     }
     return !exists
@@ -78,11 +94,11 @@ export function useShelf() {
 
   function remove(questionId: string) {
     setEntries((current) => current.filter((entry) => entry.questionId !== questionId))
-    if (isSupabaseConfigured && supabase && user?.id) {
+    if (isSupabaseConfigured && supabase && owner) {
       void supabase
         .from('saved_questions')
         .delete()
-        .eq('learner_id', user.id)
+        .eq('learner_email', owner)
         .eq('question_id', questionId)
     }
   }
@@ -96,11 +112,11 @@ export function useShelf() {
           : entry,
       ),
     )
-    if (isSupabaseConfigured && supabase && user?.id) {
+    if (isSupabaseConfigured && supabase && owner) {
       void supabase
         .from('saved_questions')
         .update({ note: trimmed || null })
-        .eq('learner_id', user.id)
+        .eq('learner_email', owner)
         .eq('question_id', questionId)
     }
   }
@@ -110,8 +126,9 @@ export function useShelf() {
 
 export function useRevisionDone() {
   const { user } = useAuth()
-  const learnerScope = user?.id || user?.username || 'guest'
-  const [doneIds, setDoneIds] = useLocalStorage<string[]>(`${REVISION_DONE_KEY}:${learnerScope}`, [])
+  const scope = user?.id || user?.username || 'guest'
+  const owner = learnerEmail(user)
+  const [doneIds, setDoneIds] = useLocalStorage<string[]>(`${REVISION_DONE_KEY}:${scope}`, [])
 
   function isDone(questionId: string) {
     return doneIds.includes(questionId)
@@ -122,11 +139,11 @@ export function useRevisionDone() {
       if (done) return current.includes(questionId) ? current : [...current, questionId]
       return current.filter((id) => id !== questionId)
     })
-    if (isSupabaseConfigured && supabase && user?.id) {
+    if (isSupabaseConfigured && supabase && owner) {
       void supabase
         .from('revision_queue')
-        .update({ is_done: done })
-        .eq('learner_id', user.id)
+        .update({ status: done ? 'done' : 'due', updated_at: new Date().toISOString() })
+        .eq('learner_email', owner)
         .eq('question_id', questionId)
     }
   }
@@ -140,20 +157,21 @@ export function useRevisionDone() {
 
 export function useExtraRevision() {
   const { user } = useAuth()
-  const learnerScope = user?.id || user?.username || 'guest'
+  const scope = user?.id || user?.username || 'guest'
+  const owner = learnerEmail(user)
   const [extraIds, setExtraIds] = useLocalStorage<string[]>(
-    `${REVISION_EXTRA_KEY}:${learnerScope}`,
+    `${REVISION_EXTRA_KEY}:${scope}`,
     [],
   )
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase || !user?.id) return
+    if (!isSupabaseConfigured || !supabase || !owner) return
     let active = true
     supabase
       .from('revision_queue')
       .select('question_id')
-      .eq('learner_id', user.id)
-      .eq('is_done', false)
+      .eq('learner_email', owner)
+      .eq('status', 'due')
       .then(({ data, error }) => {
         if (!active || error || !Array.isArray(data)) return
         setExtraIds(data.map((row) => row.question_id))
@@ -161,7 +179,7 @@ export function useExtraRevision() {
     return () => {
       active = false
     }
-  }, [user?.id, setExtraIds])
+  }, [owner, setExtraIds])
 
   function addMany(questionIds: string[]) {
     if (!questionIds.length) return
@@ -170,14 +188,16 @@ export function useExtraRevision() {
       questionIds.forEach((id) => next.add(id))
       return Array.from(next)
     })
-    if (isSupabaseConfigured && supabase && user?.id) {
+    if (isSupabaseConfigured && supabase && owner) {
       const rows = questionIds.map((qid) => ({
-        learner_id: user.id,
+        learner_email: owner,
         question_id: qid,
-        due_bucket: 'Today',
-        is_done: false,
+        status: 'due',
+        source: 'Revision',
       }))
-      void supabase.from('revision_queue').upsert(rows, { onConflict: 'learner_id,question_id' })
+      void supabase
+        .from('revision_queue')
+        .upsert(rows, { onConflict: 'learner_email,question_id' })
     }
   }
 

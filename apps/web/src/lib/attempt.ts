@@ -60,6 +60,31 @@ function getActiveLearnerId(): string {
   }
 }
 
+/**
+ * Attempt rows live in practice_attempts / mock_attempts, both keyed by
+ * `learner_email` (see database/migrations/20261124_005_learner_activity_tables.sql).
+ */
+function getActiveLearnerEmail(): string | null {
+  try {
+    const raw = localStorage.getItem('sabpadho-auth-v2')
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { email?: string; username?: string }
+    const email = String(parsed?.email || '').trim().toLowerCase()
+    if (email.includes('@')) return email
+    const username = String(parsed?.username || '').trim().toLowerCase()
+    return username.includes('@') ? username : null
+  } catch {
+    return null
+  }
+}
+
+function learnerEmailFor(user: { email?: string; username?: string } | null | undefined) {
+  const email = String(user?.email || '').trim().toLowerCase()
+  if (email.includes('@')) return email
+  const username = String(user?.username || '').trim().toLowerCase()
+  return username.includes('@') ? username : null
+}
+
 export function loadAttempt(paperId: string): InProgressAttempt | null {
   try {
     const raw = localStorage.getItem(ATTEMPT_PREFIX + paperId)
@@ -108,15 +133,22 @@ export function saveResult(snapshot: AttemptSnapshot) {
     // ignore
   }
 
-  if (isSupabaseConfigured && supabase && learnerId && learnerId !== 'guest') {
-    void supabase.from('mock_attempts').insert({
-      learner_id: learnerId,
-      paper_id: snapshot.paperId,
-      answers: snapshot.answers,
-      marked: snapshot.marked,
-      time_used_seconds: snapshot.timeUsedSeconds,
-      submitted_at: snapshot.submittedAt,
-    })
+  const owner = getActiveLearnerEmail()
+  if (isSupabaseConfigured && supabase && owner) {
+    const submittedAt = Date.parse(snapshot.submittedAt)
+    void supabase
+      .from('mock_attempts')
+      .upsert(
+        {
+          learner_email: owner,
+          paper_id: snapshot.paperId,
+          answers: snapshot.answers,
+          marked: snapshot.marked,
+          time_used_seconds: snapshot.timeUsedSeconds,
+          submitted_at: Number.isFinite(submittedAt) ? submittedAt : Date.now(),
+        },
+        { onConflict: 'learner_email,paper_id' },
+      )
   }
 }
 
@@ -149,14 +181,14 @@ export function recordPracticeSprint(input: Omit<PracticeSprintRecord, 'id' | 'l
     // ignore
   }
 
-  if (isSupabaseConfigured && supabase && learnerId && learnerId !== 'guest') {
+  const owner = getActiveLearnerEmail()
+  if (isSupabaseConfigured && supabase && owner) {
     void supabase.from('practice_attempts').insert({
-      learner_id: learnerId,
-      subject_id: input.subjectId,
+      learner_email: owner,
       chapter_id: input.chapterId,
-      total_questions: input.totalQuestions,
       correct_count: input.correctCount,
-      accuracy: input.accuracy,
+      total_count: input.totalQuestions,
+      duration_seconds: Math.round(input.durationMinutes * 60),
     })
   }
 }
@@ -229,6 +261,7 @@ export function useLearnerActivity() {
   const { user } = useAuth()
   const { mockPapers, questionById, subjectById, allChapters } = useCatalog()
   const learnerId = user?.id || user?.username || 'guest'
+  const owner = learnerEmailFor(user)
   const [tick, setTick] = useState(0)
   const [dbSprints, setDbSprints] = useState<PracticeSprintRecord[] | null>(null)
   const [dbMocks, setDbMocks] = useState<AttemptSnapshot[] | null>(null)
@@ -245,7 +278,7 @@ export function useLearnerActivity() {
   }, [reload])
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase || !user?.id) {
+    if (!isSupabaseConfigured || !supabase || !owner) {
       setDbSprints(null)
       setDbMocks(null)
       return
@@ -255,13 +288,13 @@ export function useLearnerActivity() {
       supabase
         .from('practice_attempts')
         .select('*')
-        .eq('learner_id', user.id)
+        .eq('learner_email', owner)
         .order('created_at', { ascending: false })
         .limit(100),
       supabase
         .from('mock_attempts')
         .select('*')
-        .eq('learner_id', user.id)
+        .eq('learner_email', owner)
         .order('submitted_at', { ascending: false })
         .limit(50),
     ]).then(([sprintRes, mockRes]) => {
@@ -270,19 +303,26 @@ export function useLearnerActivity() {
         setDbSprints(
           sprintRes.data.map((row) => {
             const chapter = allChapters.find((c) => c.id === row.chapter_id)
-            const subject = subjectById[row.subject_id]
+            const subjectId = chapter?.subjectId || ''
+            const subject = subjectById[subjectId]
+            const totalCount = Number(row.total_count ?? 0)
+            const correctCount = Number(row.correct_count ?? 0)
             return {
               id: String(row.id),
-              learnerId: user.id,
-              subjectId: row.subject_id,
-              subjectShort: subject?.short || row.subject_id,
+              learnerId: owner,
+              subjectId,
+              subjectShort: subject?.short || subjectId,
               chapterId: row.chapter_id,
               chapterSlug: chapter?.slug || row.chapter_id,
               chapterTitle: chapter?.title.en || row.chapter_id,
-              totalQuestions: Number(row.total_questions ?? 0),
-              correctCount: Number(row.correct_count ?? 0),
-              accuracy: Number(row.accuracy ?? 0),
-              durationMinutes: Math.max(1, Math.round(Number(row.total_questions ?? 0) * 1.2)),
+              totalQuestions: totalCount,
+              correctCount,
+              accuracy:
+                totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0,
+              durationMinutes: Math.max(
+                1,
+                Math.round(Number(row.duration_seconds ?? 0) / 60),
+              ),
               createdAt: String(row.created_at),
             }
           }),
@@ -295,7 +335,10 @@ export function useLearnerActivity() {
             answers: (row.answers as Record<string, number>) ?? {},
             marked: Array.isArray(row.marked) ? (row.marked as string[]) : [],
             timeUsedSeconds: Number(row.time_used_seconds ?? 0),
-            submittedAt: String(row.submitted_at),
+            // mock_attempts.submitted_at is a bigint epoch in the schema.
+            submittedAt: new Date(
+              Number(row.submitted_at) || Date.parse(String(row.submitted_at)) || Date.now(),
+            ).toISOString(),
           })),
         )
       }
@@ -303,7 +346,7 @@ export function useLearnerActivity() {
     return () => {
       active = false
     }
-  }, [user?.id, allChapters, subjectById, tick])
+  }, [owner, allChapters, subjectById, tick])
 
   return useMemo(() => {
     void tick

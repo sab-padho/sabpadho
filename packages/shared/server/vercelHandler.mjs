@@ -89,6 +89,10 @@ export default async function handler(req, res) {
       ok: true,
       store: describeStore(),
       persistence: store,
+      // Which password the super admin is seeded with; never the value itself.
+      superAdminBootstrap: String(process.env.SUPER_ADMIN_PASSWORD || '').trim()
+        ? 'SUPER_ADMIN_PASSWORD'
+        : 'generated-and-logged-on-first-boot',
       catalogue: wantsProbe ? await probeCatalogue() : undefined,
       time: new Date().toISOString(),
     })

@@ -83,12 +83,17 @@ SabPadho is an independent study aid and is not affiliated with the Staff Select
 | Setting | Value |
 | --- | --- |
 | Framework preset | Vite — do not leave the project on the Next.js preset (it fails with `NEXT_NO_VERSION`) |
-| Install command | `npm ci --include=dev` |
+| Install command | `npm install --include=dev --no-audit --no-fund` |
 | Build command | `npm run web:build` |
 | Output directory | `apps/web/dist` |
-| Node.js | 22.x (`engines.node` in `package.json`) |
+| Node.js | `>=22.12.0` (`engines.node` in `package.json`) |
 
 Environment variables to set in the Vercel project: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SITE_URL`, `VITE_GOOGLE_CLIENT_ID` (see `.env.example`). Run the SQL migrations in `database/migrations/` against that Supabase project before the first deploy.
+
+`npm install` is used instead of `npm ci` on purpose: `npm ci` refuses to run when the
+committed `package-lock.json` has drifted (for example after an editor or a different npm
+version rewrites the optional-dependency entries), which blocks the deploy. `npm install`
+reconciles the tree and keeps the build moving.
 
 **Admin portal.** The console is not a static site: every staff login and write goes through `/api/admin/*`, served by `packages/shared/server`. Deploy it wherever that Node process runs (same host as `npm run admin:dev`, or a small Node service), pointing `VITE_SUPABASE_*` at the same project. Serving it from Vercel requires a serverless implementation of that API — see the note in [apps/admin/README.md](apps/admin/README.md).
 

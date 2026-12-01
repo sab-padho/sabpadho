@@ -377,10 +377,12 @@ export function AdminProvider({
           setRazorpay(payload.razorpay)
         }
         if (payload.catalog) {
+          const catalogQuestions = Array.isArray(payload.catalog.questions) ? payload.catalog.questions : []
           nextData = {
             exams: Array.isArray(payload.catalog.exams) ? payload.catalog.exams : [],
             subjects: Array.isArray(payload.catalog.subjects) ? payload.catalog.subjects : [],
-            questions: Array.isArray(payload.catalog.questions) ? payload.catalog.questions : [],
+            questions: catalogQuestions,
+            questionsTotal: catalogQuestions.length,
             notes: Array.isArray(payload.catalog.notes) ? payload.catalog.notes : [],
             mocks: Array.isArray(payload.catalog.mocks) ? payload.catalog.mocks : [],
             learners: Array.isArray(payload.catalog.learners) ? payload.catalog.learners : [],
@@ -414,7 +416,7 @@ export function AdminProvider({
           supabase.from('subjects').select('*').order('sort_order', { ascending: true }),
           supabase.from('chapters').select('*').order('sort_order', { ascending: true }),
           supabase.from('chapter_notes').select('*').order('updated_at', { ascending: false }),
-          supabase.from('questions').select('*').order('updated_at', { ascending: false }),
+          supabase.from('questions').select('*', { count: 'exact' }).order('updated_at', { ascending: false }).limit(50000),
           supabase.from('mock_tests').select('*').order('updated_at', { ascending: false }),
           supabase.from('learners').select('*').order('joined_at', { ascending: false }),
           supabase.from('plans').select('*').order('sort_order', { ascending: true }),
@@ -539,6 +541,7 @@ export function AdminProvider({
               updated: String(q.updated_at || new Date().toISOString()),
             }
           })
+          nextData.questionsTotal = questionsRes.count ?? 0
         }
 
         if (mocksRes.data) {

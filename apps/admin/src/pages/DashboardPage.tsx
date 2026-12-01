@@ -147,17 +147,17 @@ export function DashboardPage({ onNavigate }: { onNavigate: (page: AdminPage) =>
           </div>
           <div className="mt-3 flex items-baseline gap-2.5">
             <strong className="num font-display text-[30px] font-bold leading-none text-ink">
-              {number(data.questions.length)}
+              {number(data.questionsTotal)}
             </strong>
             <span className="text-[12.5px] text-muted">published {publishedQuestions}</span>
           </div>
           <div className="mt-3">
             <Progress
-              value={Math.round((publishedQuestions / Math.max(1, data.questions.length)) * 100)}
+              value={Math.round((publishedQuestions / Math.max(1, data.questionsTotal)) * 100)}
             />
           </div>
           <p className="mt-2 text-[12.5px] text-muted">
-            {data.questions.length - publishedQuestions} awaiting publication
+            {data.questionsTotal - publishedQuestions} awaiting publication
           </p>
         </div>
 

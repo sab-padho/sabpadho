@@ -383,6 +383,7 @@ export function AdminProvider({
             subjects: Array.isArray(payload.catalog.subjects) ? payload.catalog.subjects : [],
             questions: catalogQuestions,
             questionsTotal: catalogQuestions.length,
+            publishedQuestions: catalogQuestions.filter((q: { status?: string }) => q.status === 'Published').length,
             notes: Array.isArray(payload.catalog.notes) ? payload.catalog.notes : [],
             mocks: Array.isArray(payload.catalog.mocks) ? payload.catalog.mocks : [],
             learners: Array.isArray(payload.catalog.learners) ? payload.catalog.learners : [],
@@ -404,6 +405,7 @@ export function AdminProvider({
           chaptersRes,
           notesRes,
           questionsRes,
+          publishedRes,
           mocksRes,
           learnersRes,
           plansRes,
@@ -417,6 +419,7 @@ export function AdminProvider({
           supabase.from('chapters').select('*').order('sort_order', { ascending: true }),
           supabase.from('chapter_notes').select('*').order('updated_at', { ascending: false }),
           supabase.from('questions').select('*', { count: 'exact' }).order('updated_at', { ascending: false }).limit(50000),
+          supabase.from('questions').select('id', { count: 'exact', head: true }).eq('status', 'Published'),
           supabase.from('mock_tests').select('*').order('updated_at', { ascending: false }),
           supabase.from('learners').select('*').order('joined_at', { ascending: false }),
           supabase.from('plans').select('*').order('sort_order', { ascending: true }),
@@ -542,6 +545,7 @@ export function AdminProvider({
             }
           })
           nextData.questionsTotal = questionsRes.count ?? 0
+          nextData.publishedQuestions = publishedRes.count ?? 0
         }
 
         if (mocksRes.data) {

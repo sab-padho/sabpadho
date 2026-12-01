@@ -22,7 +22,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (page: AdminPage) =>
     0,
   )
   const publishedExams = data.exams.filter((e) => e.status === 'Published').length
-  const publishedQuestions = data.questions.filter((q) => q.status === 'Published').length
+  const publishedQuestions = data.publishedQuestions
   const publishedNotes = data.notes.filter((n) => n.status === 'Published').length
   const publishedMocks = data.mocks.filter((m) => m.status === 'Published').length
 
@@ -58,7 +58,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (page: AdminPage) =>
     },
     {
       label: 'Questions not published',
-      count: data.questions.filter((q) => q.status !== 'Published').length,
+      count: data.questionsTotal - data.publishedQuestions,
       target: 'Question Bank' as AdminPage,
       perm: 'questions.manage' as const,
     },

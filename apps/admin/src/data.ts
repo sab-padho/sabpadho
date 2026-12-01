@@ -234,6 +234,7 @@ export type AdminData = {
   subjects: Subject[]
   mocks: MockTest[]
   questions: Question[]
+  questionsTotal: number
   notes: ChapterNoteRecord[]
   announcements: Announcement[]
   activity: ActivityEntry[]
@@ -249,6 +250,7 @@ export function emptyAdminData(): AdminData {
     subjects: [],
     mocks: [],
     questions: [],
+    questionsTotal: 0,
     notes: [],
     announcements: [],
     activity: [],

@@ -71,7 +71,7 @@ export function Questions() {
       <PageHeader
         eyebrow="Question bank"
         title="Question bank"
-        description={`${number(data.questions.length)} questions across ${data.subjects.length} subjects, used by practice sprints and mock papers.`}
+        description={`${number(data.questionsTotal)} questions across ${data.subjects.length} subjects, used by practice sprints and mock papers.`}
         actions={
           <>
             <button
@@ -136,7 +136,7 @@ export function Questions() {
           {syncing ? ' · syncing…' : ''}
         </span>
         <span>
-          {number(filtered.length)} shown of {number(data.questions.length)} stored
+          {number(filtered.length)} shown of {number(data.questionsTotal)} stored
         </span>
       </div>
 
@@ -159,16 +159,16 @@ export function Questions() {
                   <td colSpan={6}>
                     <div className="px-4 py-12 text-center">
                       <p className="text-[15px] font-semibold text-ink">
-                        {data.questions.length === 0
+                        {data.questionsTotal === 0
                           ? 'The question bank is empty'
                           : 'No questions match these filters'}
                       </p>
                       <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-muted">
-                        {data.questions.length === 0
+                        {data.questionsTotal === 0
                           ? 'Questions appear here only when they exist in your database. Add one manually or import a PDF/image with AI.'
                           : 'Clear the search or reset the exam, subject and status filters to see the rest of the bank.'}
                       </p>
-                      {data.questions.length === 0 ? (
+                      {data.questionsTotal === 0 ? (
                         <button
                           type="button"
                           onClick={() => setEditing('new')}

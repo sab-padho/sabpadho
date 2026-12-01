@@ -678,7 +678,7 @@ function AdminShell({
 
   function badgeValue(key?: NavItem['badgeKey']) {
     if (key === 'exams') return data.exams.length
-    if (key === 'questions') return data.questions.length
+    if (key === 'questions') return data.questionsTotal
     if (key === 'mocks') return data.mocks.length
     return null
   }

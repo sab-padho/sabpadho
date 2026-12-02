@@ -164,6 +164,34 @@ function readLocalPracticeHistory(learnerId: string): PracticeSprintRecord[] {
   }
 }
 
+/** Merge device history with database history without counting the same sprint twice. */
+function mergePracticeHistory(
+  databaseRows: PracticeSprintRecord[],
+  localRows: PracticeSprintRecord[],
+): PracticeSprintRecord[] {
+  const matchedDatabaseRows = new Set<number>()
+  const unmatchedLocal: PracticeSprintRecord[] = []
+  for (const local of localRows) {
+    const localTime = Date.parse(local.createdAt)
+    const matchIndex = databaseRows.findIndex((database, index) => {
+      if (matchedDatabaseRows.has(index)) return false
+      if (
+        database.chapterId !== local.chapterId ||
+        database.totalQuestions !== local.totalQuestions ||
+        database.correctCount !== local.correctCount
+      ) return false
+      const databaseTime = Date.parse(database.createdAt)
+      return Number.isFinite(localTime) && Number.isFinite(databaseTime) &&
+        Math.abs(databaseTime - localTime) < 10 * 60 * 1000
+    })
+    if (matchIndex >= 0) matchedDatabaseRows.add(matchIndex)
+    else unmatchedLocal.push(local)
+  }
+  return [...databaseRows, ...unmatchedLocal].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  )
+}
+
 export function recordPracticeSprint(input: Omit<PracticeSprintRecord, 'id' | 'learnerId' | 'createdAt'>) {
   const learnerId = getActiveLearnerId()
   const record: PracticeSprintRecord = {
@@ -351,7 +379,8 @@ export function useLearnerActivity() {
 
   return useMemo(() => {
     void tick
-    const sprints = dbSprints ?? readLocalPracticeHistory(learnerId)
+    const localSprints = readLocalPracticeHistory(learnerId)
+    const sprints = mergePracticeHistory(dbSprints ?? [], localSprints)
     const mockResults: Array<{ paper: MockPaper; snapshot: AttemptSnapshot }> = []
 
     if (dbMocks) {

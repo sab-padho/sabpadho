@@ -308,34 +308,43 @@ async function rest(path, { method = 'GET', body, prefer } = {}) {
 
 const eqFilter = (column, value) => `${column}=eq.${encodeURIComponent(value)}`
 
+/**
+ * Upserts the `password_directory` row. Keyed by `learner_id` rather than by
+ * username so that a rename updates the existing row in place — its primary
+ * key is the username, and `learner_sessions.username` cascades from it.
+ */
 async function upsertLearnerDirectory(learnerId, username, email, entry) {
-  await rest('password_directory?on_conflict=username', {
-    method: 'POST',
-    body: [
-      {
-        username,
-        learner_id: learnerId,
-        email,
-        password_hash: entry.passwordHash || null,
-        password_set: Boolean(entry.passwordSet && entry.passwordHash),
-        updated_at: new Date().toISOString(),
-      },
-    ],
-    prefer: 'resolution=merge-duplicates,return=minimal',
+  const row = {
+    username,
+    learner_id: learnerId,
+    email,
+    password_hash: entry.passwordHash || null,
+    password_set: Boolean(entry.passwordSet && entry.passwordHash),
+    updated_at: new Date().toISOString(),
+  }
+  const updated = await rest(`password_directory?${eqFilter('learner_id', learnerId)}&select=username`, {
+    method: 'PATCH',
+    body: row,
+    prefer: 'return=representation',
   })
+  if (Array.isArray(updated) && updated.length > 0) return
+  await rest('password_directory', { method: 'POST', body: [row], prefer: 'return=minimal' })
 }
 
 /**
  * Upserts the `learners` and `password_directory` rows for a platform-state
  * directory entry and resolves the `learners.id` both rows share — an account
- * first created by the RPC path keeps its original id. Only fields the portal
- * owns are updated; `status` is admin-owned and therefore only set on insert.
+ * first created by the RPC path keeps its original id. The username travels
+ * with the entry, so a renamed account is renamed here too (one active
+ * `learner_sessions` row follows by cascade). `status` is admin-owned and
+ * therefore only set on insert.
  */
 export async function mirrorLearnerAccount(entry) {
   if (!isRemoteStore || !entry?.email) return entry?.id || null
   const email = String(entry.email).trim().toLowerCase()
   const username = String(entry.username || email.split('@')[0]).trim().toLowerCase()
   const profile = {
+    username,
     name: entry.name || username,
     preferred_exam: entry.preferredExam || 'SSC CGL',
     plan: entry.plan || 'Free plan',
@@ -406,6 +415,71 @@ export async function forgetLearnerSession(username) {
     })
   } catch (err) {
     warn(`could not remove learner session ${handle}: ${err?.message || err}`)
+  }
+}
+
+/** True when `username` already belongs to an account in the Supabase tables. */
+export async function isUsernameTakenInTables(username) {
+  if (!isRemoteStore || !username) return false
+  const handle = String(username).trim().toLowerCase()
+  try {
+    const [directoryRows, learnerRows] = await Promise.all([
+      rest(`password_directory?select=username&${eqFilter('username', handle)}`),
+      rest(`learners?select=id&${eqFilter('username', handle)}`),
+    ])
+    return (
+      (Array.isArray(directoryRows) && directoryRows.length > 0) ||
+      (Array.isArray(learnerRows) && learnerRows.length > 0)
+    )
+  } catch (err) {
+    warn(`could not check username ${handle}: ${err?.message || err}`)
+    return false
+  }
+}
+
+/** The active `learner_sessions` row for `username`, or null. */
+export async function readLearnerSessionFromTables(username) {
+  if (!isRemoteStore || !username) return null
+  const handle = String(username).trim().toLowerCase()
+  try {
+    const rows = await rest(`learner_sessions?select=*&${eqFilter('username', handle)}`)
+    return Array.isArray(rows) && rows[0] ? rows[0] : null
+  } catch (err) {
+    warn(`could not read learner session ${handle}: ${err?.message || err}`)
+    return null
+  }
+}
+
+/**
+ * Account details for `username` from the tables, shaped like a platform-state
+ * directory entry — for accounts the RPC path created, which the platform
+ * state has never seen.
+ */
+export async function readLearnerFromTables(username) {
+  if (!isRemoteStore || !username) return null
+  const handle = String(username).trim().toLowerCase()
+  try {
+    const directory = await rest(`password_directory?select=*&${eqFilter('username', handle)}`)
+    const dir = Array.isArray(directory) && directory[0] ? directory[0] : null
+    if (!dir) return null
+    const learners = await rest(`learners?select=*&${eqFilter('id', String(dir.learner_id))}`)
+    const learner = Array.isArray(learners) && learners[0] ? learners[0] : {}
+    return {
+      id: String(dir.learner_id),
+      username: handle,
+      name: learner.name || handle,
+      email: String(dir.email || '').toLowerCase(),
+      passwordHash: dir.password_hash || null,
+      passwordSet: Boolean(dir.password_set),
+      status: learner.status || 'Active',
+      preferredExam: learner.preferred_exam || 'SSC CGL',
+      plan: learner.plan || 'Free plan',
+      createdAt: dir.created_at || learner.joined_at || new Date().toISOString(),
+      updatedAt: dir.updated_at || new Date().toISOString(),
+    }
+  } catch (err) {
+    warn(`could not read learner ${handle}: ${err?.message || err}`)
+    return null
   }
 }
 

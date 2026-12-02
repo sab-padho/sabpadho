@@ -25,6 +25,10 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
     email: sessionEmail,
     signInWithUsername,
     startGoogleAuth,
+    pendingGoogleIdentity,
+    confirmGoogleIdentity,
+    cancelGoogleIdentity,
+    checkUsernameAvailable,
     oauthError,
     oauthNotFound,
     clearOAuthError,
@@ -72,6 +76,52 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [chosenUsername, setChosenUsername] = useState('')
+  const [availability, setAvailability] = useState<{
+    available: boolean
+    reason: string | null
+    currentUsername?: string
+  } | null>(null)
+  const [checkingUsername, setCheckingUsername] = useState(false)
+  const [usernameEdited, setUsernameEdited] = useState(false)
+
+  useEffect(() => {
+    if (!pendingGoogleIdentity) {
+      setAvailability(null)
+      return
+    }
+    const email = pendingGoogleIdentity.email
+    const initial = email.split('@')[0].toLowerCase()
+    setChosenUsername(initial)
+    setUsernameEdited(false)
+  }, [pendingGoogleIdentity])
+
+  useEffect(() => {
+    if (!pendingGoogleIdentity || !chosenUsername.trim()) {
+      setAvailability(null)
+      return
+    }
+    let cancelled = false
+    setCheckingUsername(true)
+    const timer = window.setTimeout(async () => {
+      const result = await checkUsernameAvailable(chosenUsername, pendingGoogleIdentity.email)
+      if (!cancelled) {
+        setAvailability(result ? {
+          available: result.available,
+          reason: result.error || result.reason,
+          currentUsername: result.currentUsername,
+        } : null)
+        if (result?.currentUsername && !usernameEdited && chosenUsername !== result.currentUsername) {
+          setChosenUsername(result.currentUsername)
+        }
+        setCheckingUsername(false)
+      }
+    }, 350)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [chosenUsername, pendingGoogleIdentity, checkUsernameAvailable, usernameEdited])
 
   const stateFrom = (location.state as { from?: string; reason?: string } | null)?.from
   const reason = (location.state as { reason?: string } | null)?.reason
@@ -204,7 +254,68 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
               </div>
             ) : null}
 
-            {mode === 'signin' ? (
+            {pendingGoogleIdentity ? (
+              <section className="mt-5" aria-labelledby="google-username-heading">
+                <h1 id="google-username-heading" className="text-[24px] font-semibold leading-tight">
+                  {lang === 'hi' ? 'अपना यूज़रनेम चुनें' : 'Choose your username'}
+                </h1>
+                <p className="mt-2 text-[14px] leading-relaxed text-muted">
+                  {lang === 'hi'
+                    ? 'Google खाते से जारी रखने के लिए एक यूज़रनेम चुनें। आप इसे बाद में बदल सकते हैं।'
+                    : 'Choose a username for your Google account. You can change it later.'}
+                </p>
+                <label htmlFor="google-username" className="mb-1.5 mt-5 block text-[13.5px] font-medium text-ink-soft">
+                  {lang === 'hi' ? 'यूज़रनेम' : 'Username'}
+                </label>
+                <input
+                  id="google-username"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={20}
+                  value={chosenUsername}
+                  onChange={(event) => {
+                    setUsernameEdited(true)
+                    setChosenUsername(event.target.value.toLowerCase())
+                  }}
+                  className="field w-full"
+                  aria-describedby="google-username-help google-username-status"
+                />
+                <p id="google-username-help" className="mt-1.5 text-[12.5px] text-muted">
+                  {lang === 'hi' ? '3–20 अक्षर: letters, numbers, . _ -; spaces नहीं।' : '3–20 characters: letters, numbers, . _ - only; no spaces.'}
+                </p>
+                <p id="google-username-status" aria-live="polite" className="mt-2 min-h-5 text-[13px]">
+                  {checkingUsername ? (lang === 'hi' ? 'जाँच रहे हैं…' : 'Checking availability…') : availability?.available
+                    ? (lang === 'hi' ? 'यह यूज़रनेम उपलब्ध है।' : 'Username is available.')
+                    : availability?.reason ? (availability.reason === 'taken' && availability.currentUsername === chosenUsername.toLowerCase()
+                      ? (lang === 'hi' ? 'आपका मौजूदा यूज़रनेम है।' : 'This is your current username.')
+                      : availability.reason) : ''}
+                </p>
+                {oauthError ? <p role="alert" className="mb-3 text-[13px] text-negative">{oauthError}</p> : null}
+                <div className="mt-4 flex gap-3">
+                  <Button type="button" variant="secondary" onClick={cancelGoogleIdentity} className="flex-1">
+                    {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={busy || checkingUsername || !availability?.available}
+                    onClick={async () => {
+                      setBusy(true)
+                      const result = await confirmGoogleIdentity(chosenUsername)
+                      setBusy(false)
+                      if (result.ok && result.profile) {
+                        notify(copy.auth.signedIn(result.profile.firstName), 'success')
+                        navigate(from, { replace: true })
+                      }
+                    }}
+                    className="flex-1"
+                  >
+                    {busy ? (lang === 'hi' ? 'जारी है…' : 'Please wait…') : (lang === 'hi' ? 'जारी रखें' : 'Continue')}
+                  </Button>
+                </div>
+              </section>
+            ) : mode === 'signin' ? (
               <>
                 <h1 className="mt-3 text-[26px] font-semibold leading-tight sm:text-[30px]">
                   {lang === 'hi' ? 'साइन इन करें' : 'Sign in'}

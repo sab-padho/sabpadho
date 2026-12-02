@@ -4,7 +4,38 @@ import {
   mirrorLearnerAccount,
   mirrorLearnerSession,
   forgetLearnerSession,
+  isUsernameTakenInTables,
+  readLearnerSessionFromTables,
+  readLearnerFromTables,
 } from './stateStore.mjs'
+
+/**
+ * Learner usernames: 3–20 characters, letters, digits and the symbols
+ * `.`, `_`, `-` — no spaces or anything else. Stored lower-cased so that
+ * `Rahul_99` and `rahul_99` are the same handle everywhere (the tables carry
+ * a unique index on lower(username) as well).
+ */
+export const USERNAME_PATTERN = /^[a-z0-9._-]{3,20}$/
+export const USERNAME_RULE_ERROR =
+  'Username must be 3–20 characters: letters, numbers and . _ - only — no spaces.'
+const RESERVED_USERNAMES = new Set([
+  'admin',
+  'administrator',
+  'api',
+  'root',
+  'sabpadho',
+  'staff',
+  'support',
+  'superadmin',
+  'test',
+  'www',
+])
+
+function normalizeUsername(raw) {
+  return String(raw ?? '')
+    .trim()
+    .toLowerCase()
+}
 
 function hashPassword(plain) {
   const salt = crypto.randomBytes(16).toString('hex')
@@ -51,6 +82,51 @@ async function loadState() {
 
 function saveState(state) {
   return learnerAuthStore.save(state)
+}
+
+/**
+ * Google sign-in identifies the account by email, so a learner may hold any
+ * handle — the directory is still keyed by username, hence the scan.
+ */
+function findEntryByEmail(state, email) {
+  const target = String(email ?? '').trim().toLowerCase()
+  if (!target) return undefined
+  return Object.values(state.directory).find(
+    (entry) => String(entry?.email ?? '').trim().toLowerCase() === target,
+  )
+}
+
+/**
+ * Moves an account (and its active session) to a new directory key.
+ * Returns the previous username.
+ */
+function renameAccountInState(state, entry, nextUsername) {
+  const previous = entry.username
+  for (const [key, value] of Object.entries(state.directory)) {
+    if (value === entry) delete state.directory[key]
+  }
+  entry.username = nextUsername
+  entry.updatedAt = new Date().toISOString()
+  state.directory[nextUsername] = entry
+
+  const session = state.sessions[previous]
+  if (session) {
+    delete state.sessions[previous]
+    session.username = nextUsername
+    state.sessions[nextUsername] = session
+  }
+  return previous
+}
+
+/** Reserved words, other accounts in platform state, and accounts in the tables. */
+async function isUsernameTaken(state, username, exceptUsername = '') {
+  if (RESERVED_USERNAMES.has(username)) return true
+  if (username !== exceptUsername && state.directory[username]) return true
+  for (const [key, entry] of Object.entries(state.directory)) {
+    if (key === exceptUsername || entry === state.directory[exceptUsername]) continue
+    if (normalizeUsername(entry?.username || key) === username) return true
+  }
+  return await isUsernameTakenInTables(username)
 }
 
 function readJsonBody(req) {
@@ -134,6 +210,45 @@ export function createAuthMiddleware() {
         return sendJson(res, 200, { accounts })
       }
 
+      // Live check while a learner types a username: /api/auth/username-available?username=…[&email=…]
+      // `email` is the Google identity of the current sign-in; when it belongs to an
+      // account, its current handle is returned so the form can prefill it.
+      if (req.method === 'GET' && url === '/api/auth/username-available') {
+        const params = new URLSearchParams(String(req.url || '').split('?')[1] || '')
+        const username = normalizeUsername(params.get('username'))
+        const current = findEntryByEmail(state, params.get('email'))
+        const currentUsername = current?.username
+
+        if (!USERNAME_PATTERN.test(username)) {
+          return sendJson(res, 200, {
+            available: false,
+            username,
+            reason: 'invalid',
+            error: USERNAME_RULE_ERROR,
+            currentUsername,
+          })
+        }
+        if (RESERVED_USERNAMES.has(username)) {
+          return sendJson(res, 200, {
+            available: false,
+            username,
+            reason: 'reserved',
+            error: 'That username is reserved. Please choose another one.',
+            currentUsername,
+          })
+        }
+        if (await isUsernameTaken(state, username, currentUsername)) {
+          return sendJson(res, 200, {
+            available: false,
+            username,
+            reason: 'taken',
+            error: `@${username} is already taken. Please choose another username.`,
+            currentUsername,
+          })
+        }
+        return sendJson(res, 200, { available: true, username, reason: null, currentUsername })
+      }
+
       if (req.method !== 'POST') {
         return sendJson(res, 405, { error: 'Method not allowed' })
       }
@@ -152,7 +267,7 @@ export function createAuthMiddleware() {
         if (atIndex <= 0) {
           return sendJson(res, 400, { outcome: 'invalid_email', error: 'Please use a valid @gmail.com Google account.' })
         }
-        const username = rawEmail.slice(0, atIndex)
+        const derivedUsername = rawEmail.slice(0, atIndex)
         const domain = rawEmail.slice(atIndex + 1)
         if (domain !== 'gmail.com') {
           return sendJson(res, 400, {
@@ -161,15 +276,33 @@ export function createAuthMiddleware() {
           })
         }
 
-        let entry = state.directory[username]
+        // The learner may pick a handle in the sign-in flow. An absent value means
+        // "keep whatever this account has" (new accounts fall back to the Gmail one).
+        const requestedUsername = normalizeUsername(body.username)
+        if (requestedUsername && !USERNAME_PATTERN.test(requestedUsername)) {
+          return sendJson(res, 400, { outcome: 'invalid_username', error: USERNAME_RULE_ERROR })
+        }
+
+        // Accounts are identified by email: a learner who chose a custom handle
+        // would otherwise be "not found" on the next Google sign-in.
+        let entry = findEntryByEmail(state, rawEmail)
         let isNewUser = false
 
         if (!entry) {
           if (mode === 'signin') {
             return sendJson(res, 200, {
               outcome: 'not_found',
-              username,
+              username: requestedUsername || derivedUsername,
               email: rawEmail,
+            })
+          }
+
+          const username = requestedUsername || derivedUsername
+          if (await isUsernameTaken(state, username)) {
+            return sendJson(res, 409, {
+              outcome: 'username_taken',
+              username,
+              error: `@${username} is already taken. Please choose another username.`,
             })
           }
 
@@ -190,8 +323,20 @@ export function createAuthMiddleware() {
             updatedAt: now.toISOString(),
           }
           state.directory[username] = entry
-          await saveState(state)
+        } else if (requestedUsername && requestedUsername !== entry.username) {
+          // Returning learner editing their handle at sign-in: rename, sessions follow.
+          if (await isUsernameTaken(state, requestedUsername, entry.username)) {
+            return sendJson(res, 409, {
+              outcome: 'username_taken',
+              username: requestedUsername,
+              error: `@${requestedUsername} is already taken. Please choose another username.`,
+            })
+          }
+          renameAccountInState(state, entry, requestedUsername)
         }
+
+        // From here on everything is keyed by the account's real handle.
+        const username = entry.username
 
         if (entry.status === 'Suspended') {
           return sendJson(res, 403, {
@@ -408,6 +553,83 @@ export function createAuthMiddleware() {
           await mirrorLearnerAccount(entry)
         }
         return sendJson(res, 200, { ok: true })
+      }
+
+      // Rename the signed-in account to a handle of the learner's choice. The
+      // portal calls this when the RPC path created the account with the
+      // Gmail-derived handle and the learner picked a different one.
+      if (url === '/api/auth/update-username') {
+        const currentUsername = normalizeUsername(body.username)
+        const sessionToken = String(body.sessionToken ?? '')
+        const nextUsername = normalizeUsername(body.newUsername)
+
+        if (!USERNAME_PATTERN.test(nextUsername)) {
+          return sendJson(res, 400, { ok: false, outcome: 'invalid_username', error: USERNAME_RULE_ERROR })
+        }
+        if (nextUsername === currentUsername) {
+          return sendJson(res, 200, { ok: true, username: nextUsername })
+        }
+
+        const entry = state.directory[currentUsername]
+        const platformSession = entry ? state.sessions[currentUsername] : null
+        const authorisedInState = Boolean(
+          entry && platformSession && platformSession.sessionToken === sessionToken,
+        )
+
+        let tableEntry = null
+        let tableSession = null
+        if (!authorisedInState) {
+          tableSession = await readLearnerSessionFromTables(currentUsername)
+          if (!tableSession || String(tableSession.session_token) !== sessionToken) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: 'Session is no longer active on this device.',
+            })
+          }
+          tableEntry = await readLearnerFromTables(currentUsername)
+          if (!tableEntry) {
+            return sendJson(res, 404, { ok: false, error: 'Account not found.' })
+          }
+        }
+
+        if (await isUsernameTaken(state, nextUsername, currentUsername)) {
+          return sendJson(res, 409, {
+            ok: false,
+            outcome: 'username_taken',
+            username: nextUsername,
+            error: `@${nextUsername} is already taken. Please choose another username.`,
+          })
+        }
+
+        if (authorisedInState) {
+          renameAccountInState(state, entry, nextUsername)
+          await saveState(state)
+          await mirrorLearnerAccount(entry)
+          return sendJson(res, 200, { ok: true, username: nextUsername })
+        }
+
+        // Account known only to the tables: rename there (learner_sessions follows
+        // the directory row by cascade, the session token stays valid) and bring
+        // platform state in sync so either auth path finds the account afterwards.
+        await mirrorLearnerAccount({ ...tableEntry, username: nextUsername })
+        const existing = findEntryByEmail(state, tableEntry.email)
+        if (existing) {
+          if (existing.username !== nextUsername) renameAccountInState(state, existing, nextUsername)
+        } else {
+          state.directory[nextUsername] = { ...tableEntry, username: nextUsername }
+        }
+        if (!state.sessions[nextUsername]) {
+          state.sessions[nextUsername] = {
+            username: nextUsername,
+            deviceId: String(tableSession.device_id || 'unknown-device'),
+            deviceLabel: String(tableSession.device_label || 'Browser'),
+            sessionToken: String(tableSession.session_token),
+            startedAt: tableSession.started_at || new Date().toISOString(),
+            lastSeenAt: tableSession.last_seen_at || new Date().toISOString(),
+          }
+        }
+        await saveState(state)
+        return sendJson(res, 200, { ok: true, username: nextUsername })
       }
 
       return sendJson(res, 404, { error: 'Unknown auth endpoint' })

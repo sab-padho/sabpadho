@@ -98,7 +98,27 @@ export type PendingSessionConflict =
       conflictDevice: string
       conflictStartedAt?: string
       from?: string
+      /** Handle the learner chose in the username step, replayed after "logout other device". */
+      requestedUsername?: string
     }
+
+/** Google identity collected by the OAuth flow, waiting for the learner's username choice. */
+export type PendingGoogleIdentity = {
+  name: string
+  email: string
+  mode: 'signin' | 'signup'
+  preferredExam: ExamId
+  from?: string
+}
+
+export type UsernameAvailability = {
+  available: boolean
+  username: string
+  reason: 'invalid' | 'reserved' | 'taken' | null
+  error?: string
+  /** Current handle of the account behind `email`, when there is one. */
+  currentUsername?: string
+}
 
 export type DisplacedSessionNotice = {
   username: string
@@ -111,6 +131,8 @@ export type AuthResult = {
   conflict?: boolean
   notFound?: boolean
   isNewUser?: boolean
+  /** The chosen username was invalid or taken: keep the username step open. */
+  usernameRejected?: boolean
   profile?: LearnerProfile
 }
 
@@ -139,7 +161,14 @@ type AuthValue = {
     preferredExam?: ExamId
     from?: string
     forceTakeover?: boolean
+    username?: string
   }) => Promise<AuthResult>
+  // Username step between Google and the account
+  pendingGoogleIdentity: PendingGoogleIdentity | null
+  confirmGoogleIdentity: (username?: string) => Promise<AuthResult>
+  cancelGoogleIdentity: () => void
+  checkUsernameAvailable: (username: string, email?: string) => Promise<UsernameAvailability | null>
+  updateUsername: (newUsername: string) => Promise<{ ok: boolean; error?: string; username?: string }>
   oauthError: string | null
   oauthNotFound: boolean
   clearOAuthError: () => void
@@ -171,6 +200,28 @@ export function extractGmailUsername(email: string): string {
   const clean = email.trim().toLowerCase()
   const atIndex = clean.indexOf('@')
   return atIndex > 0 ? clean.slice(0, atIndex) : clean
+}
+
+/**
+ * Learner usernames — the same rule the API enforces: 3–20 characters, letters,
+ * numbers and the symbols `.`, `_`, `-`; no spaces. Stored lower-cased.
+ */
+export const USERNAME_PATTERN = /^[a-z0-9._-]{3,20}$/
+export const USERNAME_RULE_HINT = '3–20 characters — letters, numbers and . _ - only, no spaces.'
+
+export function normalizeUsername(raw: string): string {
+  return String(raw ?? '').trim().toLowerCase()
+}
+
+/** Returns the problem with `raw` as a username, or null when it is acceptable. */
+export function validateUsername(raw: string): string | null {
+  const value = normalizeUsername(raw)
+  if (!value) return 'Enter a username.'
+  if (/\s/.test(value)) return 'Usernames cannot contain spaces.'
+  if (!/^[a-z0-9._-]+$/.test(value)) return 'Use letters, numbers and . _ - only.'
+  if (value.length < 3) return 'At least 3 characters.'
+  if (value.length > 20) return 'At most 20 characters.'
+  return null
 }
 
 function randomHex(bytes = 16): string {
@@ -429,6 +480,23 @@ async function postServerAuth<T>(endpoint: string, payload: Record<string, unkno
   }
 }
 
+/** Renames the signed-in account server-side (platform state + the Supabase tables). */
+async function requestUsernameChange(
+  currentUsername: string,
+  sessionToken: string,
+  newUsername: string,
+): Promise<{ ok: boolean; error?: string; username?: string }> {
+  const res = await postServerAuth<{ ok?: boolean; error?: string; username?: string }>(
+    '/api/auth/update-username',
+    { username: currentUsername, sessionToken, newUsername },
+  )
+  if (!res) {
+    return { ok: false, error: 'Could not reach the server to update your username. Please try again.' }
+  }
+  if (!res.ok) return { ok: false, error: res.error || 'Could not update your username.' }
+  return { ok: true, username: res.username || newUsername }
+}
+
 function broadcastSessionEvent(message: {
   type: 'session_claimed' | 'session_signed_out'
   username: string
@@ -500,6 +568,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [displacedSession, setDisplacedSession] = useState<DisplacedSessionNotice | null>(null)
   const [oauthError, setOAuthError] = useState<string | null>(null)
   const [oauthNotFound, setOAuthNotFound] = useState(false)
+  const [pendingGoogleIdentity, setPendingGoogleIdentity] = useState<PendingGoogleIdentity | null>(
+    null,
+  )
 
   // Preload Google Identity Services script so the native Google Account Picker opens synchronously on click
   useEffect(() => {
@@ -775,6 +846,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       preferredExam = defaultExamId(),
       from,
       forceTakeover = false,
+      username,
     }: {
       name: string
       email: string
@@ -782,6 +854,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       preferredExam?: ExamId
       from?: string
       forceTakeover?: boolean
+      username?: string
     }): Promise<AuthResult> => {
       const normalizedEmail = email.trim().toLowerCase()
       if (!isValidGmailAddress(normalizedEmail)) {
@@ -793,6 +866,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const derivedUsername = extractGmailUsername(normalizedEmail)
       const cleanName = name.trim() || deriveNameParts('', derivedUsername).name
+
+      // Handle chosen in the username step. Absent means "keep what this account has";
+      // for a new account that is the Gmail handle.
+      const requestedUsername = normalizeUsername(username ?? '')
+      const requestedProblem = requestedUsername ? validateUsername(requestedUsername) : null
+      if (requestedProblem) {
+        return { ok: false, usernameRejected: true, error: requestedProblem }
+      }
 
       // 1. Supabase Google Auth RPC
       if (isSupabaseConfigured && supabase) {
@@ -844,13 +925,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 conflictDevice: row.conflict_device || 'Another device',
                 conflictStartedAt: row.conflict_started_at,
                 from,
+                requestedUsername: requestedUsername || undefined,
               })
               return { ok: false, conflict: true }
             }
             if (row?.outcome === 'ok' && row.session_token) {
+              const rpcUsername = row.username || derivedUsername
+              // The RPC derives the handle from the email; apply the learner's choice on top.
+              const renamed =
+                requestedUsername && requestedUsername !== normalizeUsername(rpcUsername)
+                  ? await requestUsernameChange(rpcUsername, row.session_token, requestedUsername)
+                  : null
+              if (renamed && !renamed.ok) {
+                return { ok: false, usernameRejected: true, error: renamed.error }
+              }
               const profile = buildProfile({
                 id: row.id,
-                username: row.username || derivedUsername,
+                username: renamed?.username || rpcUsername,
                 name: row.name || cleanName,
                 email: row.email || normalizedEmail,
                 preferredExam: row.preferred_exam || preferredExam,
@@ -891,11 +982,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         deviceId,
         deviceLabel,
         forceTakeover,
+        ...(requestedUsername ? { username: requestedUsername } : {}),
       })
 
       if (serverRes?.outcome) {
         if (serverRes.outcome === 'invalid_email') {
           return { ok: false, error: serverRes.error || 'Please use a @gmail.com Google account.' }
+        }
+        if (serverRes.outcome === 'invalid_username' || serverRes.outcome === 'username_taken') {
+          return { ok: false, usernameRejected: true, error: serverRes.error || 'That username is unavailable.' }
         }
         if (serverRes.outcome === 'not_found') {
           return {
@@ -915,6 +1010,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             conflictDevice: serverRes.conflictDevice || 'Another device',
             conflictStartedAt: serverRes.conflictStartedAt,
             from,
+            requestedUsername: requestedUsername || undefined,
           })
           return { ok: false, conflict: true }
         }
@@ -1059,17 +1155,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               } catch {
                 /* ignore */
               }
-              const res = await completeGoogleIdentity({
-                name: info.name,
-                email: info.email,
-                mode,
-                preferredExam,
-                from,
-              })
-              if (!res.ok && !res.conflict) {
-                setOAuthNotFound(Boolean(res.notFound))
-                setOAuthError(res.error || 'Could not sign in with Google.')
-              }
+              setOAuthError(null)
+              setOAuthNotFound(false)
+              setPendingGoogleIdentity({ name: info.name, email: info.email, mode, preferredExam, from })
             },
             error_callback: (err) => {
               if (err?.type === 'popup_failed_to_open') {
@@ -1163,19 +1251,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const parsedIntent = consumeIntent()
         void fetchGoogleUserInfo(accessToken).then(async (info) => {
           if (cancelled || !info) return
-          const res = await completeGoogleIdentity({
+          setOAuthError(null)
+          setOAuthNotFound(false)
+          setPendingGoogleIdentity({
             name: info.name,
             email: info.email,
             mode: parsedIntent.mode === 'signin' ? 'signin' : 'signup',
-            preferredExam: isValidExam(parsedIntent.preferredExam)
-              ? parsedIntent.preferredExam
-              : defaultExamId(),
+            preferredExam: isValidExam(parsedIntent.preferredExam) ? parsedIntent.preferredExam : defaultExamId(),
             from: parsedIntent.from,
           })
-          if (!cancelled && !res.ok && !res.conflict) {
-            setOAuthNotFound(Boolean(res.notFound))
-            setOAuthError(res.error || 'Could not sign in with Google.')
-          }
         })
       }
       return
@@ -1218,19 +1302,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         (typeof meta.name === 'string' && meta.name) ||
         extractGmailUsername(supaUser.email)
 
-      const res = await completeGoogleIdentity({
+      setOAuthError(null)
+      setOAuthNotFound(false)
+      setPendingGoogleIdentity({
         name: fullName,
         email: supaUser.email,
         mode: parsedIntent.mode === 'signin' ? 'signin' : 'signup',
-        preferredExam: isValidExam(parsedIntent.preferredExam)
-          ? parsedIntent.preferredExam
-          : defaultExamId(),
+        preferredExam: isValidExam(parsedIntent.preferredExam) ? parsedIntent.preferredExam : defaultExamId(),
         from: parsedIntent.from,
       })
-      if (!cancelled && !res.ok && !res.conflict) {
-        setOAuthNotFound(Boolean(res.notFound))
-        setOAuthError(res.error || 'Could not sign in with Google.')
-      }
     }
 
     void supabase.auth.getSession().then(({ data }) => {
@@ -1251,6 +1331,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [completeGoogleIdentity])
 
+  const checkUsernameAvailable = useCallback(async (raw: string, email?: string) => {
+    const username = normalizeUsername(raw)
+    try {
+      const query = new URLSearchParams({ username })
+      if (email) query.set('email', email.trim().toLowerCase())
+      const response = await fetch(`/api/auth/username-available?${query.toString()}`)
+      if (!response.ok) return null
+      return (await response.json()) as UsernameAvailability
+    } catch {
+      return null
+    }
+  }, [])
+
+  const confirmGoogleIdentity = useCallback(async (username?: string): Promise<AuthResult> => {
+    if (!pendingGoogleIdentity) return { ok: false, error: 'No Google sign-in is waiting.' }
+    const identity = pendingGoogleIdentity
+    const result = await completeGoogleIdentity({ ...identity, username })
+    if (result.ok) setPendingGoogleIdentity(null)
+    if (!result.ok && !result.conflict) {
+      setOAuthNotFound(Boolean(result.notFound))
+      setOAuthError(result.error || 'Could not sign in with Google.')
+    }
+    return result
+  }, [completeGoogleIdentity, pendingGoogleIdentity])
+
+  const cancelGoogleIdentity = useCallback(() => {
+    setPendingGoogleIdentity(null)
+    setOAuthError(null)
+    setOAuthNotFound(false)
+  }, [])
+
+  const updateUsername = useCallback(async (raw: string) => {
+    const current = userRef.current
+    const newUsername = normalizeUsername(raw)
+    const problem = validateUsername(newUsername)
+    if (problem) return { ok: false, error: problem }
+    if (!current) return { ok: false, error: 'Please sign in first.' }
+    const result = await requestUsernameChange(current.username, current.sessionToken, newUsername)
+    if (!result.ok) return result
+    const updated = { ...current, username: result.username || newUsername }
+    persistSession(updated)
+    setUser(updated)
+    return { ok: true, username: updated.username }
+  }, [])
+
   // Confirm "Logout other device & continue here"
   const confirmForceTakeover = useCallback(async (): Promise<AuthResult> => {
     if (!pendingConflict) return { ok: false, error: 'No pending login request.' }
@@ -1267,6 +1392,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       preferredExam: pendingConflict.preferredExam,
       from: pendingConflict.from,
       forceTakeover: true,
+      username: pendingConflict.requestedUsername,
     })
   }, [completeGoogleIdentity, pendingConflict, signInWithUsername])
 
@@ -1571,6 +1697,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInWithUsername,
         startGoogleAuth,
         completeGoogleIdentity,
+        pendingGoogleIdentity,
+        confirmGoogleIdentity,
+        cancelGoogleIdentity,
+        checkUsernameAvailable,
+        updateUsername,
         oauthError,
         oauthNotFound,
         clearOAuthError,

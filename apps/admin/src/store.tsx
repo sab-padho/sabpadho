@@ -111,6 +111,150 @@ async function fetchAllQuestionRows() {
   return { ...first, data: rows }
 }
 
+type AdminPracticeAttemptRow = {
+  learner_email: string
+  chapter_id: string
+  correct_count: number
+  total_count: number
+  duration_seconds: number
+  created_at: string
+}
+type AdminMockAttemptRow = {
+  learner_email: string
+  paper_id: string
+  answers: Record<string, number> | null
+  submitted_at: number | string
+  time_used_seconds: number
+}
+
+async function fetchAllPracticeAttempts() {
+  if (!supabase) return { data: null, error: null }
+  const rows: AdminPracticeAttemptRow[] = []
+  const pageSize = 1000
+  for (let from = 0; from < 100_000; from += pageSize) {
+    const page = await supabase
+      .from('practice_attempts')
+      .select('learner_email, chapter_id, correct_count, total_count, duration_seconds, created_at')
+      .order('created_at', { ascending: false })
+      .range(from, from + pageSize - 1)
+    if (page.error) return { data: null, error: page.error }
+    const values = (page.data ?? []) as AdminPracticeAttemptRow[]
+    rows.push(...values)
+    if (values.length < pageSize) break
+  }
+  return { data: rows, error: null }
+}
+
+async function fetchAllMockAttempts() {
+  if (!supabase) return { data: null, error: null }
+  const rows: AdminMockAttemptRow[] = []
+  const pageSize = 1000
+  for (let from = 0; from < 100_000; from += pageSize) {
+    const page = await supabase
+      .from('mock_attempts')
+      .select('learner_email, paper_id, answers, submitted_at, time_used_seconds')
+      .order('submitted_at', { ascending: false })
+      .range(from, from + pageSize - 1)
+    if (page.error) return { data: null, error: page.error }
+    const values = (page.data ?? []) as AdminMockAttemptRow[]
+    rows.push(...values)
+    if (values.length < pageSize) break
+  }
+  return { data: rows, error: null }
+}
+
+function overlayLearnerActivity(
+  data: AdminData,
+  practiceRows: AdminPracticeAttemptRow[],
+  mockRows: AdminMockAttemptRow[],
+) {
+  const perLearner = new Map<string, { attempts: number; correct: number; lastActive: string }>()
+  const addLearnerStats = (email: string, total: number, correct: number, at: string) => {
+    const key = email.trim().toLowerCase()
+    if (!key) return
+    const current = perLearner.get(key) ?? { attempts: 0, correct: 0, lastActive: at }
+    current.attempts += total
+    current.correct += correct
+    if (Date.parse(at) > Date.parse(current.lastActive)) current.lastActive = at
+    perLearner.set(key, current)
+  }
+  for (const row of practiceRows) {
+    addLearnerStats(String(row.learner_email || ''), Number(row.total_count || 0), Number(row.correct_count || 0), String(row.created_at || ''))
+  }
+
+  const questionById = new Map(data.questions.map((question) => [question.id, question]))
+  const mockCountsByPaper = new Map<string, number>()
+  for (const row of mockRows) {
+    const submittedAt = typeof row.submitted_at === 'number' || /^\d+$/.test(String(row.submitted_at))
+      ? new Date(Number(row.submitted_at)).toISOString()
+      : String(row.submitted_at)
+    const answers = row.answers && typeof row.answers === 'object' ? row.answers : {}
+    let correct = 0
+    for (const [questionId, answer] of Object.entries(answers)) {
+      if (questionById.get(questionId)?.correct === Number(answer)) correct += 1
+    }
+    addLearnerStats(String(row.learner_email || ''), Object.keys(answers).length, correct, submittedAt)
+    mockCountsByPaper.set(row.paper_id, (mockCountsByPaper.get(row.paper_id) ?? 0) + 1)
+  }
+
+  if (perLearner.size) {
+    data.learners = data.learners.map((learner) => {
+      const activity = perLearner.get(learner.email.trim().toLowerCase())
+      if (!activity) return learner
+      return {
+        ...learner,
+        attempts: activity.attempts,
+        accuracy: activity.attempts ? Math.round((activity.correct / activity.attempts) * 100) : 0,
+        lastActive: Date.parse(activity.lastActive) > Date.parse(learner.lastActive)
+          ? activity.lastActive
+          : learner.lastActive,
+      }
+    })
+  }
+  if (mockCountsByPaper.size) {
+    data.mocks = data.mocks.map((mock) => ({
+      ...mock,
+      attempts: mockCountsByPaper.get(mock.id) ?? mock.attempts,
+    }))
+  }
+
+  if (!practiceRows.length && !mockRows.length) return
+  const daily = new Map<string, { attempts: number; learners: Set<string>; mockCompletions: number }>()
+  const dayFor = (iso: string) => {
+    const key = iso.slice(0, 10)
+    const current = daily.get(key) ?? { attempts: 0, learners: new Set<string>(), mockCompletions: 0 }
+    daily.set(key, current)
+    return current
+  }
+  for (const row of practiceRows) {
+    const day = dayFor(String(row.created_at || ''))
+    day.attempts += Number(row.total_count || 0)
+    day.learners.add(String(row.learner_email || '').toLowerCase())
+  }
+  for (const row of mockRows) {
+    const submittedAt = typeof row.submitted_at === 'number' || /^\d+$/.test(String(row.submitted_at))
+      ? new Date(Number(row.submitted_at)).toISOString()
+      : String(row.submitted_at)
+    const day = dayFor(submittedAt)
+    day.attempts += Object.keys(row.answers && typeof row.answers === 'object' ? row.answers : {}).length
+    day.learners.add(String(row.learner_email || '').toLowerCase())
+    day.mockCompletions += 1
+  }
+  const today = new Date()
+  data.daily = Array.from({ length: 30 }, (_, offset) => {
+    const date = new Date(today)
+    date.setDate(today.getDate() - (29 - offset))
+    const key = date.toISOString().slice(0, 10)
+    const actual = daily.get(key)
+    return {
+      date: key,
+      attempts: actual?.attempts ?? 0,
+      learners: actual?.learners.size ?? 0,
+      mockCompletions: actual?.mockCompletions ?? 0,
+    }
+  })
+}
+
 export type NewQuestionInput = {
   id?: string
   subjectId: string
@@ -489,6 +633,8 @@ export function AdminProvider({
           annRes,
           actRes,
           dailyRes,
+          practiceAttemptsRes,
+          mockAttemptsRes,
         ] = await Promise.all([
           supabase.from('exams').select('*').order('sort_order', { ascending: true }),
           supabase.from('subjects').select('*').order('sort_order', { ascending: true }),
@@ -503,6 +649,8 @@ export function AdminProvider({
           supabase.from('announcements').select('*').order('sent_at', { ascending: false }),
           supabase.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(200),
           supabase.from('daily_metrics').select('*').order('metric_date', { ascending: true }).limit(30),
+          fetchAllPracticeAttempts(),
+          fetchAllMockAttempts(),
         ])
 
         // If the queryable exam table is still empty, retain exam records from the
@@ -734,6 +882,12 @@ export function AdminProvider({
             attempts: Number(d.attempts ?? 0),
             learners: Number(d.learners ?? 0),
           }))
+        }
+
+        // Admin dashboard/analytics derive live progress from learner activity rows,
+        // not the seed-only daily_metrics table or stale learners.attempts columns.
+        if (Array.isArray(practiceAttemptsRes.data) && Array.isArray(mockAttemptsRes.data)) {
+          overlayLearnerActivity(nextData, practiceAttemptsRes.data, mockAttemptsRes.data)
         }
       }
 

@@ -2769,7 +2769,7 @@ export function MockEditorModal({
                         const totalQuestions = questionBank.filter((question) => question.chapterId === chapterId && section.subjectIds.includes(question.subjectId)).length
                         const quota = section.chapterQuestionCounts?.[chapterId] ?? 0
                         const available = matchingQuestions
-                        return <label key={chapterId} className="flex items-center justify-between gap-3 rounded-md bg-surface-2 px-2.5 py-2 text-[12px]"><span className="min-w-0 truncate">{chapterName} <span className="text-muted">· {matchingQuestions} eligible / {totalQuestions} total</span></span><input aria-label={`Questions from ${chapterName}`} type="number" min={0} max={available} value={quota} className="field w-20" onChange={(event) => {
+                        return <label key={chapterId} className="flex min-w-0 items-center justify-between gap-3 rounded-md bg-surface-2 px-2.5 py-2 text-[12px]"><span className="min-w-0 flex-1 whitespace-normal break-words leading-snug" title={chapterName}><span className="block">{chapterName}</span><span className="mt-0.5 block text-muted">{matchingQuestions} eligible / {totalQuestions} total</span></span><input aria-label={`Questions from ${chapterName}`} type="number" min={0} max={available} value={quota} className="field w-20 shrink-0" onChange={(event) => {
                           const amount = Math.max(0, Math.min(available, Number(event.target.value) || 0))
                           const chapterQuestionCounts = { ...section.chapterQuestionCounts, [chapterId]: amount }
                           const next = { ...section, chapterQuestionCounts }

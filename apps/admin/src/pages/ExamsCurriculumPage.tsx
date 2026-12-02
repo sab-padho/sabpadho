@@ -188,11 +188,15 @@ export function ExamsCurriculumPage() {
             subjects={data.subjects}
             onClose={() => setExamModal(null)}
             onSave={async (record) => {
-              await upsertExam(record)
-              setSelectedExamId(record.id)
-              setExamModal(null)
-              setSubjectModal('new')
-              notify(`Created ${record.label}. Now add its subjects.`)
+              try {
+                await upsertExam(record)
+                setSelectedExamId(record.id)
+                setExamModal(null)
+                setSubjectModal('new')
+                notify(`Created ${record.label}. Now add its subjects.`)
+              } catch (error) {
+                notify(`Exam was not saved: ${error instanceof Error ? error.message : 'database sync failed'}`)
+              }
             }}
           />
         ) : null}
@@ -1152,10 +1156,14 @@ export function ExamsCurriculumPage() {
           subjects={data.subjects}
           onClose={() => setExamModal(null)}
           onSave={async (record) => {
-            await upsertExam(record)
-            setSelectedExamId(record.id)
-            setExamModal(null)
-            notify(`Exam track "${record.label}" saved`)
+            try {
+              await upsertExam(record)
+              setSelectedExamId(record.id)
+              setExamModal(null)
+              notify(`Exam track "${record.label}" saved`)
+            } catch (error) {
+              notify(`Exam was not saved: ${error instanceof Error ? error.message : 'database sync failed'}`)
+            }
           }}
         />
       ) : null}

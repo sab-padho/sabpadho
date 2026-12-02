@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
   BookOpen,
@@ -22,6 +22,7 @@ import type {
   Difficulty,
   ExamRecord,
   MockTest,
+  MockSection,
   PublishStatus,
   Question,
   Subject,
@@ -1230,6 +1231,8 @@ export function ExamsCurriculumPage() {
           initial={mockModal === 'new' ? undefined : mockModal}
           defaultExamId={activeExam.id}
           allExams={data.exams.map((e) => e.id)}
+          subjects={data.subjects.filter((subject) => subject.exams.includes(activeExam.id) || activeExam.subjects.includes(subject.id))}
+          questions={data.questions}
           onClose={() => setMockModal(null)}
           onSave={async (paper) => {
             await upsertMock(paper)
@@ -2412,17 +2415,26 @@ export function MockEditorModal({
   initial,
   defaultExamId,
   allExams,
+  subjects,
+  questions: questionBank,
   onClose,
   onSave,
 }: {
   initial?: MockTest
   defaultExamId: string
   allExams: string[]
+  subjects: Subject[]
+  questions: Question[]
   onClose: () => void
   onSave: (mock: MockTest) => Promise<void>
 }) {
   const [title, setTitle] = useState(initial?.title ?? '')
   const [exam, setExam] = useState(initial?.exam ?? defaultExamId)
+  useEffect(() => {
+    if (allExams.length && !allExams.includes(exam)) {
+      setExam(allExams.includes(defaultExamId) ? defaultExamId : allExams[0])
+    }
+  }, [allExams, defaultExamId, exam])
   const [kind, setKind] = useState<MockTest['kind']>(initial?.kind ?? 'Full length')
   const [learnerStatus, setLearnerStatus] = useState<MockTest['learnerStatus']>(
     initial?.learnerStatus ?? 'available',
@@ -2434,10 +2446,95 @@ export function MockEditorModal({
   const [minutes, setMinutes] = useState(initial?.minutes ?? 60)
   const [descriptionEn, setDescriptionEn] = useState(initial?.descriptionEn ?? '')
   const [descriptionHi, setDescriptionHi] = useState(initial?.descriptionHi ?? '')
+  const [formError, setFormError] = useState('')
+  const [sectionDetails, setSectionDetails] = useState<MockSection[]>(() => {
+    if (initial?.sectionDetails?.length) return initial.sectionDetails
+    return Array.from({ length: initial?.sections ?? 4 }, (_, index) => {
+      const subject = subjects[index % Math.max(subjects.length, 1)]
+      return {
+        id: `section-${index + 1}`,
+        name: subject?.name || `Section ${index + 1}`,
+        subjectIds: subject ? [subject.id] : [],
+        questionIds: [],
+        patternQuestions: Math.max(1, Math.floor((initial?.questions ?? 100) / (initial?.sections ?? 4))),
+        minutes: Math.max(1, Math.floor((initial?.minutes ?? 60) / (initial?.sections ?? 4))),
+        marksPerQuestion: 2,
+        negativeMarksPerQuestion: 0.5,
+        selectionMode: 'random',
+      }
+    })
+  })
+
+  function updateSection(index: number, patch: Partial<MockSection>) {
+    setSectionDetails((current) => current.map((section, i) => i === index ? { ...section, ...patch } : section))
+  }
+
+  function randomQuestionIds(section: MockSection, count: number) {
+    const pool = questionBank.filter((question) =>
+      question.status === 'Published' && question.exams.includes(exam) &&
+      section.subjectIds.includes(question.subjectId),
+    )
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[pool[i], pool[j]] = [pool[j], pool[i]]
+    }
+    return pool.slice(0, count).map((question) => question.id)
+  }
+
+  function updateSectionSubjects(index: number, ids: string[]) {
+    const section = sectionDetails[index]
+    if (!section) return
+    const next = { ...section, subjectIds: ids }
+    updateSection(index, { subjectIds: ids, questionIds: next.selectionMode === 'random' ? randomQuestionIds(next, next.patternQuestions || 0) : next.questionIds })
+  }
+
+  useEffect(() => {
+    if (!subjects.length) return
+    setSectionDetails((current) => current.map((section, index) => {
+      if (section.subjectIds.length) return section
+      const subject = subjects[index % subjects.length]
+      const next = { ...section, subjectIds: [subject.id], name: section.name.startsWith('Section ') ? subject.name : section.name }
+      return next
+    }))
+  }, [subjects])
+
+  useEffect(() => {
+    setSectionDetails((current) => current.map((section) => {
+      const count = section.patternQuestions ?? section.questionIds.length
+      if ((section.selectionMode ?? 'random') !== 'random' || section.questionIds.length >= count || !questionBank.length) return section
+      const generated = randomQuestionIds(section, count)
+      return generated.length > section.questionIds.length ? { ...section, questionIds: generated } : section
+    }))
+  }, [questionBank, exam, sectionDetails.length])
+
+  useEffect(() => {
+    if (sectionDetails.length !== sections) {
+      setSectionDetails((current) => {
+        const adjusted = current.slice(0, sections)
+        while (adjusted.length < sections) {
+          const index = adjusted.length
+          const subject = subjects[index % Math.max(subjects.length, 1)]
+          adjusted.push({
+            id: `section-${index + 1}`, name: subject?.name || `Section ${index + 1}`,
+            subjectIds: subject ? [subject.id] : [], questionIds: [],
+            patternQuestions: 1, minutes: 15, marksPerQuestion: 2,
+            negativeMarksPerQuestion: 0.5, selectionMode: 'random',
+          })
+        }
+        return adjusted
+      })
+    }
+  }, [sections, sectionDetails.length, subjects])
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!title.trim()) return
+    const incomplete = sectionDetails.find((section) => section.questionIds.length !== (section.patternQuestions ?? section.questionIds.length))
+    if (incomplete) {
+      setFormError(`Section “${incomplete.name}” must have exactly ${incomplete.patternQuestions ?? incomplete.questionIds.length} selected questions. Check the matching question bank.`)
+      return
+    }
+    setFormError('')
     void onSave({
       id: initial?.id || `mock-${Date.now()}`,
       title: title.trim(),
@@ -2445,11 +2542,11 @@ export function MockEditorModal({
       kind,
       learnerStatus,
       opensOn: learnerStatus === 'scheduled' ? opensOn.trim() || '10 Dec 2026' : undefined,
-      sections: Number(sections) || 4,
-      sectionDetails: initial?.sectionDetails,
-      questions: Number(questions) || 100,
-      totalMarks: Number(totalMarks) || 200,
-      minutes: Number(minutes) || 60,
+      sections: sectionDetails.length,
+      sectionDetails,
+      questions: sectionDetails.reduce((sum, section) => sum + (section.patternQuestions ?? section.questionIds.length), 0),
+      totalMarks: sectionDetails.reduce((sum, section) => sum + (section.patternQuestions ?? section.questionIds.length) * (section.marksPerQuestion ?? 2), 0),
+      minutes: sectionDetails.reduce((sum, section) => sum + (section.minutes ?? 0), 0),
       descriptionEn:
         descriptionEn.trim() ||
         `${questions} questions across ${sections} sections in ${minutes} minutes.`,
@@ -2484,7 +2581,17 @@ export function MockEditorModal({
           </div>
           <div>
             <label className="mb-1 block text-[13px] font-semibold">Target Exam</label>
-            <select value={exam} onChange={(e) => setExam(e.target.value)} className="field">
+            <select value={exam} onChange={(e) => {
+              const nextExam = e.target.value
+              setExam(nextExam)
+              setSectionDetails((current) => current.map((section) => {
+                if ((section.selectionMode ?? 'random') !== 'random') return section
+                const pool = questionBank.filter((question) => question.status === 'Published' && question.exams.includes(nextExam) && section.subjectIds.includes(question.subjectId))
+                const shuffled = [...pool].sort(() => Math.random() - 0.5)
+                return { ...section, questionIds: shuffled.slice(0, section.patternQuestions ?? section.questionIds.length).map((question) => question.id) }
+              }))
+            }} className="field" required disabled={!allExams.length}>
+              {!allExams.length ? <option value="">No exams available — create an exam first</option> : null}
               {allExams.map((ex) => (
                 <option key={ex} value={ex}>
                   {ex}
@@ -2572,6 +2679,67 @@ export function MockEditorModal({
               className="field"
             />
           </div>
+        </div>
+
+        {formError ? <p role="alert" className="rounded-lg border border-negative/30 bg-negative-soft px-3 py-2 text-[13px] text-negative">{formError}</p> : null}
+        <div className="space-y-3 rounded-xl border border-line p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-[14px] font-semibold">Section setup</h3>
+              <p className="text-[12px] text-muted">Choose subjects, section time and marks, then build each section from the question bank.</p>
+            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSections((n) => n + 1)}>Add section</button>
+          </div>
+          {sectionDetails.map((section, index) => {
+            const candidates = questionBank.filter((question) => question.status === 'Published' && question.exams.includes(exam) && section.subjectIds.includes(question.subjectId))
+            const requestedCount = section.patternQuestions ?? section.questionIds.length
+            return (
+              <article key={section.id} className="space-y-3 rounded-lg border border-line bg-surface-2/50 p-3">
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <label className="text-[12.5px] font-semibold">Section name
+                    <input className="field mt-1" value={section.name} onChange={(event) => updateSection(index, { name: event.target.value })} />
+                  </label>
+                  <label className="text-[12.5px] font-semibold">Questions
+                    <input type="number" min={1} className="field mt-1" value={requestedCount} onChange={(event) => {
+                      const count = Math.max(1, Number(event.target.value) || 1)
+                      const next = { ...section, patternQuestions: count }
+                      updateSection(index, { patternQuestions: count, questionIds: section.selectionMode === 'random' ? randomQuestionIds(next, count) : section.questionIds.slice(0, count) })
+                    }} />
+                  </label>
+                  <label className="text-[12.5px] font-semibold">Time (minutes)
+                    <input type="number" min={1} className="field mt-1" value={section.minutes ?? 15} onChange={(event) => updateSection(index, { minutes: Math.max(1, Number(event.target.value) || 1) })} />
+                  </label>
+                  <label className="text-[12.5px] font-semibold">Marks per question
+                    <input type="number" min={0} step="0.25" className="field mt-1" value={section.marksPerQuestion ?? 2} onChange={(event) => updateSection(index, { marksPerQuestion: Number(event.target.value) || 0 })} />
+                  </label>
+                  <label className="text-[12.5px] font-semibold">Negative marks
+                    <input type="number" min={0} step="0.25" className="field mt-1" value={section.negativeMarksPerQuestion ?? 0.5} onChange={(event) => updateSection(index, { negativeMarksPerQuestion: Number(event.target.value) || 0 })} />
+                  </label>
+                </div>
+                <div>
+                  <p className="mb-1 text-[12.5px] font-semibold">Subjects in this section</p>
+                  <div className="flex flex-wrap gap-2">{subjects.map((subject) => <label key={subject.id} className="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[12px]"><input type="checkbox" checked={section.subjectIds.includes(subject.id)} onChange={(event) => updateSectionSubjects(index, event.target.checked ? [...section.subjectIds, subject.id] : section.subjectIds.filter((id) => id !== subject.id))} />{subject.name}</label>)}</div>
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-[12.5px]">
+                  <span className="font-semibold">Question selection</span>
+                  {(['random', 'manual'] as const).map((mode) => <label key={mode} className="inline-flex items-center gap-1.5"><input type="radio" name={`selection-${section.id}`} checked={(section.selectionMode ?? 'random') === mode} onChange={() => updateSection(index, { selectionMode: mode, questionIds: mode === 'random' ? randomQuestionIds(section, requestedCount) : [] })} />{mode === 'random' ? 'Random from database' : 'Choose questions'}</label>)}
+                  <span className="text-muted">{candidates.length} published matching questions</span>
+                </div>
+                {(section.selectionMode ?? 'random') === 'manual' ? (
+                  <div className="max-h-48 space-y-1 overflow-y-auto rounded border border-line p-2">
+                    {candidates.map((question) => <label key={question.id} className="flex items-start gap-2 py-1 text-[12px]"><input type="checkbox" checked={section.questionIds.includes(question.id)} disabled={!section.questionIds.includes(question.id) && section.questionIds.length >= requestedCount} onChange={(event) => updateSection(index, { questionIds: event.target.checked ? [...section.questionIds, question.id] : section.questionIds.filter((id) => id !== question.id) })} /><span>{question.prompt}</span></label>)}
+                    {!candidates.length ? <p className="text-[12px] text-muted">No published questions match the selected exam and subjects.</p> : null}
+                  </div>
+                ) : section.questionIds.length ? (
+                  <div className="space-y-1">
+                    <p className="text-[12px] font-semibold">Random picks — replace any question</p>
+                    {section.questionIds.map((questionId, questionIndex) => <div key={`${section.id}-${questionIndex}`} className="flex items-center gap-2"><span className="w-6 text-[11px] text-muted">{questionIndex + 1}.</span><select className="field min-w-0 flex-1" value={questionId} onChange={(event) => updateSection(index, { questionIds: section.questionIds.map((id, i) => i === questionIndex ? event.target.value : id) })}>{candidates.map((question) => <option key={question.id} value={question.id}>{question.prompt.slice(0, 100)}</option>)}</select></div>)}
+                  </div>
+                ) : <p className="text-[12px] text-negative">Select at least one subject with published questions to generate random picks.</p>}
+                <div className="flex items-center justify-between border-t border-line pt-2 text-[12px] text-muted"><span>{section.questionIds.length} selected · {section.minutes ?? 0} min · {requestedCount * (section.marksPerQuestion ?? 2)} marks</span>{sectionDetails.length > 1 ? <button type="button" className="text-negative" onClick={() => { setSectionDetails((current) => current.filter((_, i) => i !== index)); setSections((n) => Math.max(1, n - 1)) }}>Remove section</button> : null}</div>
+              </article>
+            )
+          })}
         </div>
 
         <div>

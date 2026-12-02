@@ -194,6 +194,8 @@ export function Mocks() {
           initial={editing === 'new' ? undefined : editing}
           defaultExamId={data.exams[0]?.id ?? ''}
           allExams={data.exams.map((e) => e.id)}
+          subjects={data.subjects}
+          questions={data.questions}
           onClose={() => setEditing(null)}
           onSave={async (paper) => {
             await upsertMock(paper)

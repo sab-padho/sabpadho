@@ -217,8 +217,10 @@ export function scoreSnapshot(
         secWrong += 1
       }
     })
-    const score = secCorrect * 2 - secWrong * 0.5
-    const max = section.questionIds.length * 2
+    const positiveMarks = section.marksPerQuestion ?? 2
+    const negativeMarks = section.negativeMarksPerQuestion ?? 0.5
+    const score = secCorrect * positiveMarks - secWrong * negativeMarks
+    const max = section.questionIds.length * positiveMarks
     const attempted = secCorrect + secWrong
     const accuracy = attempted ? Math.round((secCorrect / attempted) * 100) : 0
     return {
@@ -231,9 +233,8 @@ export function scoreSnapshot(
       accuracy,
     }
   })
-  const totalQuestions = paper.sections.reduce((sum, item) => sum + item.questionIds.length, 0)
-  const score = correct * 2 - wrong * 0.5
-  const maxScore = totalQuestions * 2
+  const score = sections.reduce((sum, section) => sum + section.score, 0)
+  const maxScore = sections.reduce((sum, section) => sum + section.max, 0)
   const attempted = correct + wrong
   const accuracy = attempted ? Math.round((correct / attempted) * 100) : 0
   return {

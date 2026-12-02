@@ -2717,7 +2717,13 @@ export function MockEditorModal({
           {sectionDetails.map((section, index) => {
             const candidates = questionBank.filter((question) => question.status === 'Published' && question.exams.includes(exam) && section.subjectIds.includes(question.subjectId))
             const requestedCount = requestedQuestionCount(section)
-            const chapterOptions = Array.from(new Map(candidates.map((question) => [question.chapterId, question.chapter])).entries())
+            // Show the curriculum chapters even when there are currently no eligible
+            // questions; the count below explains whether content or tags are missing.
+            const chapterOptions = Array.from(new Map(
+              subjects
+                .filter((subject) => section.subjectIds.includes(subject.id))
+                .flatMap((subject) => subject.chapters.map((chapter) => [chapter.id, chapter.title] as const)),
+            ).entries())
             return (
               <article key={section.id} className="space-y-3 rounded-lg border border-line bg-surface-2/50 p-3">
                 <div className="grid gap-3 sm:grid-cols-4">
@@ -2759,16 +2765,18 @@ export function MockEditorModal({
                     </div>
                     {chapterOptions.length ? <div className="grid gap-2 sm:grid-cols-2">
                       {chapterOptions.map(([chapterId, chapterName]) => {
-                        const available = candidates.filter((question) => question.chapterId === chapterId).length
+                        const matchingQuestions = candidates.filter((question) => question.chapterId === chapterId).length
+                        const totalQuestions = questionBank.filter((question) => question.chapterId === chapterId && section.subjectIds.includes(question.subjectId)).length
                         const quota = section.chapterQuestionCounts?.[chapterId] ?? 0
-                        return <label key={chapterId} className="flex items-center justify-between gap-3 rounded-md bg-surface-2 px-2.5 py-2 text-[12px]"><span className="min-w-0 truncate">{chapterName} <span className="text-muted">· {available} available</span></span><input aria-label={`Questions from ${chapterName}`} type="number" min={0} max={available} value={quota} className="field w-20" onChange={(event) => {
+                        const available = matchingQuestions
+                        return <label key={chapterId} className="flex items-center justify-between gap-3 rounded-md bg-surface-2 px-2.5 py-2 text-[12px]"><span className="min-w-0 truncate">{chapterName} <span className="text-muted">· {matchingQuestions} eligible / {totalQuestions} total</span></span><input aria-label={`Questions from ${chapterName}`} type="number" min={0} max={available} value={quota} className="field w-20" onChange={(event) => {
                           const amount = Math.max(0, Math.min(available, Number(event.target.value) || 0))
                           const chapterQuestionCounts = { ...section.chapterQuestionCounts, [chapterId]: amount }
                           const next = { ...section, chapterQuestionCounts }
                           updateSection(index, { chapterQuestionCounts, questionIds: randomQuestionIds(next, requestedQuestionCount(next)) })
                         }} /></label>
                       })}
-                    </div> : <p className="text-[12px] text-muted">No chapters with published questions under the selected subjects.</p>}
+                    </div> : <p className="text-[12px] text-muted">No chapters are attached to these subjects yet. Add chapters in the curriculum first.</p>}
                     {Object.values(section.chapterQuestionCounts ?? {}).some((amount) => amount > 0) ? <p className="mt-2 text-[11.5px] text-muted">Quota total: {requestedCount} questions</p> : null}
                   </div>
                 ) : null}

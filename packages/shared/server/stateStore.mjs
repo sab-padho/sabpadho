@@ -275,6 +275,140 @@ export async function mirrorPaymentGatewayConfig(rzp) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Learner accounts: projection into the Supabase tables
+// ---------------------------------------------------------------------------
+//
+// The portal's primary auth path is the `learner_*` RPCs (migration 006), which
+// write `learners`, `password_directory` and `learner_sessions` straight from
+// the browser. When those RPCs are missing or not executable by anon, the
+// portal falls back to /api/auth/*, whose state lives in platform_state
+// (`learner_auth`). The helpers below project that fallback into the same
+// tables, so the database holds the same account, password flag and active
+// session whichever path ran. They write to the tables directly rather than
+// through the RPCs on purpose: the fallback only runs because the RPCs are
+// unavailable. Best effort — a failure is logged once and never fails the
+// auth request. No-ops for the local file backend.
+
+async function rest(path, { method = 'GET', body, prefer } = {}) {
+  const headers = serverKeyHeaders({ Accept: 'application/json' })
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (prefer) headers.Prefer = prefer
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!response.ok) {
+    throw new Error(`${method} ${path.split('?')[0]} -> ${response.status} ${await response.text()}`)
+  }
+  const text = await response.text()
+  return text ? JSON.parse(text) : null
+}
+
+const eqFilter = (column, value) => `${column}=eq.${encodeURIComponent(value)}`
+
+async function upsertLearnerDirectory(learnerId, username, email, entry) {
+  await rest('password_directory?on_conflict=username', {
+    method: 'POST',
+    body: [
+      {
+        username,
+        learner_id: learnerId,
+        email,
+        password_hash: entry.passwordHash || null,
+        password_set: Boolean(entry.passwordSet && entry.passwordHash),
+        updated_at: new Date().toISOString(),
+      },
+    ],
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  })
+}
+
+/**
+ * Upserts the `learners` and `password_directory` rows for a platform-state
+ * directory entry and resolves the `learners.id` both rows share — an account
+ * first created by the RPC path keeps its original id. Only fields the portal
+ * owns are updated; `status` is admin-owned and therefore only set on insert.
+ */
+export async function mirrorLearnerAccount(entry) {
+  if (!isRemoteStore || !entry?.email) return entry?.id || null
+  const email = String(entry.email).trim().toLowerCase()
+  const username = String(entry.username || email.split('@')[0]).trim().toLowerCase()
+  const profile = {
+    name: entry.name || username,
+    preferred_exam: entry.preferredExam || 'SSC CGL',
+    plan: entry.plan || 'Free plan',
+    last_active_at: new Date().toISOString(),
+  }
+  try {
+    const existing = await rest(`learners?select=id&${eqFilter('email', email)}`)
+    let learnerId = entry.id || null
+    if (Array.isArray(existing) && existing.length > 0) {
+      learnerId = String(existing[0].id)
+      await rest(`learners?${eqFilter('id', learnerId)}`, {
+        method: 'PATCH',
+        body: profile,
+        prefer: 'return=minimal',
+      })
+    } else {
+      if (!learnerId) learnerId = `L-${Math.floor(1000 + Math.random() * 9000)}`
+      await rest('learners', {
+        method: 'POST',
+        body: [
+          { id: learnerId, username, email, auth_provider: 'google', status: 'Active', ...profile },
+        ],
+        prefer: 'return=minimal',
+      })
+    }
+    await upsertLearnerDirectory(learnerId, username, email, entry)
+    return learnerId
+  } catch (err) {
+    warn(`could not mirror learner account ${username}: ${err?.message || err}`)
+    return entry?.id || null
+  }
+}
+
+/** Upserts the account's single active `learner_sessions` row. */
+export async function mirrorLearnerSession(session, learnerId) {
+  if (!isRemoteStore || !session?.username || !learnerId) return
+  const username = String(session.username).trim().toLowerCase()
+  const now = new Date().toISOString()
+  try {
+    await rest('learner_sessions?on_conflict=username', {
+      method: 'POST',
+      body: [
+        {
+          username,
+          learner_id: learnerId,
+          device_id: session.deviceId || 'unknown-device',
+          device_label: session.deviceLabel || 'Browser',
+          session_token: session.sessionToken || '',
+          started_at: session.startedAt || now,
+          last_seen_at: session.lastSeenAt || session.startedAt || now,
+        },
+      ],
+      prefer: 'resolution=merge-duplicates,return=minimal',
+    })
+  } catch (err) {
+    warn(`could not mirror learner session ${username}: ${err?.message || err}`)
+  }
+}
+
+/** Removes the `learner_sessions` row when the portal signs the account out. */
+export async function forgetLearnerSession(username) {
+  if (!isRemoteStore || !username) return
+  const handle = String(username).trim().toLowerCase()
+  try {
+    await rest(`learner_sessions?${eqFilter('username', handle)}`, {
+      method: 'DELETE',
+      prefer: 'return=minimal',
+    })
+  } catch (err) {
+    warn(`could not remove learner session ${handle}: ${err?.message || err}`)
+  }
+}
+
 export function describeStore() {
   if (isRemoteStore) return `supabase:${STATE_TABLE}`
   return `file:${describeFileLocation()}${isServerlessRuntime ? ' (ephemeral)' : ''}`

@@ -66,6 +66,20 @@ Requires Node 20+.
 
 Catalogue content (exams, subjects, chapters, notes, questions, mock papers) is read from Supabase when `VITE_SUPABASE_URL` is set, and from the development platform API (`/api/platform/catalog`) otherwise. `apps/web/src/data` only defines types and empty builders; there is no seeded content.
 
+**Learner accounts** have two homes. The portal's primary path is the `learner_google_auth` /
+`learner_signin_username` / `learner_verify_session` RPCs (migration 006), which write the
+`learners`, `password_directory` and `learner_sessions` tables directly from the browser. When
+those RPCs answer with an error the portal falls back to `/api/auth/*`, which stores the same
+account in `platform_state` under the `learner_auth` key **and projects it into those same three
+tables** (`mirrorLearnerAccount` / `mirrorLearnerSession` / `forgetLearnerSession` in
+`packages/shared/server/stateStore.mjs`, best effort with the server key): a sign-up or sign-in
+upserts the `learners` and `password_directory` rows and the active `learner_sessions` row, a
+password change updates `password_directory.password_set`, and a sign-out deletes the session row.
+The admin console shows the **union**: rows from the `learners` table plus any `platform_state`
+account the table does not know about. If a fresh sign-up is missing from **Learners**, check which
+path ran (browser Network tab: is `/rpc/learner_google_auth` returning an error?) — the fallback
+path is a symptom of the RPCs being absent or not executable by `anon`, not of lost data.
+
 Learner progress, saved questions, revision dates and preferences are kept in `localStorage` under `sabpadho-*` keys and mirrored to Supabase tables when a learner is signed in; **Preferences → Clear local data** removes them (theme and language are kept).
 
 Bilingual content is stored per field (`{ en, hi }`). Option order is identical in both languages, so switching language cannot change which option is selected.

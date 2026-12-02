@@ -25,6 +25,7 @@ import {
   type CouponStatus,
   type Difficulty,
   type ExamRecord,
+  type Learner,
   type LearnerStatus,
   type MockTest,
   type Plan,
@@ -37,6 +38,42 @@ import type { StaffAccount } from './rbac'
 
 export function toLearnerChapterId(chapterId: string): string {
   return chapterId
+}
+
+/** Lower-cased account handle: the part of a username or email before `@`. */
+function learnerKey(username: string | undefined, email: string | undefined): string {
+  const source = String(username || email || '')
+    .trim()
+    .toLowerCase()
+  return source
+    .split('@')[0]
+    .replace(/[^a-z0-9._-]/g, '')
+    .replace(/^[._-]+|[._-]+$/g, '')
+}
+
+/**
+ * The Supabase `learners` table is the source of truth once it is configured,
+ * but accounts created through the platform API — the learner portal's
+ * `/api/auth/*` fallback and this console's own "create learner" — live in
+ * `platform_state` and only arrive through `/api/admin/state`. Appending those
+ * accounts instead of letting the table replace the list keeps both kinds
+ * visible; otherwise a portal sign-up shows up nowhere while `learners` is empty.
+ */
+export function mergeStateOnlyLearners(dbLearners: Learner[], stateLearners: Learner[]): Learner[] {
+  const seen = new Set<string>()
+  for (const learner of dbLearners) {
+    const key = learnerKey(learner.username, learner.email)
+    if (key) seen.add(key)
+  }
+  const extra = stateLearners.filter((learner) => {
+    const key = learnerKey(learner.username, learner.email)
+    if (!key) return true
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  if (extra.length === 0) return dbLearners
+  return [...dbLearners, ...extra].sort((a, b) => String(b.joined).localeCompare(String(a.joined)))
 }
 
 export type NewQuestionInput = {
@@ -571,7 +608,7 @@ export function AdminProvider({
         }
 
         if (learnersRes.data) {
-          nextData.learners = learnersRes.data.map((l) => ({
+          const tableLearners = learnersRes.data.map((l) => ({
             id: String(l.id),
             username: l.username
               ? String(l.username)
@@ -590,6 +627,9 @@ export function AdminProvider({
             streak: Number(l.streak ?? 0),
             saved: Number(l.saved ?? 0),
           }))
+          // `nextData.learners` still holds the /api/admin/state list here; keep the
+          // accounts that exist only in platform_state instead of dropping them.
+          nextData.learners = mergeStateOnlyLearners(tableLearners, nextData.learners)
         }
 
         if (plansRes.data) {

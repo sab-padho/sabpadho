@@ -198,9 +198,13 @@ export function Mocks() {
           questions={data.questions}
           onClose={() => setEditing(null)}
           onSave={async (paper) => {
-            await upsertMock(paper)
-            setEditing(null)
-            notify(`Saved mock paper "${paper.title}"`)
+            try {
+              await upsertMock(paper)
+              setEditing(null)
+              notify(`Saved mock paper "${paper.title}"`)
+            } catch (error) {
+              notify(`Mock paper was not saved: ${error instanceof Error ? error.message : 'database sync failed'}`)
+            }
           }}
         />
       ) : null}

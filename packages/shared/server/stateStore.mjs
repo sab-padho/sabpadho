@@ -310,6 +310,68 @@ export async function syncExamsToTable(exams) {
   return { synced: true, count: rows.length }
 }
 
+/**
+ * Mirrors the complete admin mock catalog into public.mock_tests. Question IDs
+ * stay with their section in the JSONB `sections` column, for example
+ * `{ id, subjectIds, questionIds, minutes, marksPerQuestion }`.
+ */
+export async function syncMocksToTable(mocks) {
+  if (!isRemoteStore) return { synced: false, count: Array.isArray(mocks) ? mocks.length : 0 }
+  const list = Array.isArray(mocks) ? mocks : []
+  const rows = list.map((mock) => {
+    const sections = Array.isArray(mock.sectionDetails) ? mock.sectionDetails : []
+    const questions = sections.length
+      ? sections.reduce(
+          (sum, section) => sum + (Array.isArray(section.questionIds) ? section.questionIds.length : 0),
+          0,
+        )
+      : Number(mock.questions ?? 0)
+    const marks = sections.length
+      ? sections.reduce((sum, section) => {
+          const count = Array.isArray(section.questionIds) ? section.questionIds.length : 0
+          return sum + count * Number(section.marksPerQuestion ?? 2)
+        }, 0)
+      : Number(mock.totalMarks ?? 0)
+    return {
+      id: String(mock.id),
+      title: String(mock.title || mock.id),
+      exam: String(mock.exam || ''),
+      kind: ['Full length', 'Sectional', 'Mini'].includes(mock.kind) ? mock.kind : 'Full length',
+      learner_status: ['available', 'scheduled', 'completed'].includes(mock.learnerStatus)
+        ? mock.learnerStatus
+        : 'available',
+      status: ['Published', 'Draft', 'Archived'].includes(mock.status) ? mock.status : 'Published',
+      duration_minutes: Number(mock.minutes ?? 60),
+      total_questions: questions,
+      total_marks: Math.round(marks),
+      sections,
+      description_en: String(mock.descriptionEn || ''),
+      description_hi: String(mock.descriptionHi || ''),
+      opens_on: mock.opensOn || null,
+      attempts: Number(mock.attempts ?? 0),
+      avg_score: Number(mock.avgScore ?? 0),
+      updated_at: mock.updated || new Date().toISOString(),
+    }
+  })
+
+  if (rows.length) {
+    await rest('mock_tests?on_conflict=id', {
+      method: 'POST',
+      body: rows,
+      prefer: 'resolution=merge-duplicates,return=minimal',
+    })
+  }
+
+  // The request contains the full catalog, so remove rows explicitly deleted in admin.
+  const existing = await rest('mock_tests?select=id')
+  const wanted = new Set(rows.map((row) => row.id))
+  const removed = (Array.isArray(existing) ? existing : [])
+    .map((row) => String(row.id))
+    .filter((id) => !wanted.has(id))
+  await Promise.all(removed.map((id) => rest(`mock_tests?${eqFilter('id', id)}`, { method: 'DELETE' })))
+  return { synced: true, count: rows.length }
+}
+
 // ---------------------------------------------------------------------------
 // Learner accounts: projection into the Supabase tables
 // ---------------------------------------------------------------------------

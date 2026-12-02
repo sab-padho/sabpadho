@@ -1243,9 +1243,13 @@ export function ExamsCurriculumPage() {
           questions={data.questions}
           onClose={() => setMockModal(null)}
           onSave={async (paper) => {
-            await upsertMock(paper)
-            setMockModal(null)
-            notify(`Saved mock paper "${paper.title}"`)
+            try {
+              await upsertMock(paper)
+              setMockModal(null)
+              notify(`Saved mock paper "${paper.title}"`)
+            } catch (error) {
+              notify(`Mock paper was not saved: ${error instanceof Error ? error.message : 'database sync failed'}`)
+            }
           }}
         />
       ) : null}

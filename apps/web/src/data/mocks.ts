@@ -10,6 +10,13 @@ export type MockSection = {
   subjectIds: SubjectId[]
   questionIds: string[]
   patternQuestions?: number
+  /** Per-section configured limits, used by admin-created mock papers. */
+  minutes?: number
+  marksPerQuestion?: number
+  negativeMarksPerQuestion?: number
+  selectionMode?: 'random' | 'manual'
+  /** Per-chapter quotas for random selection; keys are chapter IDs. */
+  chapterQuestionCounts?: Record<string, number>
 }
 
 export type MockPaper = {

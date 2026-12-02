@@ -106,7 +106,7 @@ app imports `apps/web` sources.
 | --- | --- |
 | `VITE_SUPABASE_URL` | Supabase project URL (browser) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable/anon key (browser) |
-| `SUPABASE_SECRET_KEY` | **server only** — `sb_secret_…` key that lets `/api` read and write `platform_state` |
+| `SUPABASE_SECRET_KEY` | **server only** — `sb_secret_…` key that lets `/api` read and write `platform_state`. **Required on both projects**: the learner portal's `/api/auth/*` (Google sign-up, username sign-in, session check, passwords) stores learner accounts through it, exactly as the admin console does |
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** — legacy `service_role` JWT, accepted as an alternative |
 | `VITE_SITE_URL` | canonical URL for SEO tags |
 | `VITE_GOOGLE_CLIENT_ID` | Google sign-in (optional) |
@@ -147,8 +147,13 @@ affected tokens. A token lives for 7 days.
 **API.** `/api/*` is served by the function built from `packages/shared/server` — the same
 handlers Vite mounts in development. State lives in `platform_state` when `SUPABASE_URL` and
 `SUPABASE_SECRET_KEY` (or a legacy `SUPABASE_SERVICE_ROLE_KEY`) are set, and in `.cache/`
-locally. On a deployment without a server key the function falls back to the ephemeral filesystem, which loses data on every
-cold start; `/api/health` reports this explicitly:
+locally. (`SUPABASE_URL` falls back to `VITE_SUPABASE_URL`, so on Vercel the secret key is the
+one variable that must be added by hand.) On a deployment without a server key the function falls
+back to a folder under the OS temp directory (`/tmp/sabpadho-cache` on Vercel), which lives only
+as long as one warm instance: sign-up answers `ok`, then the next request can land on an instance
+that has no record of the session and `/api/auth/verify-session` reports it invalid, so the learner
+is signed out a moment after signing up. The function log says so on the first request of every
+cold start (`[sabpadho-api] state is NOT persistent — …`), and `/api/health` reports it explicitly:
 
 ```bash
 curl -s https://admin.example.com/api/health

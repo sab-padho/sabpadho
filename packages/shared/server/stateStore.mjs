@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -13,14 +14,47 @@ import { fileURLToPath } from 'node:url'
  *    table (see database/migrations/..._011_platform_state_store.sql) as one
  *    JSON document per key. This is what makes the API work on serverless hosts
  *    such as Vercel, where the filesystem is read-only and per-invocation.
- *  - `file` — the local development fallback, writing to `.cache/` in the repo.
+ *  - `file` — the fallback when no server key is configured. In a checkout it
+ *    writes to `.cache/` in the repo; in a serverless bundle (no repo around
+ *    the module) it writes to a folder under the OS temp directory, the only
+ *    writable location, which lives as long as one warm instance.
  *
  * The server key never reaches the browser: it is only read from non-`VITE_`
  * environment variables on the server.
  */
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const CACHE_DIR = path.join(REPO_ROOT, '.cache')
+/** True when the process runs on a serverless host with an ephemeral filesystem. */
+export const isServerlessRuntime = Boolean(
+  process.env.VERCEL ||
+    process.env.VERCEL_ENV ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.env.NETLIFY,
+)
+
+/**
+ * Repository root when this module runs from a checkout, `null` otherwise.
+ *
+ * Serverless builds copy this file next to the handler (Vercel:
+ * `/var/task/api.func/`), so walking up three levels lands on `/` rather than
+ * on a repository — and `/.cache` is not a directory a function can create.
+ */
+const REPO_ROOT = (() => {
+  const candidate = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+  try {
+    return fs.existsSync(path.join(candidate, 'package.json')) ? candidate : null
+  } catch {
+    return null
+  }
+})()
+
+const EPHEMERAL_CACHE_DIR = path.join(os.tmpdir(), 'sabpadho-cache')
+const CACHE_DIR =
+  REPO_ROOT && !isServerlessRuntime ? path.join(REPO_ROOT, '.cache') : EPHEMERAL_CACHE_DIR
+
+/** Human-readable location of the file backend: relative to the repo, or absolute. */
+function describeFileLocation() {
+  return REPO_ROOT ? path.relative(REPO_ROOT, CACHE_DIR) : CACHE_DIR
+}
 
 function readEnv(...names) {
   for (const name of names) {
@@ -42,14 +76,6 @@ export const storeBackend = SUPABASE_URL && SUPABASE_SERVICE_KEY ? 'supabase' : 
 const SERVER_KEY_IS_JWT = SUPABASE_SERVICE_KEY.split('.').length === 3
 export const isRemoteStore = storeBackend === 'supabase'
 
-/** True when the process runs on a serverless host with an ephemeral filesystem. */
-export const isServerlessRuntime = Boolean(
-  process.env.VERCEL ||
-    process.env.VERCEL_ENV ||
-    process.env.AWS_LAMBDA_FUNCTION_NAME ||
-    process.env.NETLIFY,
-)
-
 /** Verifies the remote store answers; used by /api/health. */
 export async function probeStore() {
   if (!isRemoteStore) {
@@ -58,8 +84,8 @@ export async function probeStore() {
       persistent: !isServerlessRuntime,
       ok: !isServerlessRuntime,
       detail: isServerlessRuntime
-        ? 'no server key: set SUPABASE_SECRET_KEY (sb_secret_…) or SUPABASE_SERVICE_ROLE_KEY, otherwise state is written to the ephemeral function filesystem'
-        : 'local .cache files',
+        ? `no server key: set SUPABASE_SECRET_KEY (sb_secret_…) or SUPABASE_SERVICE_ROLE_KEY; until then state is written to the ephemeral filesystem (${CACHE_DIR}) and lost on every cold start`
+        : `local ${describeFileLocation()} files`,
     }
   }
   try {
@@ -250,7 +276,26 @@ export async function mirrorPaymentGatewayConfig(rzp) {
 }
 
 export function describeStore() {
-  return isRemoteStore
-    ? `supabase:${STATE_TABLE}`
-    : `file:${path.relative(REPO_ROOT, CACHE_DIR)}`
+  if (isRemoteStore) return `supabase:${STATE_TABLE}`
+  return `file:${describeFileLocation()}${isServerlessRuntime ? ' (ephemeral)' : ''}`
+}
+
+/**
+ * Operator-facing explanation for a deployment that cannot keep state, or ''
+ * when the store is durable. Logged once per cold start by the API handler so
+ * the function log says what to configure, not only where a write failed.
+ *
+ * This is the misconfiguration behind "sign-up answers ok, then the session is
+ * reported invalid a second later": the account was written to a temp folder
+ * on one instance and the next request landed on another.
+ */
+export function storeNotice() {
+  if (isRemoteStore || !isServerlessRuntime) return ''
+  return (
+    'state is NOT persistent — SUPABASE_SECRET_KEY (sb_secret_…) or SUPABASE_SERVICE_ROLE_KEY ' +
+    'is not set in this deployment. Sign-up and sign-in will answer ok, but accounts and sessions ' +
+    `are kept in ${CACHE_DIR}, which disappears on the next cold start, so a later request on ` +
+    'another instance finds no session and reports it invalid. Add the key under Vercel → ' +
+    'Project → Settings → Environment Variables (Production and Preview) and redeploy.'
+  )
 }

@@ -6,6 +6,7 @@ import {
   isServerlessRuntime,
   mirrorPaymentGatewayConfig,
   syncExamsToTable,
+  syncMocksToTable,
 } from './stateStore.mjs'
 
 const STAFF_DOMAIN = 'sabpadho.com'
@@ -1789,16 +1790,18 @@ export function createPlatformMiddleware() {
         }
 
         if (Array.isArray(body.value)) {
-          if (section === 'exams') {
+          if (section === 'exams' || section === 'mocks') {
             try {
-              const result = await syncExamsToTable(body.value)
+              const result = section === 'exams'
+                ? await syncExamsToTable(body.value)
+                : await syncMocksToTable(body.value)
               if (isServerlessRuntime && !result.synced) {
-                return sendJson(res, 503, { error: 'Exam database sync is not configured on this server.' })
+                return sendJson(res, 503, { error: `${section === 'exams' ? 'Exam' : 'Mock'} database sync is not configured on this server.` })
               }
             } catch (err) {
-              console.error('[sabpadho-admin] could not sync exams table:', err?.message || err)
+              console.error(`[sabpadho-admin] could not sync ${section} table:`, err?.message || err)
               return sendJson(res, 502, {
-                error: `Could not save exams to the database: ${String(err?.message || err)}`,
+                error: `Could not save ${section} to the database: ${String(err?.message || err)}`,
               })
             }
           }

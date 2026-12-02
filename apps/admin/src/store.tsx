@@ -420,7 +420,7 @@ export function AdminProvider({
         setSource('local')
         // Exam tracks must exist in the live catalog table; surface that failure to the editor.
         // Preserve the prior best-effort behavior for unrelated legacy sync calls.
-        if (section === 'exams') throw error
+        if (section === 'exams' || section === 'mocks') throw error
       } finally {
         setSyncing(false)
       }

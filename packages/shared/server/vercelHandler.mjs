@@ -1,6 +1,6 @@
 import { createPlatformMiddleware, SUPER_ADMIN_USERNAME } from './platformApiPlugin.mjs'
 import { createAuthMiddleware } from './authDirectoryPlugin.mjs'
-import { describeStore, probeStore, isRemoteStore, isServerlessRuntime } from './stateStore.mjs'
+import { describeStore, probeStore, isRemoteStore, isServerlessRuntime, storeNotice } from './stateStore.mjs'
 
 /**
  * Single entry point for the `/api/*` surface on serverless hosts.
@@ -78,6 +78,8 @@ export default async function handler(req, res) {
   if (!announced) {
     announced = true
     console.log(`[sabpadho-api] state store: ${describeStore()}`)
+    const notice = storeNotice()
+    if (notice) console.error(`[sabpadho-api] ${notice}`)
   }
 
   req.url = resolveUrl(req)

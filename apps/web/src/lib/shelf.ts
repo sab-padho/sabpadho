@@ -174,7 +174,12 @@ export function useExtraRevision() {
       .eq('status', 'due')
       .then(({ data, error }) => {
         if (!active || error || !Array.isArray(data)) return
-        setExtraIds(data.map((row) => row.question_id))
+        // Merge instead of replacing: a sprint can finish while this initial read
+        // is in flight, and replacing with its stale result would erase new misses.
+        setExtraIds((current) => Array.from(new Set([
+          ...current,
+          ...data.map((row) => String(row.question_id)),
+        ])))
       })
     return () => {
       active = false

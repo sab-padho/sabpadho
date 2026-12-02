@@ -15,6 +15,8 @@ export type MockSection = {
   marksPerQuestion?: number
   negativeMarksPerQuestion?: number
   selectionMode?: 'random' | 'manual'
+  /** Per-chapter quotas for random selection; keys are chapter IDs. */
+  chapterQuestionCounts?: Record<string, number>
 }
 
 export type MockPaper = {

@@ -375,13 +375,17 @@ export function AdminProvider({
             auditTarget,
           }),
         })
-        if (res.ok) {
-          const json = await res.json()
-          setLastSyncedAt(json.updatedAt || new Date().toISOString())
-          setSource(isSupabaseConfigured ? 'supabase' : 'api')
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          throw new Error(String(json.error || `Admin data sync failed (${res.status}).`))
         }
-      } catch {
+        setLastSyncedAt(json.updatedAt || new Date().toISOString())
+        setSource(isSupabaseConfigured ? 'supabase' : 'api')
+      } catch (error) {
         setSource('local')
+        // Exam tracks must exist in the live catalog table; surface that failure to the editor.
+        // Preserve the prior best-effort behavior for unrelated legacy sync calls.
+        if (section === 'exams') throw error
       } finally {
         setSyncing(false)
       }
@@ -466,7 +470,10 @@ export function AdminProvider({
           supabase.from('daily_metrics').select('*').order('metric_date', { ascending: true }).limit(30),
         ])
 
-        if (examsRes.data) {
+        // If the queryable exam table is still empty, retain exam records from the
+        // server catalog so older tracks can be reopened and saved through the
+        // service-key sync path instead of disappearing from the admin editor.
+        if (examsRes.data && (examsRes.data.length > 0 || nextData.exams.length === 0)) {
           nextData.exams = examsRes.data.map((r) => ({
             id: String(r.id),
             label: String(r.label),
@@ -756,26 +763,6 @@ export function AdminProvider({
         isNew ? 'Created exam track' : 'Updated exam blueprint',
         `${updatedExam.label} (${updatedExam.id})`,
       )
-      if (isSupabaseConfigured && supabase) {
-        void supabase.from('exams').upsert({
-          id: updatedExam.id,
-          label: updatedExam.label,
-          short_label: updatedExam.shortLabel,
-          tagline_en: updatedExam.tagline,
-          tagline_hi: updatedExam.taglineHi,
-          target_display: updatedExam.targetDisplay,
-          target_date: updatedExam.targetDate,
-          days_to_exam: updatedExam.daysToExam,
-          subjects: updatedExam.subjects,
-          questions_count: updatedExam.questionsCount,
-          duration_minutes: updatedExam.durationMinutes,
-          sections_count: updatedExam.sectionsCount,
-          positive_marks: updatedExam.positiveMarks,
-          negative_marks: updatedExam.negativeMarks,
-          status: updatedExam.status,
-          updated_at: updatedExam.updated,
-        })
-      }
     },
     [pushSectionToBackend],
   )

@@ -276,6 +276,41 @@ export async function mirrorPaymentGatewayConfig(rzp) {
 }
 
 // ---------------------------------------------------------------------------
+// Exam catalog: admin-created tracks are mirrored into the queryable catalog table.
+// The admin browser uses a custom session and may not have a Supabase Auth JWT, so
+// use the server-only key instead of relying on a best-effort browser upsert.
+export async function syncExamsToTable(exams) {
+  if (!isRemoteStore) return { synced: false, count: Array.isArray(exams) ? exams.length : 0 }
+  const list = Array.isArray(exams) ? exams : []
+  if (!list.length) return { synced: true, count: 0 }
+  const rows = list.map((exam, index) => ({
+    id: String(exam.id),
+    label: String(exam.label || exam.id),
+    short_label: String(exam.shortLabel || exam.label || exam.id),
+    tagline_en: String(exam.tagline || ''),
+    tagline_hi: String(exam.taglineHi || ''),
+    target_display: String(exam.targetDisplay || ''),
+    target_date: String(exam.targetDate || ''),
+    days_to_exam: Number(exam.daysToExam ?? 90),
+    subjects: Array.isArray(exam.subjects) ? exam.subjects.map(String) : [],
+    questions_count: Number(exam.questionsCount ?? 100),
+    duration_minutes: Number(exam.durationMinutes ?? 60),
+    sections_count: Number(exam.sectionsCount ?? 4),
+    positive_marks: Number(exam.positiveMarks ?? 2),
+    negative_marks: Number(exam.negativeMarks ?? 0.5),
+    status: ['Published', 'Draft', 'Archived'].includes(exam.status) ? exam.status : 'Published',
+    sort_order: index,
+    updated_at: exam.updated || new Date().toISOString(),
+  }))
+  await rest('exams?on_conflict=id', {
+    method: 'POST',
+    body: rows,
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  })
+  return { synced: true, count: rows.length }
+}
+
+// ---------------------------------------------------------------------------
 // Learner accounts: projection into the Supabase tables
 // ---------------------------------------------------------------------------
 //

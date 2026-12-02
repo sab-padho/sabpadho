@@ -5,6 +5,7 @@ import {
   isRemoteStore,
   isServerlessRuntime,
   mirrorPaymentGatewayConfig,
+  syncExamsToTable,
 } from './stateStore.mjs'
 
 const STAFF_DOMAIN = 'sabpadho.com'
@@ -1788,6 +1789,19 @@ export function createPlatformMiddleware() {
         }
 
         if (Array.isArray(body.value)) {
+          if (section === 'exams') {
+            try {
+              const result = await syncExamsToTable(body.value)
+              if (isServerlessRuntime && !result.synced) {
+                return sendJson(res, 503, { error: 'Exam database sync is not configured on this server.' })
+              }
+            } catch (err) {
+              console.error('[sabpadho-admin] could not sync exams table:', err?.message || err)
+              return sendJson(res, 502, {
+                error: `Could not save exams to the database: ${String(err?.message || err)}`,
+              })
+            }
+          }
           state.catalog[section] = body.value
           state.catalogHydrated = true
           state.updatedAt = new Date().toISOString()

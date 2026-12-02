@@ -1,5 +1,10 @@
 import crypto from 'node:crypto'
-import { learnerAuthStore } from './stateStore.mjs'
+import {
+  learnerAuthStore,
+  mirrorLearnerAccount,
+  mirrorLearnerSession,
+  forgetLearnerSession,
+} from './stateStore.mjs'
 
 function hashPassword(plain) {
   const salt = crypto.randomBytes(16).toString('hex')
@@ -224,6 +229,10 @@ export function createAuthMiddleware() {
           lastSeenAt: nowIso,
         }
         await saveState(state)
+        // Project the account and its new session into learners / password_directory /
+        // learner_sessions so the database reflects this sign-up like an RPC sign-up.
+        const learnerId = await mirrorLearnerAccount(entry)
+        await mirrorLearnerSession(state.sessions[username], learnerId)
 
         return sendJson(res, 200, {
           outcome: 'ok',
@@ -303,6 +312,8 @@ export function createAuthMiddleware() {
           lastSeenAt: nowIso,
         }
         await saveState(state)
+        const learnerId = await mirrorLearnerAccount(entry)
+        await mirrorLearnerSession(state.sessions[username], learnerId)
 
         return sendJson(res, 200, {
           outcome: 'ok',
@@ -337,6 +348,7 @@ export function createAuthMiddleware() {
         entry.passwordSet = true
         entry.updatedAt = new Date().toISOString()
         await saveState(state)
+        await mirrorLearnerAccount(entry)
 
         return sendJson(res, 200, { ok: true })
       }
@@ -378,6 +390,7 @@ export function createAuthMiddleware() {
         if (active && (!sessionToken || active.sessionToken === sessionToken)) {
           delete state.sessions[username]
           await saveState(state)
+          await forgetLearnerSession(username)
         }
         return sendJson(res, 200, { ok: true })
       }
@@ -392,6 +405,7 @@ export function createAuthMiddleware() {
           entry.preferredExam = preferredExam
           entry.updatedAt = new Date().toISOString()
           await saveState(state)
+          await mirrorLearnerAccount(entry)
         }
         return sendJson(res, 200, { ok: true })
       }

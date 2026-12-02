@@ -76,6 +76,41 @@ export function mergeStateOnlyLearners(dbLearners: Learner[], stateLearners: Lea
   return [...dbLearners, ...extra].sort((a, b) => String(b.joined).localeCompare(String(a.joined)))
 }
 
+/**
+ * PostgREST applies a per-request row cap even when `.limit(50000)` is requested.
+ * Page the question catalog so older chapters are not silently missing from the
+ * admin mock builder's in-memory candidate list.
+ */
+async function fetchAllQuestionRows() {
+  if (!supabase) return { data: null, error: null, count: null }
+  const pageSize = 1000
+  const maxRows = 100_000
+  const first = await supabase
+    .from('questions')
+    .select('*', { count: 'exact' })
+    .order('updated_at', { ascending: false })
+    .range(0, pageSize - 1)
+  if (first.error) return first
+  const rows = [...(first.data ?? [])]
+  const total = Math.min(first.count ?? rows.length, maxRows)
+  const pageCount = Math.ceil(total / pageSize)
+  if (pageCount <= 1) return { ...first, data: rows }
+  const pages = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) => {
+      const from = (index + 1) * pageSize
+      return supabase!
+        .from('questions')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .range(from, Math.min(from + pageSize - 1, total - 1))
+    }),
+  )
+  const failed = pages.find((page) => page.error)
+  if (failed) return { data: null, error: failed.error, count: first.count }
+  for (const page of pages) rows.push(...(page.data ?? []))
+  return { ...first, data: rows }
+}
+
 export type NewQuestionInput = {
   id?: string
   subjectId: string
@@ -459,7 +494,7 @@ export function AdminProvider({
           supabase.from('subjects').select('*').order('sort_order', { ascending: true }),
           supabase.from('chapters').select('*').order('sort_order', { ascending: true }),
           supabase.from('chapter_notes').select('*').order('updated_at', { ascending: false }),
-          supabase.from('questions').select('*', { count: 'exact' }).order('updated_at', { ascending: false }).limit(50000),
+          fetchAllQuestionRows(),
           supabase.from('questions').select('id', { count: 'exact', head: true }).eq('status', 'Published'),
           supabase.from('mock_tests').select('*').order('updated_at', { ascending: false }),
           supabase.from('learners').select('*').order('joined_at', { ascending: false }),

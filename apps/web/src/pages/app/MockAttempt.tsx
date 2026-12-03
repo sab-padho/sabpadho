@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Button, ButtonLink, Dialog } from '../../components/ui'
 import { LangToggle, ThemeToggle } from '../../components/brand'
+import { PageLoadingScreen, TopProgressBar } from '../../components/PageLoadingBar'
 import type { MockPaper } from '../../data/mocks'
 import type { Difficulty, Question } from '../../data/question-types'
 import type { SubjectId } from '../../data/subjects'
@@ -349,15 +350,12 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
 
   if (catalogLoading || fetchingMissing) {
     return (
-      <div className="card mx-auto max-w-md p-6 text-center">
-        <Loader2 size={22} className="mx-auto animate-spin text-brand" />
-        <p className="mt-3 text-[15px] font-medium">
-          {lang === 'hi' ? 'प्रश्न लोड हो रहे हैं…' : 'Loading test questions…'}
-        </p>
-        <ButtonLink to="/app/mocks" variant="ghost" size="sm" className="mt-4">
-          {copy.attempt.backToMocks}
-        </ButtonLink>
-      </div>
+      <>
+        <TopProgressBar active={true} />
+        <PageLoadingScreen
+          label={lang === 'hi' ? 'प्रश्न लोड हो रहे हैं…' : 'Loading test questions…'}
+        />
+      </>
     )
   }
 

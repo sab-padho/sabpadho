@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ArrowRight, Download, Menu, X } from 'lucide-react'
 import { Logo, LangToggle, ThemeToggle } from './brand'
+import { PageLoadingScreen, TopProgressBar } from './PageLoadingBar'
 import { useCopy } from '../lib/ui-copy'
 import { useAuth } from '../lib/auth'
+import { useCatalog } from '../lib/catalog'
 import { useLang } from '../lib/lang'
 import { usePwaInstall } from '../lib/pwa'
 import { ButtonLink } from './ui'
@@ -12,6 +14,7 @@ import { cn } from '../lib/utils'
 export function MarketingLayout() {
   const copy = useCopy()
   const { email, preferredExam } = useAuth()
+  const { loading: catalogLoading } = useCatalog()
   const { lang } = useLang()
   const navLinks = [
     { to: '/subjects', label: copy.marketing.subjects },
@@ -34,6 +37,7 @@ export function MarketingLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas">
+      <TopProgressBar active={catalogLoading} routeKey={pathname} />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
@@ -141,9 +145,13 @@ export function MarketingLayout() {
       </header>
 
       <main id="main-content" className="flex-1">
-        <div key={pathname} className="animate-page-enter">
-          <Outlet />
-        </div>
+        {catalogLoading ? (
+          <PageLoadingScreen />
+        ) : (
+          <div key={pathname} className="animate-page-enter">
+            <Outlet />
+          </div>
+        )}
       </main>
 
       <Footer />

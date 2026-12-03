@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { AttemptSnapshot, MockPaper } from '../data/mocks'
 import type { Question } from '../data/question-types'
 import {
@@ -306,14 +306,30 @@ function formatShortDate(iso: string): string {
   }
 }
 
-export function useLearnerActivity() {
+type RawDbSprintRow = {
+  id: string
+  chapter_id: string
+  total_count: number
+  correct_count: number
+  duration_seconds: number
+  created_at: string
+}
+
+export type LearnerActivityValue = ReturnType<typeof useComputeLearnerActivity>
+
+export const LearnerActivityContext = createContext<LearnerActivityValue | null>(null)
+
+export function useComputeLearnerActivity() {
   const { user } = useAuth()
-  const { mockPapers, questionById, subjectById, allChapters } = useCatalog()
+  const { mockPapers, questionById, subjectById, allChapters, loading: catalogLoading } = useCatalog()
   const learnerId = user?.id || user?.username || 'guest'
   const owner = learnerEmailFor(user)
+  const hasRemote = Boolean(isSupabaseConfigured && supabase && owner)
   const [tick, setTick] = useState(0)
-  const [dbSprints, setDbSprints] = useState<PracticeSprintRecord[] | null>(null)
+  const [rawDbSprints, setRawDbSprints] = useState<RawDbSprintRow[] | null>(null)
   const [dbMocks, setDbMocks] = useState<AttemptSnapshot[] | null>(null)
+  const [remoteLoading, setRemoteLoading] = useState<boolean>(hasRemote)
+  const loadedOwnerRef = useRef<string | null>(null)
 
   const reload = useCallback(() => setTick((v) => v + 1), [])
 
@@ -328,11 +344,17 @@ export function useLearnerActivity() {
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase || !owner) {
-      setDbSprints(null)
+      loadedOwnerRef.current = null
+      setRawDbSprints(null)
       setDbMocks(null)
+      setRemoteLoading(false)
       return
     }
     let active = true
+    const isInitialForOwner = loadedOwnerRef.current !== owner
+    if (isInitialForOwner) {
+      setRemoteLoading(true)
+    }
     Promise.all([
       supabase
         .from('practice_attempts')
@@ -346,57 +368,76 @@ export function useLearnerActivity() {
         .eq('learner_email', owner)
         .order('submitted_at', { ascending: false })
         .limit(50),
-    ]).then(([sprintRes, mockRes]) => {
-      if (!active) return
-      if (!sprintRes.error && Array.isArray(sprintRes.data)) {
-        setDbSprints(
-          sprintRes.data.map((row) => {
-            const chapter = allChapters.find((c) => c.id === row.chapter_id)
-            const subjectId = chapter?.subjectId || ''
-            const subject = subjectById[subjectId]
-            const totalCount = Number(row.total_count ?? 0)
-            const correctCount = Number(row.correct_count ?? 0)
-            return {
+    ])
+      .then(([sprintRes, mockRes]) => {
+        if (!active) return
+        if (!sprintRes.error && Array.isArray(sprintRes.data)) {
+          setRawDbSprints(
+            sprintRes.data.map((row) => ({
               id: String(row.id),
-              learnerId: owner,
-              subjectId,
-              subjectShort: subject?.short || subjectId,
-              chapterId: row.chapter_id,
-              chapterSlug: chapter?.slug || row.chapter_id,
-              chapterTitle: chapter?.title.en || row.chapter_id,
-              totalQuestions: totalCount,
-              correctCount,
-              accuracy:
-                totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0,
-              durationMinutes: Math.max(
-                1,
-                Math.round(Number(row.duration_seconds ?? 0) / 60),
-              ),
-              durationSeconds: Math.max(1, Number(row.duration_seconds ?? 0) || 60),
-              createdAt: String(row.created_at),
-            }
-          }),
-        )
-      }
-      if (!mockRes.error && Array.isArray(mockRes.data)) {
-        setDbMocks(
-          mockRes.data.map((row) => ({
-            paperId: String(row.paper_id),
-            answers: (row.answers as Record<string, number>) ?? {},
-            marked: Array.isArray(row.marked) ? (row.marked as string[]) : [],
-            timeUsedSeconds: Number(row.time_used_seconds ?? 0),
-            // mock_attempts.submitted_at is a bigint epoch in the schema.
-            submittedAt: new Date(
-              Number(row.submitted_at) || Date.parse(String(row.submitted_at)) || Date.now(),
-            ).toISOString(),
-          })),
-        )
-      }
-    })
+              chapter_id: String(row.chapter_id ?? ''),
+              total_count: Number(row.total_count ?? 0),
+              correct_count: Number(row.correct_count ?? 0),
+              duration_seconds: Number(row.duration_seconds ?? 0),
+              created_at: String(row.created_at ?? ''),
+            })),
+          )
+        }
+        if (!mockRes.error && Array.isArray(mockRes.data)) {
+          setDbMocks(
+            mockRes.data.map((row) => ({
+              paperId: String(row.paper_id),
+              answers: (row.answers as Record<string, number>) ?? {},
+              marked: Array.isArray(row.marked) ? (row.marked as string[]) : [],
+              timeUsedSeconds: Number(row.time_used_seconds ?? 0),
+              // mock_attempts.submitted_at is a bigint epoch in the schema.
+              submittedAt: new Date(
+                Number(row.submitted_at) || Date.parse(String(row.submitted_at)) || Date.now(),
+              ).toISOString(),
+            })),
+          )
+        }
+      })
+      .catch(() => {
+        /* ignore network errors and fall back to local activity */
+      })
+      .finally(() => {
+        if (!active) return
+        loadedOwnerRef.current = owner
+        setRemoteLoading(false)
+      })
     return () => {
       active = false
     }
-  }, [owner, allChapters, subjectById, tick])
+  }, [owner, tick])
+
+  const dbSprints = useMemo<PracticeSprintRecord[] | null>(() => {
+    if (!rawDbSprints || !owner) return null
+    return rawDbSprints.map((row) => {
+      const chapter = allChapters.find((c) => c.id === row.chapter_id)
+      const subjectId = chapter?.subjectId || ''
+      const subject = subjectById[subjectId]
+      const totalCount = row.total_count
+      const correctCount = row.correct_count
+      return {
+        id: row.id,
+        learnerId: owner,
+        subjectId,
+        subjectShort: subject?.short || subjectId,
+        chapterId: row.chapter_id,
+        chapterSlug: chapter?.slug || row.chapter_id,
+        chapterTitle: chapter?.title.en || row.chapter_id,
+        totalQuestions: totalCount,
+        correctCount,
+        accuracy: totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0,
+        durationMinutes: Math.max(1, Math.round(row.duration_seconds / 60)),
+        durationSeconds: Math.max(1, row.duration_seconds || 60),
+        createdAt: row.created_at,
+      }
+    })
+  }, [rawDbSprints, owner, allChapters, subjectById])
+
+  const loading = catalogLoading || (hasRemote && (remoteLoading || loadedOwnerRef.current !== owner))
 
   return useMemo(() => {
     void tick
@@ -655,6 +696,7 @@ export function useLearnerActivity() {
       .find((x) => x.attempt !== null)
 
     return {
+      loading,
       weeklyActivity: weekly,
       accuracyTrend: trend,
       recentAttempts,
@@ -670,5 +712,13 @@ export function useLearnerActivity() {
       mockResults,
       inProgressMock: inProgressMock ?? null,
     }
-  }, [tick, dbSprints, dbMocks, learnerId, mockPapers, questionById, subjectById, allChapters])
+  }, [loading, tick, dbSprints, dbMocks, learnerId, mockPapers, questionById, subjectById, allChapters])
+}
+
+export function useLearnerActivity(): LearnerActivityValue {
+  const ctx = useContext(LearnerActivityContext)
+  if (!ctx) {
+    throw new Error('useLearnerActivity must be used inside LearnerActivityProvider')
+  }
+  return ctx
 }

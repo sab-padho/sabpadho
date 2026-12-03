@@ -1,4 +1,5 @@
 import { useEffect, useId, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { cn } from '../lib/utils'
@@ -233,8 +234,8 @@ export function Dialog({
 
   if (!open) return null
 
-  return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center p-0 sm:items-center sm:p-4">
+  const dialogContent = (
+    <div className="fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <button
         type="button"
         className="absolute inset-0 bg-black/60 backdrop-blur-[2px] animate-fade"
@@ -246,18 +247,18 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'animate-pop relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-[var(--shadow-pop)] sm:max-h-[88dvh] sm:rounded-2xl',
+          'animate-pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-[var(--shadow-pop)] sm:max-h-[88dvh] sm:rounded-2xl',
           width,
         )}
       >
-        <div className="shrink-0 px-5 pt-3 pb-3 sm:px-6 sm:pt-5">
-          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong sm:hidden" aria-hidden="true" />
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 id={titleId} className="text-lg font-semibold text-ink">
+        <div className="shrink-0 px-4 pt-3 pb-3 sm:px-6 sm:pt-5">
+          <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-line-strong sm:hidden" aria-hidden="true" />
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 id={titleId} className="break-words text-[17px] font-semibold leading-snug text-ink sm:text-lg">
                 {title}
               </h2>
-              {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
+              {description ? <p className="mt-1 break-words text-[13px] text-muted sm:text-sm">{description}</p> : null}
             </div>
             <button
               type="button"
@@ -272,7 +273,7 @@ export function Dialog({
         {children ? (
           <div
             className={cn(
-              'min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-line/60 px-5 py-4 sm:px-6',
+              'min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-line/60 px-4 py-4 sm:px-6',
               !footer && 'pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6',
             )}
             style={{ WebkitOverflowScrolling: 'touch' }}
@@ -281,13 +282,15 @@ export function Dialog({
           </div>
         ) : null}
         {footer ? (
-          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line bg-surface px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-4 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
             {footer}
           </div>
         ) : null}
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(dialogContent, document.body) : dialogContent
 }
 
 export function EmptyState({

@@ -315,6 +315,7 @@ export function Revision() {
 
       {retryId ? (
         <RetryDialog
+          key={retryId}
           questionId={retryId}
           onClose={() => setRetryId(null)}
           onReviewed={(correct) => handleReviewed(retryId, correct)}
@@ -347,24 +348,45 @@ function RetryDialog({
 
   if (!question) return null
   const correct = picked === question.correct
+  const promptText = question.prompt[lang] || question.prompt.en || ''
+  const optionsList =
+    question.options[lang]?.length > 0 ? question.options[lang] : question.options.en
+  const explanationText = question.explanation[lang] || question.explanation.en || ''
 
   return (
     <Dialog
       open
       onClose={onClose}
       title={chapter ? copy.revision.retryTitle(chapter.title[lang]) : copy.revision.retryFallback}
-      description={copy.revision.retryDesc}
       width="max-w-lg"
+      footer={
+        !checked ? (
+          <>
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              {copy.revision.leaveNow}
+            </Button>
+            <Button size="sm" disabled={picked === null} onClick={() => setChecked(true)}>
+              {copy.revision.checkAnswer}
+            </Button>
+          </>
+        ) : (
+          <Button size="sm" className="w-full sm:w-auto" onClick={() => onReviewed(correct)}>
+            {copy.revision.markReviewedBtn} <ArrowRight size={14} />
+          </Button>
+        )
+      }
     >
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Badge tone="outline">{copy.revision.retryBadge}</Badge>
         <LangToggle />
       </div>
 
-      <p className="mt-3 text-[15px] leading-relaxed text-ink">{question.prompt[lang]}</p>
+      <p className="mt-3 whitespace-pre-line break-words text-[15px] leading-relaxed text-ink">
+        {promptText}
+      </p>
 
-      <div className="mt-3 space-y-1.5">
-        {question.options[lang].map((option, index) => {
+      <div className="mt-3.5 space-y-2">
+        {optionsList.map((option, index) => {
           const isPicked = picked === index
           const showCorrect = checked && index === question.correct
           const showWrong = checked && isPicked && index !== question.correct
@@ -375,7 +397,7 @@ function RetryDialog({
               disabled={checked}
               onClick={() => setPicked(index)}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-[14px] transition',
+                'flex w-full min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[14px] leading-snug transition',
                 showCorrect
                   ? 'border-positive/35 bg-positive-soft text-ink'
                   : showWrong
@@ -387,7 +409,7 @@ function RetryDialog({
             >
               <span
                 className={cn(
-                  'grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11.5px] font-semibold',
+                  'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11.5px] font-semibold',
                   showCorrect
                     ? 'border-positive bg-positive text-white'
                     : showWrong
@@ -399,7 +421,7 @@ function RetryDialog({
               >
                 {showCorrect ? <Check size={11} /> : showWrong ? <X size={11} /> : 'ABCD'[index]}
               </span>
-              {option}
+              <span className="min-w-0 flex-1 whitespace-pre-line break-words">{option}</span>
             </button>
           )
         })}
@@ -408,7 +430,7 @@ function RetryDialog({
       {checked ? (
         <div
           className={cn(
-            'mt-3 rounded-lg border p-3',
+            'mt-3.5 rounded-xl border p-3',
             correct
               ? 'border-positive/25 bg-positive-soft/70'
               : 'border-negative/20 bg-negative-soft/60',
@@ -416,37 +438,24 @@ function RetryDialog({
         >
           <p
             className={cn(
-              'flex items-center gap-1.5 text-[13px] font-semibold',
+              'flex items-start gap-1.5 break-words text-[13px] font-semibold',
               correct ? 'text-positive' : 'text-negative',
             )}
           >
-            {correct ? <Check size={12} /> : <X size={12} />}
-            {correct
-              ? copy.revision.correctThisTime
-              : copy.revision.notYet(question.options[lang][question.correct])}
+            {correct ? <Check size={13} className="mt-0.5 shrink-0" /> : <X size={13} className="mt-0.5 shrink-0" />}
+            <span className="min-w-0 flex-1">
+              {correct
+                ? copy.revision.correctThisTime
+                : copy.revision.notYet(optionsList[question.correct] ?? '')}
+            </span>
           </p>
-          <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
-            {question.explanation[lang]}
-          </p>
+          {explanationText ? (
+            <p className="mt-1.5 whitespace-pre-line break-words text-[13px] leading-relaxed text-ink-soft">
+              {explanationText}
+            </p>
+          ) : null}
         </div>
       ) : null}
-
-      <div className="mt-4 flex justify-end gap-2">
-        {!checked ? (
-          <>
-            <Button variant="ghost" onClick={onClose}>
-              {copy.revision.leaveNow}
-            </Button>
-            <Button disabled={picked === null} onClick={() => setChecked(true)}>
-              {copy.revision.checkAnswer}
-            </Button>
-          </>
-        ) : (
-          <Button onClick={() => onReviewed(correct)}>
-            {copy.revision.markReviewedBtn} <ArrowRight size={14} />
-          </Button>
-        )}
-      </div>
     </Dialog>
   )
 }

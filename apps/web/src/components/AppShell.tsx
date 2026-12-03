@@ -17,7 +17,6 @@ import {
   RotateCcw,
   Search,
   Settings,
-  TrendingUp,
   User,
   X,
 } from 'lucide-react'
@@ -39,7 +38,6 @@ type NavKey =
   | 'practice'
   | 'mocks'
   | 'progress'
-  | 'strengths'
   | 'notes'
   | 'revision'
   | 'shelf'
@@ -58,7 +56,6 @@ const baseLearnNav: Omit<NavItem, 'badge'>[] = [
   { to: '/app/mocks', label: 'mocks', icon: ClipboardList },
   { to: '/app/practice', label: 'practice', icon: PenLine },
   { to: '/app/progress', label: 'progress', icon: ChartNoAxesColumn },
-  { to: '/app/strengths', label: 'strengths', icon: TrendingUp },
   { to: '/app/notes', label: 'notes', icon: BookOpenText },
   { to: '/app/revision', label: 'revision', icon: RotateCcw },
   { to: '/app/shelf', label: 'shelf', icon: Bookmark },
@@ -77,7 +74,6 @@ const pageKeys: Partial<Record<string, NavKey>> = {
 }
 
 function navItemLabel(key: NavKey, copy: ReturnType<typeof useCopy>, lang: 'en' | 'hi'): string {
-  if (key === 'strengths') return lang === 'hi' ? 'मज़बूती व कमज़ोरी' : 'Strengths'
   if (key === 'notes') return lang === 'hi' ? 'नोट्स' : 'Notes'
   return copy.nav[key]
 }
@@ -88,7 +84,7 @@ function pageTitle(pathname: string, copy: ReturnType<typeof useCopy>, lang: 'en
     return lang === 'hi' ? 'मज़बूती और कमज़ोरी' : 'Strengths & weaknesses'
   if (pathname === '/app/notes') return lang === 'hi' ? 'नोट्स' : 'Notes'
   const key = pageKeys[pathname]
-  if (key && key !== 'strengths' && key !== 'notes') return copy.nav[key]
+  if (key && key !== 'notes') return copy.nav[key]
   if (/^\/app\/practice\/.+/.test(pathname)) return copy.nav.practice
   if (/^\/app\/mocks\/.+\/instructions$/.test(pathname)) return copy.pages.instructions
   if (/^\/app\/mocks\/.+\/attempt$/.test(pathname)) return copy.pages.examHall
@@ -269,8 +265,8 @@ function MobileBottomNav() {
   const items = [
     { to: '/app', label: lang === 'hi' ? 'होम' : 'Home', icon: Home, end: true },
     { to: '/app/mocks', label: lang === 'hi' ? 'मॉक' : 'Mocks', icon: ClipboardList },
+    { to: '/app/practice', label: lang === 'hi' ? 'अभ्यास' : 'Practice', icon: PenLine },
     { to: '/app/progress', label: lang === 'hi' ? 'प्रगति' : 'Progress', icon: ChartNoAxesColumn },
-    { to: '/app/strengths', label: lang === 'hi' ? 'विश्लेषण' : 'Insights', icon: TrendingUp },
     { to: '/app/notes', label: lang === 'hi' ? 'नोट्स' : 'Notes', icon: BookOpenText },
   ]
 

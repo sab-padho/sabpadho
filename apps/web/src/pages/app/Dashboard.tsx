@@ -239,9 +239,6 @@ export function Dashboard() {
           <ButtonLink to="/app/practice" size="sm">
             <PenLine size={14} /> {copy.dashboard.startSprint}
           </ButtonLink>
-          <ButtonLink to="/app/mocks" variant="secondary" size="sm">
-            <ClipboardList size={14} /> {copy.dashboard.mocks}
-          </ButtonLink>
         </div>
       </div>
 

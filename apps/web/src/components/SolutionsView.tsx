@@ -318,7 +318,7 @@ export function SolutionsView({
   return (
     <div className="space-y-5">
       {/* Header */}
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 flex-1">
           {onBack ? (
             <button
@@ -334,25 +334,34 @@ export function SolutionsView({
           <h1 className="mt-1 text-[22px] font-semibold leading-tight text-ink sm:text-[28px]">
             {title}
           </h1>
-          {subtitle ? <p className="mt-1 text-[13.5px] text-muted">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 text-[13.5px] leading-relaxed text-muted">{subtitle}</p> : null}
         </div>
 
         {filteredItems.length > 0 ? (
-          <Button variant="secondary" size="sm" onClick={toggleAllSolutions}>
-            <Lightbulb size={14} />
-            {allExpanded
-              ? lang === 'hi'
-                ? 'सभी समाधान छिपाएँ'
-                : 'Hide all solutions'
-              : lang === 'hi'
-                ? 'सभी समाधान दिखाएँ'
-                : 'Show all solutions'}
-          </Button>
+          <div className="shrink-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={toggleAllSolutions}
+              className="w-full min-w-[172px] justify-center sm:w-auto"
+            >
+              <Lightbulb size={14} />
+              <span>
+                {allExpanded
+                  ? lang === 'hi'
+                    ? 'सभी समाधान छिपाएँ'
+                    : 'Hide all solutions'
+                  : lang === 'hi'
+                    ? 'सभी समाधान दिखाएँ'
+                    : 'Show all solutions'}
+              </span>
+            </Button>
+          </div>
         ) : null}
       </header>
 
       {/* Sticky horizontal pill tabs */}
-      <div className="sticky top-[56px] z-20 -mx-3.5 border-y border-line bg-canvas/95 px-3.5 py-2.5 backdrop-blur-md sm:-mx-5 sm:px-5 md:static md:mx-0 md:rounded-xl md:border md:bg-surface md:p-2">
+      <div className="sticky top-14 z-20 -mx-3.5 border-y border-line bg-canvas px-3.5 py-2.5 sm:-mx-5 sm:px-5 md:static md:mx-0 md:rounded-xl md:border md:bg-surface md:p-2">
         <div
           role="tablist"
           aria-label={lang === 'hi' ? 'समाधान फ़िल्टर' : 'Solution filters'}
@@ -562,8 +571,8 @@ export function SolutionsView({
                   </ul>
 
                   {/* Per-question View Solution toggle */}
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3.5">
-                    <span className="text-[12.5px] text-muted">
+                  <div className="mt-4 flex flex-col gap-2.5 border-t border-line pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <span className="min-w-0 text-[12.5px] leading-relaxed text-muted">
                       {isUnattempted
                         ? lang === 'hi'
                           ? 'आपने यह प्रश्न नहीं चुना था'
@@ -587,7 +596,7 @@ export function SolutionsView({
                       }
                       aria-expanded={isExpanded}
                       className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition',
+                        'inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition sm:w-auto sm:min-w-[144px]',
                         isExpanded
                           ? 'border-brand/35 bg-brand-soft text-brand-ink'
                           : 'border-line bg-surface-2/70 text-ink hover:border-brand/40 hover:text-brand-ink',
@@ -612,8 +621,12 @@ export function SolutionsView({
                       <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-brand-ink">
                         {lang === 'hi' ? 'विस्तृत व्याख्या' : 'Step-by-step solution'}
                       </p>
-                      <p className="mt-1.5 text-[14px] leading-relaxed text-ink">
-                        {question.explanation[lang] || question.explanation.en}
+                      <p className="mt-1.5 whitespace-pre-line break-words text-[14px] leading-relaxed text-ink">
+                        {question.explanation[lang] ||
+                          question.explanation.en ||
+                          (lang === 'hi'
+                            ? 'इस प्रश्न के लिए विस्तृत व्याख्या अभी उपलब्ध नहीं है।'
+                            : 'Detailed explanation is not available for this question yet.')}
                       </p>
                     </div>
                   ) : null}

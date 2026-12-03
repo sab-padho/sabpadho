@@ -458,7 +458,6 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
           <i className="h-2.5 w-2.5 rounded-[3px] ring-2 ring-brand" /> {copy.attempt.current}
         </span>
       </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-muted">{copy.attempt.paletteNote}</p>
     </div>
   )
 

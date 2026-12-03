@@ -6,7 +6,6 @@ import {
   CalendarDays,
   Check,
   ClipboardList,
-  Info,
   Layers,
   Lock,
   Timer,
@@ -87,9 +86,6 @@ export function MockList() {
           <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
             {copy.mock.title}
           </h1>
-          <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
-            {copy.mock.intro}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {preferredExam ? <Badge tone="brand">{preferredExam}</Badge> : null}
@@ -219,20 +215,6 @@ export function MockList() {
               </div>
             </dl>
           </div>
-
-          <div className="card p-4">
-            <p className="flex items-center gap-2 text-[13.5px] font-medium">
-              <Info size={13} className="text-brand" /> {copy.mock.examHall}
-            </p>
-            <ul className="mt-2 space-y-1.5 text-[12.5px] leading-relaxed text-muted">
-              <li>{copy.mock.hall1}</li>
-              <li>{copy.mock.hall2}</li>
-              <li>{copy.mock.hall3}</li>
-            </ul>
-            <p className="mt-2.5 rounded-md bg-surface-2 px-2 py-1.5 text-[11.5px] leading-relaxed text-muted">
-              {copy.mock.attemptNote}
-            </p>
-          </div>
         </aside>
       </div>
     </div>
@@ -277,9 +259,6 @@ function MockCard({
             )}
           </div>
           <h2 className="mt-2 text-[18px] font-semibold leading-snug">{paper.title}</h2>
-          <p className="mt-1.5 max-w-lg text-[13.5px] leading-relaxed text-muted">
-            {lang === 'hi' ? paper.descriptionHi : paper.description}
-          </p>
         </div>
 
         {isScheduled ? (

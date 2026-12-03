@@ -6,8 +6,6 @@ import {
   BookOpen,
   Check,
   ChevronDown,
-  Laptop,
-  Smartphone,
   Trash2,
 } from 'lucide-react'
 import { Badge, Button, ButtonLink, EmptyState, SectionLabel } from '../../components/ui'
@@ -60,9 +58,6 @@ export function Shelf() {
           <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
             {copy.shelf.title}
           </h1>
-          <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
-            {copy.shelf.intro}
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <Badge tone="brand">
@@ -71,8 +66,7 @@ export function Shelf() {
         </div>
       </header>
 
-      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr] xl:items-start">
-        <div className="space-y-3">
+      <div className="space-y-3">
           <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
             <button
               type="button"
@@ -192,54 +186,6 @@ export function Shelf() {
               ))}
             </ul>
           )}
-        </div>
-
-        <aside className="space-y-3">
-          <div className="card p-4">
-            <p className="label">{copy.shelf.planIncludes}</p>
-            <p className="mt-1 text-[12px] text-muted">{copy.shelf.shownBefore}</p>
-            <ul className="mt-3 space-y-2.5">
-              {copy.shelf.plan.map((feature) => (
-                <li key={feature.title} className="flex items-start gap-2">
-                  <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-positive-soft text-positive">
-                    <Check size={10} />
-                  </span>
-                  <div>
-                    <p className="flex items-center gap-1.5 text-[13.5px] font-medium text-ink">
-                      {feature.title}
-                      <span className="rounded-full bg-surface-3 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-                        {copy.shelf.included}
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{feature.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 border-t border-line pt-2.5 text-[11.5px] leading-relaxed text-muted">
-              {copy.shelf.previewPlan}
-            </p>
-          </div>
-
-          <div className="card p-4">
-            <p className="flex items-center gap-2 text-[13.5px] font-medium">
-              <Laptop size={13} className="text-muted" /> {copy.shelf.anyDevice}
-            </p>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-              {copy.shelf.anyDeviceBody}
-            </p>
-            <p className="mt-2.5 flex items-center gap-1.5 text-[12px] text-muted">
-              <Smartphone size={12} /> {copy.shelf.mobileFirst}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-dashed border-line bg-surface-2/40 p-4">
-            <p className="text-[13px] font-medium">{copy.shelf.oneShelf}</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-muted">
-              {copy.shelf.oneShelfBody}
-            </p>
-          </div>
-        </aside>
       </div>
     </div>
   )

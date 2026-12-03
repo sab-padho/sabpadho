@@ -59,9 +59,6 @@ export function Progress() {
           <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
             {copy.progress.title}
           </h1>
-          <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
-            {copy.progress.intro}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {activity.streak > 0 ? (
@@ -134,11 +131,6 @@ export function Progress() {
                 ? 'पिछले टेस्ट के साथ सटीकता और गति की तुलना'
                 : 'Accuracy & speed vs past tests'}
             </h2>
-            <p className="mt-0.5 text-[13px] text-muted">
-              {lang === 'hi'
-                ? 'हर मॉक और टॉपिक टेस्ट में आपकी सटीकता (%) और गति (प्रश्न/मिनट) कैसे बदल रही है।'
-                : 'Track how your accuracy (%) and answering speed (questions/min) evolve across all completed tests.'}
-            </p>
           </div>
           {activity.testPerformanceHistory.length > 0 ? (
             <Badge tone="brand">
@@ -201,10 +193,7 @@ export function Progress() {
         <div className="space-y-4">
           <section className="card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
-              <div>
-                <h2 className="text-[16.5px] font-semibold">{copy.progress.pulse}</h2>
-                <p className="text-[12px] text-muted">{copy.progress.pulseSub}</p>
-              </div>
+              <h2 className="text-[16.5px] font-semibold">{copy.progress.pulse}</h2>
               <span className="text-[11.5px] text-muted">
                 {chapterRows.length} {lang === 'hi' ? 'अध्याय' : 'chapters'}
               </span>
@@ -276,9 +265,6 @@ export function Progress() {
                 </p>
               </div>
             )}
-            <div className="border-t border-line bg-surface-2/40 px-4 py-2.5 text-[11.5px] text-muted sm:px-5">
-              {copy.progress.unlabelled}
-            </div>
           </section>
 
           <section className="card p-4 sm:p-5">
@@ -391,20 +377,8 @@ export function Progress() {
               {copy.progress.basedOn(activity.minutesThisWeek)}
             </p>
           </div>
-
-          <div className="rounded-xl border border-line bg-surface-2/50 p-4">
-            <p className="text-[13px] font-medium">{copy.progress.nextCheckin}</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-muted">
-              {copy.progress.sundayNote}
-            </p>
-            <ButtonLink to="/app/mocks" variant="secondary" size="sm" className="mt-2.5">
-              {copy.progress.viewSeries} <ArrowRight size={12} />
-            </ButtonLink>
-          </div>
         </aside>
       </div>
-
-      <p className="px-1 text-[11.5px] text-muted">{copy.progress.footer}</p>
     </div>
   )
 }

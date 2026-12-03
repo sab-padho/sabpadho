@@ -82,9 +82,6 @@ export function Revision() {
           <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
             {copy.revision.title}
           </h1>
-          <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
-            {copy.revision.intro}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={queue.length > 0 ? 'brand' : 'neutral'}>
@@ -145,7 +142,6 @@ export function Revision() {
             )
           })}
         </div>
-        <p className="mt-3 text-[12px] text-muted">{copy.revision.todayLine}</p>
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr] xl:items-start">
@@ -153,10 +149,7 @@ export function Revision() {
           {isTodaySelected ? (
             <section className="card overflow-hidden">
               <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
-                <div>
-                  <h2 className="text-[16.5px] font-semibold">{copy.revision.dueToday}</h2>
-                  <p className="text-[12px] text-muted">{copy.revision.origPrompts}</p>
-                </div>
+                <h2 className="text-[16.5px] font-semibold">{copy.revision.dueToday}</h2>
                 <span className="num text-[12.5px] font-medium text-muted">
                   {copy.revision.questionsN(queue.length)}
                 </span>
@@ -316,16 +309,6 @@ export function Revision() {
                 ))}
               </div>
             </div>
-            <p className="mt-3 text-[12px] leading-relaxed text-muted">
-              {copy.revision.intervalsGrow}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-dashed border-line bg-surface-2/40 p-4">
-            <p className="text-[13px] font-medium">{copy.revision.whyHidden}</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-muted">
-              {copy.revision.whyHiddenBody}
-            </p>
           </div>
         </aside>
       </div>

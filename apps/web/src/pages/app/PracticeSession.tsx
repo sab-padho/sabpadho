@@ -257,18 +257,11 @@ export function PracticeSession() {
 
         <section className="card p-4 sm:p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="label">
-                {lang === 'hi'
-                  ? 'सटीकता और गति बनाम पिछले टेस्ट'
-                  : 'Accuracy & speed vs past tests'}
-              </p>
-              <p className="mt-0.5 text-[12.5px] text-muted">
-                {lang === 'hi'
-                  ? 'पिछले टेस्ट के साथ इस टेस्ट की तुलना करें।'
-                  : 'See how this test compares with your past attempts.'}
-              </p>
-            </div>
+            <p className="label">
+              {lang === 'hi'
+                ? 'सटीकता और गति बनाम पिछले टेस्ट'
+                : 'Accuracy & speed vs past tests'}
+            </p>
             <Link
               to="/app/progress"
               className="inline-flex items-center gap-1 text-[12.5px] font-medium text-brand-ink hover:underline"
@@ -551,10 +544,7 @@ export function PracticeSession() {
             )
           })}
         </div>
-        <p className="text-[12px] text-muted">{copy.practice.tip}</p>
       </div>
-
-      <p className="mt-5 text-[12px] leading-relaxed text-muted">{copy.practice.previewNote}</p>
     </div>
   )
 }

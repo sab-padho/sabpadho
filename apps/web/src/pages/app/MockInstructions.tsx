@@ -67,7 +67,6 @@ export function MockInstructions() {
               <span className="text-[12.5px] text-muted">{copy.instructions.examMeta(paper.exam)}</span>
             </div>
             <h1 className="mt-2.5 text-[27px] font-semibold leading-tight">{paper.title}</h1>
-            <p className="mt-2 text-[14.5px] leading-relaxed text-muted">{lang === 'hi' ? paper.descriptionHi : paper.description}</p>
 
             <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
@@ -205,22 +204,6 @@ export function MockInstructions() {
                 <span>English · हिंदी</span>
               </li>
             </ul>
-          </div>
-
-          <div className="card p-4">
-            <p className="text-[13.5px] font-medium">{copy.instructions.beforeBegin}</p>
-            <ul className="mt-2 space-y-1.5 text-[12.5px] leading-relaxed text-muted">
-              <li>{copy.instructions.tip1}</li>
-              <li>{copy.instructions.tip2}</li>
-              <li>{copy.instructions.tip3}</li>
-            </ul>
-          </div>
-
-          <div className="rounded-xl border border-dashed border-line bg-surface-2/40 p-4">
-            <p className="text-[13px] font-medium">{copy.instructions.clockNote}</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-muted">
-              {copy.instructions.clockBody}
-            </p>
           </div>
         </aside>
       </div>

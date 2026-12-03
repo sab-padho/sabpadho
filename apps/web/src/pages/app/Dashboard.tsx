@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
-  Bookmark,
   BookOpen,
   BookOpenText,
   CalendarClock,
@@ -418,7 +417,6 @@ export function Dashboard() {
                   <h2 className="mt-2 text-[20px] font-semibold leading-snug">
                     {starterChapter.chapter.title[lang]}
                   </h2>
-                  <p className="mt-1 text-[14px] text-muted">{starterChapter.chapter.blurb}</p>
                 </div>
                 <div className="flex gap-2">
                   <ButtonLink to={`/app/practice/${starterChapter.chapter.slug}`} size="md">
@@ -729,15 +727,6 @@ export function Dashboard() {
           ) : null}
         </div>
       </div>
-
-      {allChapters.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[12.5px] text-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <Bookmark size={12} />{' '}
-            {copy.dashboard.chaptersAcross(allChapters.length, preferredSubjects.length)}
-          </span>
-        </div>
-      ) : null}
     </div>
   )
 }

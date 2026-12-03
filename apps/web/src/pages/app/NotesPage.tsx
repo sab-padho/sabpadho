@@ -139,11 +139,6 @@ export function NotesPage() {
           <h1 className="mt-1.5 text-[26px] font-semibold leading-tight text-ink sm:text-[32px]">
             {lang === 'hi' ? 'नोट्स और फॉर्मूला शीट' : 'Notes & quick revision'}
           </h1>
-          <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted">
-            {lang === 'hi'
-              ? 'अध्याय-वार संक्षिप्त नोट्स, ज़रूरी सूत्र और अपने स्वयं के रिवीज़न नोट्स एक ही जगह पढ़ें।'
-              : 'Chapter summaries, key formulas, primers, and your own personal revision notebook — all in one place.'}
-          </p>
         </div>
 
         <Button
@@ -291,7 +286,7 @@ export function NotesPage() {
                         <h2 className="mt-2 text-[16.5px] font-semibold text-ink sm:text-[18px]">
                           {title}
                         </h2>
-                        {summary ? (
+                        {summary && !isOpen ? (
                           <p className="mt-1 line-clamp-2 text-[13.5px] leading-relaxed text-muted">
                             {summary}
                           </p>

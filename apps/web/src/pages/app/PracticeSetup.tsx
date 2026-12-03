@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, BookOpen, Check, Clock, Info, Languages, Lock } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, Clock, Info, Languages } from 'lucide-react'
 import { Badge, Button, EmptyState, SectionLabel, Segmented } from '../../components/ui'
 import type { SubjectId } from '../../data/subjects'
 import { useCatalog } from '../../lib/catalog'
@@ -100,9 +100,6 @@ export function PracticeSetup() {
             <h1 className="text-[28px] font-semibold leading-tight sm:text-[32px]">
               {copy.practice.title}
             </h1>
-            <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
-              {copy.practice.intro}
-            </p>
           </div>
           {chapter ? (
             <Badge tone="outline">
@@ -356,19 +353,7 @@ export function PracticeSetup() {
                   <BookOpen size={12} /> {copy.practice.readPrimer}
                 </Link>
               ) : null}
-
-              <p className="mt-4 flex items-start gap-2 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">
-                <Lock size={12} className="mt-0.5 shrink-0" />
-                {copy.practice.saved}
-              </p>
             </div>
-          </div>
-
-          <div className="card mt-3 p-4">
-            <p className="text-[13px] font-medium">{copy.practice.howLabel}</p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-              {copy.practice.howLabelBody}
-            </p>
           </div>
         </aside>
       </div>

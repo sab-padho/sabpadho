@@ -42,7 +42,7 @@ export function MarketingLayout() {
       </a>
       <header className="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-md">
         <div className="container-page flex h-16 items-center justify-between gap-3">
-          <Logo withTagline />
+          <Logo withTagline to={email ? '/app' : '/'} />
 
           <nav className="hidden items-center gap-0.5 md:flex" aria-label={copy.a11y.mainNav}>
             {navLinks.map((link) => (

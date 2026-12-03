@@ -1586,6 +1586,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [handleDisplacedLocally])
 
   useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      const { storage, key } = getAuthStorageKey()
+      if (storage !== localStorage || event.key !== key) return
+      const synced = readStoredSession()
+      setUser(synced)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  useEffect(() => {
     if (!user) return
 
     void verifyCurrentSession()

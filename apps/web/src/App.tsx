@@ -24,9 +24,12 @@ import { MockList } from './pages/app/MockList'
 import { MockInstructions } from './pages/app/MockInstructions'
 import { MockAttempt } from './pages/app/MockAttempt'
 import { MockResult } from './pages/app/MockResult'
+import { MockSolutions } from './pages/app/MockSolutions'
 import { Revision } from './pages/app/Revision'
 import { Shelf } from './pages/app/Shelf'
 import { Progress } from './pages/app/Progress'
+import { StrengthsWeaknesses } from './pages/app/StrengthsWeaknesses'
+import { NotesPage } from './pages/app/NotesPage'
 import { SettingsPage } from './pages/app/SettingsPage'
 import { ProfilePage } from './pages/app/ProfilePage'
 import { Onboarding } from './pages/app/Onboarding'
@@ -71,9 +74,12 @@ export function App() {
           <Route path="mocks/:mockId/instructions" element={<MockInstructions />} />
           <Route path="mocks/:mockId/attempt" element={<MockAttempt />} />
           <Route path="mocks/:mockId/result" element={<MockResult />} />
+          <Route path="mocks/:mockId/solutions" element={<MockSolutions />} />
           <Route path="revision" element={<Revision />} />
           <Route path="shelf" element={<Shelf />} />
           <Route path="progress" element={<Progress />} />
+          <Route path="strengths" element={<StrengthsWeaknesses />} />
+          <Route path="notes" element={<NotesPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="onboarding" element={<Onboarding />} />

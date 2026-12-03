@@ -505,7 +505,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-1 overflow-x-auto border-b border-line pb-2">
+      <div className="mt-3 flex items-center gap-1 overflow-x-auto border-b border-line pb-2 no-scrollbar">
         {paper.sections.map((section, sectionIndex) => {
           const sectionEntries = entries.filter((e) => e.sectionId === section.id)
           if (sectionEntries.length === 0) return null
@@ -611,8 +611,8 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3">
-            <div className="flex items-center gap-1">
+          <div className="flex flex-col gap-2.5 border-t border-line px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
+            <div className="flex items-center justify-between gap-1 sm:justify-start">
               <Button
                 variant="ghost"
                 size="sm"
@@ -632,21 +632,22 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
               </Button>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-1.5">
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => go(-1)}
                 disabled={safeIndex === 0}
+                className="w-full sm:w-auto"
               >
                 <ChevronLeft size={14} /> {copy.attempt.previous}
               </Button>
               {safeIndex === entries.length - 1 ? (
-                <Button size="sm" onClick={() => setConfirmSubmit(true)}>
+                <Button size="sm" onClick={() => setConfirmSubmit(true)} className="w-full sm:w-auto">
                   {copy.attempt.reviewSubmit} <ArrowRight size={14} />
                 </Button>
               ) : (
-                <Button size="sm" onClick={() => go(1)}>
+                <Button size="sm" onClick={() => go(1)} className="w-full sm:w-auto">
                   {copy.attempt.saveNext} <ArrowRight size={14} />
                 </Button>
               )}

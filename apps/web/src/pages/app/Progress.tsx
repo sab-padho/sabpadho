@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Flame } from 'lucide-react'
 import { Badge, ButtonLink, SectionLabel } from '../../components/ui'
-import { TrendChart, WeeklyActivityChart } from '../../components/charts'
+import { AccuracySpeedChart, TrendChart, WeeklyActivityChart } from '../../components/charts'
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
 import { useLearnerActivity } from '../../lib/attempt'
@@ -69,6 +69,9 @@ export function Progress() {
               <Flame size={11} /> {copy.progress.streakN(activity.streak)}
             </Badge>
           ) : null}
+          <ButtonLink to="/app/strengths" variant="secondary" size="sm">
+            {lang === 'hi' ? 'मज़बूती व कमज़ोरी' : 'Strengths & weaknesses'}
+          </ButtonLink>
           <ButtonLink to="/app/practice" size="sm">
             {copy.progress.practise} <ArrowRight size={13} />
           </ButtonLink>
@@ -118,6 +121,36 @@ export function Progress() {
           </div>
         ))}
       </div>
+
+      {/* Accuracy & Speed comparison with past tests */}
+      <section className="card p-4 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <SectionLabel>
+              {lang === 'hi' ? 'टेस्ट तुलना विश्लेषण' : 'Test comparison analysis'}
+            </SectionLabel>
+            <h2 className="mt-1 text-[17px] font-semibold text-ink sm:text-[19px]">
+              {lang === 'hi'
+                ? 'पिछले टेस्ट के साथ सटीकता और गति की तुलना'
+                : 'Accuracy & speed vs past tests'}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted">
+              {lang === 'hi'
+                ? 'हर मॉक और टॉपिक टेस्ट में आपकी सटीकता (%) और गति (प्रश्न/मिनट) कैसे बदल रही है।'
+                : 'Track how your accuracy (%) and answering speed (questions/min) evolve across all completed tests.'}
+            </p>
+          </div>
+          {activity.testPerformanceHistory.length > 0 ? (
+            <Badge tone="brand">
+              {activity.testPerformanceHistory.length}{' '}
+              {lang === 'hi' ? 'टेस्ट ट्रैक किए गए' : 'tests tracked'}
+            </Badge>
+          ) : null}
+        </div>
+        <div className="mt-4">
+          <AccuracySpeedChart data={activity.testPerformanceHistory} />
+        </div>
+      </section>
 
       {/* Charts */}
       <div className="grid gap-4 lg:grid-cols-2">

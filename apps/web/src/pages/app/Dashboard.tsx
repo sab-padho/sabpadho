@@ -4,7 +4,9 @@ import {
   ArrowRight,
   Bookmark,
   BookOpen,
+  BookOpenText,
   CalendarClock,
+  ChartNoAxesColumn,
   CheckCircle2,
   ClipboardList,
   PenLine,
@@ -12,13 +14,14 @@ import {
   RotateCcw,
   Sparkles,
   Target,
+  TrendingUp,
 } from 'lucide-react'
 import { Badge, ButtonLink, ProgressBar } from '../../components/ui'
 import { TrendChart, WeeklyActivityChart } from '../../components/charts'
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
 import { useLearnerActivity } from '../../lib/attempt'
-import { useExtraRevision, useRevisionDone, useShelf } from '../../lib/shelf'
+import { useExtraRevision, useRevisionDone } from '../../lib/shelf'
 import { tintTile } from '../../components/subject-tint'
 import { cn } from '../../lib/utils'
 import { usePageTitle } from '../../lib/hooks'
@@ -44,19 +47,58 @@ export function Dashboard() {
     subjectsForExam,
     mocksForExam,
     allChapters,
+    chapterNotes,
     subjectById,
     questionById,
     questionsForChapter,
     getExam,
   } = useCatalog()
   const activity = useLearnerActivity()
-  const shelf = useShelf()
   const extraRevision = useExtraRevision()
   const revisionDone = useRevisionDone()
 
   const examInfo = getExam(preferredExam)
   const preferredSubjects = subjectsForExam(preferredExam)
   const preferredMocks = mocksForExam(preferredExam)
+
+  const progressSummary = useMemo(() => {
+    const examChapters = preferredSubjects.flatMap((s) => s.chapters)
+    const totalChapters = examChapters.length
+    const practicedChapters = examChapters.filter(
+      (ch) => (activity.chapterStatsById[ch.id]?.attempts ?? 0) > 0,
+    ).length
+    const playableMocks = preferredMocks.filter((m) => m.status !== 'scheduled').length
+    const completedMocks = activity.mockResults.filter((r) =>
+      preferredMocks.some((m) => m.id === r.paper.id),
+    ).length
+    const totalUnits = totalChapters + playableMocks
+    const doneUnits = practicedChapters + completedMocks
+    const percent = totalUnits > 0 ? Math.min(100, Math.round((doneUnits / totalUnits) * 100)) : 0
+    return { percent, practicedChapters, totalChapters, completedMocks, playableMocks }
+  }, [preferredSubjects, preferredMocks, activity.chapterStatsById, activity.mockResults])
+
+  const strengthsSummary = useMemo(() => {
+    let strong = 0
+    let weak = 0
+    for (const sub of preferredSubjects) {
+      for (const ch of sub.chapters) {
+        const stats = activity.chapterStatsById[ch.id]
+        if (!stats || stats.attempts === 0 || stats.accuracy === undefined) continue
+        if (stats.accuracy >= 70) strong += 1
+        else weak += 1
+      }
+    }
+    return { strong, weak }
+  }, [preferredSubjects, activity.chapterStatsById])
+
+  const totalNotesCount = useMemo(() => {
+    const subIds = new Set(preferredSubjects.map((s) => s.id))
+    const structured = chapterNotes.filter(
+      (n) => subIds.has(n.subjectId) || !n.exams?.length || n.exams.includes(preferredExam),
+    ).length
+    const chaptersCount = preferredSubjects.reduce((sum, s) => sum + s.chapters.length, 0)
+    return Math.max(structured, chaptersCount)
+  }, [preferredSubjects, chapterNotes, preferredExam])
 
   const firstName = user?.firstName || (lang === 'hi' ? 'विद्यार्थी' : 'Learner')
   const hour = new Date().getHours()
@@ -203,53 +245,143 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Stat strip — 100% live learner metrics */}
-      <div className="card grid grid-cols-2 divide-y divide-line overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-        <StatCell
-          label={copy.dashboard.dueToday}
-          value={String(liveRevisionItems.length)}
-          hint={
-            liveRevisionItems.length > 0
-              ? copy.dashboard.fromYesterday
-              : lang === 'hi'
-                ? 'कोई प्रश्न शेष नहीं'
-                : 'Queue is clear'
-          }
-          action={{ label: copy.dashboard.openRevision, to: '/app/revision' }}
-        />
-        <StatCell
-          label={copy.dashboard.accuracy}
-          value={activity.totalCheckedAnswers > 0 ? `${activity.overallAccuracy}%` : '—'}
-          hint={
-            activity.totalCheckedAnswers > 0
-              ? `${activity.totalCheckedAnswers} ${lang === 'hi' ? 'जाँचे गए उत्तर' : 'checked answers'}`
-              : lang === 'hi'
-                ? 'अभी कोई प्रयास नहीं'
-                : 'No checked answers yet'
-          }
-        />
-        <StatCell
-          label={copy.dashboard.mocksTaken}
-          value={String(activity.mockResults.length)}
-          badge={
-            bestMockScore
-              ? `${copy.dashboard.best} ${bestMockScore.score} / ${bestMockScore.maxScore}`
-              : undefined
-          }
-          hint={
-            preferredMocks.length > 0
-              ? `${preferredMocks.length} ${lang === 'hi' ? 'उपलब्ध मॉक पेपर' : 'published mock papers'}`
-              : lang === 'hi'
-                ? 'अभी कोई मॉक प्रकाशित नहीं'
-                : 'No mock papers published yet'
-          }
-        />
-        <StatCell
-          label={copy.dashboard.saved}
-          value={String(shelf.entries.length)}
-          hint={copy.dashboard.filtered}
-          action={{ label: copy.dashboard.openShelf, to: '/app/shelf' }}
-        />
+      {/* Top 4 clickable feature tiles: Mock tests, My progress, My strengths & weaknesses, Notes */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
+        {/* 1. Mock tests */}
+        <Link
+          to="/app/mocks"
+          className="card group flex flex-col justify-between p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-brand/25 bg-brand-soft text-brand-ink">
+              <ClipboardList size={19} />
+            </span>
+            <ArrowRight
+              size={16}
+              className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink"
+            />
+          </div>
+          <div className="mt-3.5">
+            <h2 className="text-[16px] font-semibold text-ink">
+              {lang === 'hi' ? 'मॉक टेस्ट' : 'Mock tests'}
+            </h2>
+            <p className="mt-1 text-[12.5px] leading-snug text-muted">
+              {preferredMocks.length > 0
+                ? lang === 'hi'
+                  ? `${preferredMocks.length} पेपर उपलब्ध · ${activity.mockResults.length} पूरे किए`
+                  : `${preferredMocks.length} papers ready · ${activity.mockResults.length} completed`
+                : lang === 'hi'
+                  ? 'पूर्ण-लंबाई और मिनी मॉक पेपर'
+                  : 'Full-length & mini timed papers'}
+            </p>
+            {bestMockScore ? (
+              <div className="mt-2.5">
+                <Badge tone="positive">
+                  {copy.dashboard.best} {bestMockScore.score}/{bestMockScore.maxScore}
+                </Badge>
+              </div>
+            ) : null}
+          </div>
+        </Link>
+
+        {/* 2. My progress (with live progress bar) */}
+        <Link
+          to="/app/progress"
+          className="card group flex flex-col justify-between p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-positive/25 bg-positive-soft text-positive">
+              <ChartNoAxesColumn size={19} />
+            </span>
+            <span className="num rounded-full bg-surface-2 px-2.5 py-0.5 text-[12.5px] font-bold text-ink">
+              {progressSummary.percent}%
+            </span>
+          </div>
+          <div className="mt-3.5">
+            <h2 className="text-[16px] font-semibold text-ink">
+              {lang === 'hi' ? 'मेरी प्रगति' : 'My progress'}
+            </h2>
+            <div className="mt-2">
+              <ProgressBar value={progressSummary.percent} tone="positive" />
+            </div>
+            <p className="mt-2 text-[12.5px] leading-snug text-muted">
+              {activity.totalCheckedAnswers > 0
+                ? lang === 'hi'
+                  ? `${activity.overallAccuracy}% सटीकता · ${progressSummary.practicedChapters}/${progressSummary.totalChapters} अध्याय`
+                  : `${activity.overallAccuracy}% accuracy · ${progressSummary.practicedChapters}/${progressSummary.totalChapters} chapters`
+                : lang === 'hi'
+                  ? 'सटीकता, गति और दैनिक प्रगति देखें'
+                  : 'Track accuracy, speed & syllabus'}
+            </p>
+          </div>
+        </Link>
+
+        {/* 3. My strengths & weaknesses */}
+        <Link
+          to="/app/strengths"
+          className="card group flex flex-col justify-between p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-amber-500/25 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+              <TrendingUp size={19} />
+            </span>
+            <ArrowRight
+              size={16}
+              className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink"
+            />
+          </div>
+          <div className="mt-3.5">
+            <h2 className="text-[16px] font-semibold text-ink">
+              {lang === 'hi' ? 'मेरी मज़बूती और कमज़ोरी' : 'My strengths & weaknesses'}
+            </h2>
+            {strengthsSummary.strong > 0 || strengthsSummary.weak > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Badge tone="positive">
+                  {strengthsSummary.strong} {lang === 'hi' ? 'मज़बूत' : 'strong'}
+                </Badge>
+                <Badge tone="negative">
+                  {strengthsSummary.weak} {lang === 'hi' ? 'ध्यान दें' : 'to improve'}
+                </Badge>
+              </div>
+            ) : (
+              <p className="mt-1 text-[12.5px] leading-snug text-muted">
+                {lang === 'hi'
+                  ? 'विषय-वार मज़बूत और कमज़ोर अध्याय जानें'
+                  : 'See chapter-by-chapter strengths & gaps'}
+              </p>
+            )}
+          </div>
+        </Link>
+
+        {/* 4. Notes */}
+        <Link
+          to="/app/notes"
+          className="card group flex flex-col justify-between p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-indigo-500/25 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
+              <BookOpenText size={19} />
+            </span>
+            <ArrowRight
+              size={16}
+              className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink"
+            />
+          </div>
+          <div className="mt-3.5">
+            <h2 className="text-[16px] font-semibold text-ink">
+              {lang === 'hi' ? 'नोट्स' : 'Notes'}
+            </h2>
+            <p className="mt-1 text-[12.5px] leading-snug text-muted">
+              {totalNotesCount > 0
+                ? lang === 'hi'
+                  ? `${totalNotesCount} अध्याय नोट्स, सूत्र और मेरे नोट्स`
+                  : `${totalNotesCount} chapter notes, formulas & notebook`
+                : lang === 'hi'
+                  ? 'संक्षिप्त नोट्स, सूत्र और व्यक्तिगत नोटबुक'
+                  : 'Quick revision notes, formulas & notebook'}
+            </p>
+          </div>
+        </Link>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
@@ -609,43 +741,6 @@ export function Dashboard() {
           </span>
         </div>
       ) : null}
-    </div>
-  )
-}
-
-function StatCell({
-  label,
-  value,
-  badge,
-  hint,
-  action,
-}: {
-  label: string
-  value: string
-  badge?: string
-  hint: string
-  action?: { label: string; to: string }
-}) {
-  return (
-    <div className="p-4 sm:p-5">
-      <p className="text-[12.5px] text-muted">{label}</p>
-      <div className="mt-1.5 flex items-baseline gap-2">
-        <span className="num font-display text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink">
-          {value}
-        </span>
-        {badge ? <Badge tone="positive">{badge}</Badge> : null}
-      </div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-[12px] text-muted">
-        <span className="truncate">{hint}</span>
-        {action ? (
-          <Link
-            to={action.to}
-            className="shrink-0 font-medium text-brand-ink hover:underline"
-          >
-            {action.label}
-          </Link>
-        ) : null}
-      </div>
     </div>
   )
 }

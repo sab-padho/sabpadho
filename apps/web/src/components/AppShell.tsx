@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bookmark,
+  BookOpenText,
   ChartNoAxesColumn,
   ChevronRight,
   ClipboardList,
@@ -16,6 +17,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  TrendingUp,
   User,
   X,
 } from 'lucide-react'
@@ -32,7 +34,16 @@ import { useExtraRevision, useRevisionDone, useShelf } from '../lib/shelf'
 import { useToast } from '../lib/toast'
 import { useCopy } from '../lib/ui-copy'
 
-type NavKey = 'desk' | 'practice' | 'mocks' | 'revision' | 'shelf' | 'progress' | 'settings'
+type NavKey =
+  | 'desk'
+  | 'practice'
+  | 'mocks'
+  | 'progress'
+  | 'strengths'
+  | 'notes'
+  | 'revision'
+  | 'shelf'
+  | 'settings'
 
 type NavItem = {
   to: string
@@ -44,16 +55,18 @@ type NavItem = {
 
 const baseLearnNav: Omit<NavItem, 'badge'>[] = [
   { to: '/app', label: 'desk', icon: Home, end: true },
-  { to: '/app/practice', label: 'practice', icon: PenLine },
   { to: '/app/mocks', label: 'mocks', icon: ClipboardList },
+  { to: '/app/practice', label: 'practice', icon: PenLine },
+  { to: '/app/progress', label: 'progress', icon: ChartNoAxesColumn },
+  { to: '/app/strengths', label: 'strengths', icon: TrendingUp },
+  { to: '/app/notes', label: 'notes', icon: BookOpenText },
   { to: '/app/revision', label: 'revision', icon: RotateCcw },
   { to: '/app/shelf', label: 'shelf', icon: Bookmark },
-  { to: '/app/progress', label: 'progress', icon: ChartNoAxesColumn },
 ]
 
 const spaceNav: NavItem[] = [{ to: '/app/settings', label: 'settings', icon: Settings }]
 
-const pageKeys: Record<string, NavKey> = {
+const pageKeys: Partial<Record<string, NavKey>> = {
   '/app': 'desk',
   '/app/practice': 'practice',
   '/app/mocks': 'mocks',
@@ -63,13 +76,25 @@ const pageKeys: Record<string, NavKey> = {
   '/app/settings': 'settings',
 }
 
+function navItemLabel(key: NavKey, copy: ReturnType<typeof useCopy>, lang: 'en' | 'hi'): string {
+  if (key === 'strengths') return lang === 'hi' ? 'मज़बूती व कमज़ोरी' : 'Strengths'
+  if (key === 'notes') return lang === 'hi' ? 'नोट्स' : 'Notes'
+  return copy.nav[key]
+}
+
 function pageTitle(pathname: string, copy: ReturnType<typeof useCopy>, lang: 'en' | 'hi') {
   if (pathname === '/app/profile') return lang === 'hi' ? 'प्रोफ़ाइल' : 'Profile'
-  if (pageKeys[pathname]) return copy.nav[pageKeys[pathname]]
+  if (pathname === '/app/strengths')
+    return lang === 'hi' ? 'मज़बूती और कमज़ोरी' : 'Strengths & weaknesses'
+  if (pathname === '/app/notes') return lang === 'hi' ? 'नोट्स' : 'Notes'
+  const key = pageKeys[pathname]
+  if (key && key !== 'strengths' && key !== 'notes') return copy.nav[key]
   if (/^\/app\/practice\/.+/.test(pathname)) return copy.nav.practice
   if (/^\/app\/mocks\/.+\/instructions$/.test(pathname)) return copy.pages.instructions
   if (/^\/app\/mocks\/.+\/attempt$/.test(pathname)) return copy.pages.examHall
   if (/^\/app\/mocks\/.+\/result$/.test(pathname)) return copy.pages.result
+  if (/^\/app\/mocks\/.+\/solutions$/.test(pathname))
+    return lang === 'hi' ? 'समाधान' : 'Solutions'
   return copy.nav.desk
 }
 
@@ -196,7 +221,12 @@ export function AppShell() {
           </div>
         </div>
 
-        <main className="mx-auto w-full max-w-[1180px] px-4 pb-12 pt-5 md:px-6 lg:pt-8">
+        <main
+          className={cn(
+            'mx-auto w-full max-w-[1180px] px-3.5 pt-4 sm:px-5 md:px-6 lg:pb-12 lg:pt-8',
+            showSidebar ? 'pb-24' : 'pb-12',
+          )}
+        >
           {!inExamHall && !inSetupMode && user && !user.passwordSet ? (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand-soft/60 px-4 py-2.5 text-[14px]">
               <div className="flex items-center gap-2 text-ink">
@@ -220,8 +250,53 @@ export function AppShell() {
         </main>
       </div>
 
+      {showSidebar ? <MobileBottomNav /> : null}
       {showSidebar && menuOpen ? <MobileSidebar onClose={() => setMenuOpen(false)} /> : null}
     </div>
+  )
+}
+
+function MobileBottomNav() {
+  const { lang } = useLang()
+  const items = [
+    { to: '/app', label: lang === 'hi' ? 'होम' : 'Home', icon: Home, end: true },
+    { to: '/app/mocks', label: lang === 'hi' ? 'मॉक' : 'Mocks', icon: ClipboardList },
+    { to: '/app/progress', label: lang === 'hi' ? 'प्रगति' : 'Progress', icon: ChartNoAxesColumn },
+    { to: '/app/strengths', label: lang === 'hi' ? 'विश्लेषण' : 'Insights', icon: TrendingUp },
+    { to: '/app/notes', label: lang === 'hi' ? 'नोट्स' : 'Notes', icon: BookOpenText },
+  ]
+
+  return (
+    <nav
+      aria-label={lang === 'hi' ? 'मोबाइल नेविगेशन' : 'Mobile navigation'}
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+    >
+      <ul className="mx-auto grid max-w-md grid-cols-5 gap-0.5">
+        {items.map((item) => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cn(
+                  'flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition',
+                  isActive
+                    ? 'bg-brand-soft/80 text-brand-ink'
+                    : 'text-muted hover:text-ink',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <item.icon size={18} strokeWidth={isActive ? 2.2 : 1.8} />
+                  <span className="truncate">{item.label}</span>
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   )
 }
 
@@ -231,7 +306,7 @@ function HeaderProfileMenu() {
   const { lang } = useLang()
   const copy = useCopy()
   const { notify } = useToast()
-  const { user, username, signOut } = useAuth()
+  const { user, username, signOutWithAnimation } = useAuth()
   const setupDone = usePrepSetupComplete(username, user?.email)
 
   const [open, setOpen] = useState(false)
@@ -262,9 +337,10 @@ function HeaderProfileMenu() {
 
   function handleLogout() {
     setOpen(false)
-    signOut()
-    notify(copy.auth.signedOut)
-    navigate('/signin', { replace: true })
+    signOutWithAnimation(() => {
+      notify(copy.auth.signedOut)
+      navigate('/signin', { replace: true })
+    })
   }
 
   return (
@@ -354,6 +430,7 @@ function SidebarNavContent({
   onNavigate?: () => void
 }) {
   const copy = useCopy()
+  const { lang } = useLang()
   const shelf = useShelf()
   const extraRevision = useExtraRevision()
   const revisionDone = useRevisionDone()
@@ -376,7 +453,7 @@ function SidebarNavContent({
         ) : null}
         <ul className="space-y-0.5">
           {learnNav.map((item) => {
-            const label = copy.nav[item.label]
+            const label = navItemLabel(item.label, copy, lang)
             return (
               <li key={item.to}>
                 <NavLink
@@ -430,7 +507,7 @@ function SidebarNavContent({
         ) : null}
         <ul className="space-y-0.5">
           {spaceNav.map((item) => {
-            const label = copy.nav[item.label]
+            const label = navItemLabel(item.label, copy, lang)
             return (
               <li key={item.to}>
                 <NavLink

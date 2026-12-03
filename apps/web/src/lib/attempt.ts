@@ -35,7 +35,23 @@ export type PracticeSprintRecord = {
   correctCount: number
   accuracy: number
   durationMinutes: number
+  durationSeconds?: number
   createdAt: string
+}
+
+export type TestPerformancePoint = {
+  id: string
+  title: string
+  shortLabel: string
+  kind: 'mock' | 'topic'
+  date: string
+  ts: number
+  accuracy: number
+  speedQpm: number
+  secPerQuestion: number
+  attempted: number
+  total: number
+  to: string
 }
 
 const ATTEMPT_PREFIX = 'sabpadho-attempt-'
@@ -216,7 +232,10 @@ export function recordPracticeSprint(input: Omit<PracticeSprintRecord, 'id' | 'l
       chapter_id: input.chapterId,
       correct_count: input.correctCount,
       total_count: input.totalQuestions,
-      duration_seconds: Math.round(input.durationMinutes * 60),
+      duration_seconds: Math.max(
+        1,
+        Math.round(input.durationSeconds ?? input.durationMinutes * 60),
+      ),
     })
   }
 }
@@ -353,6 +372,7 @@ export function useLearnerActivity() {
                 1,
                 Math.round(Number(row.duration_seconds ?? 0) / 60),
               ),
+              durationSeconds: Math.max(1, Number(row.duration_seconds ?? 0) || 60),
               createdAt: String(row.created_at),
             }
           }),
@@ -453,6 +473,39 @@ export function useLearnerActivity() {
       }
       totalQuestionsAllTime += answered
       totalCorrectAllTime += scored.correct
+
+      // Feed mock question answers into subject & chapter stats for strengths/weaknesses
+      for (const sec of paper.sections) {
+        for (const qid of sec.questionIds ?? []) {
+          const pick = snapshot.answers[qid]
+          if (pick === undefined) continue
+          const q = questionById(qid)
+          if (!q) continue
+          const isRight = pick === q.correct
+          const sub = subjectById[q.subjectId]
+          if (q.subjectId) {
+            const subPrev = subjectAgg.get(q.subjectId) ?? { attempts: 0, correct: 0, total: 0 }
+            subPrev.attempts += 1
+            subPrev.total += 1
+            if (isRight) subPrev.correct += 1
+            subjectAgg.set(q.subjectId, subPrev)
+          }
+          if (q.chapterId) {
+            const ch = allChapters.find((c) => c.id === q.chapterId)
+            const chPrev = chapterAgg.get(q.chapterId) ?? {
+              chapter: ch?.title.en || q.chapterId,
+              subject: sub?.short || q.subjectId || 'General',
+              attempts: 0,
+              correct: 0,
+              total: 0,
+            }
+            chPrev.attempts += 1
+            chPrev.total += 1
+            if (isRight) chPrev.correct += 1
+            chapterAgg.set(q.chapterId, chPrev)
+          }
+        }
+      }
     }
 
     const questionsThisWeek = weekly.reduce((sum, d) => sum + d.questions, 0)
@@ -517,6 +570,60 @@ export function useLearnerActivity() {
     combinedAttempts.sort((a, b) => b.ts - a.ts)
     const recentAttempts = combinedAttempts.slice(0, 8).map((x) => x.row)
 
+    // Chronological (oldest -> newest) accuracy & speed points across all completed tests
+    const testPerformanceHistory: TestPerformancePoint[] = [
+      ...sprints.map((sp) => {
+        const secs = Math.max(
+          15,
+          sp.durationSeconds && sp.durationSeconds > 0
+            ? sp.durationSeconds
+            : Math.max(1, sp.durationMinutes) * 60,
+        )
+        const attempted = Math.max(1, sp.totalQuestions)
+        const speedQpm = Number(((attempted / secs) * 60).toFixed(1))
+        const secPerQuestion = Math.round(secs / attempted)
+        return {
+          id: sp.id,
+          title: sp.chapterTitle,
+          shortLabel:
+            sp.chapterTitle.length > 10 ? `${sp.chapterTitle.slice(0, 9)}…` : sp.chapterTitle,
+          kind: 'topic' as const,
+          date: formatShortDate(sp.createdAt),
+          ts: Date.parse(sp.createdAt) || 0,
+          accuracy: sp.accuracy,
+          speedQpm,
+          secPerQuestion,
+          attempted: sp.totalQuestions,
+          total: sp.totalQuestions,
+          to: `/app/practice/${sp.chapterSlug}`,
+        }
+      }),
+      ...mockResults.map(({ paper, snapshot }) => {
+        const scored = scoreSnapshot(paper, snapshot, questionById)
+        const attempted = scored.correct + scored.wrong
+        const total = scored.correct + scored.wrong + scored.unattempted
+        const secs = Math.max(30, snapshot.timeUsedSeconds || 60)
+        const speedQpm = attempted > 0 ? Number(((attempted / secs) * 60).toFixed(1)) : 0
+        const secPerQuestion = attempted > 0 ? Math.round(secs / attempted) : 0
+        return {
+          id: `${paper.id}-${snapshot.submittedAt}`,
+          title: paper.title,
+          shortLabel: paper.title.length > 10 ? `${paper.title.slice(0, 9)}…` : paper.title,
+          kind: 'mock' as const,
+          date: formatShortDate(snapshot.submittedAt),
+          ts: Date.parse(snapshot.submittedAt) || 0,
+          accuracy: scored.accuracy,
+          speedQpm,
+          secPerQuestion,
+          attempted,
+          total,
+          to: `/app/mocks/${paper.id}/result`,
+        }
+      }),
+    ]
+      .sort((a, b) => a.ts - b.ts)
+      .slice(-12)
+
     const chapterPulse: ChapterPulseRow[] = Array.from(chapterAgg.values()).map((c) => ({
       chapter: c.chapter,
       subject: c.subject,
@@ -551,6 +658,7 @@ export function useLearnerActivity() {
       weeklyActivity: weekly,
       accuracyTrend: trend,
       recentAttempts,
+      testPerformanceHistory,
       chapterPulse,
       subjectAccuracyById,
       chapterStatsById,
@@ -562,5 +670,5 @@ export function useLearnerActivity() {
       mockResults,
       inProgressMock: inProgressMock ?? null,
     }
-  }, [tick, dbSprints, dbMocks, learnerId, mockPapers, questionById])
+  }, [tick, dbSprints, dbMocks, learnerId, mockPapers, questionById, subjectById, allChapters])
 }

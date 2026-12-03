@@ -18,7 +18,7 @@ export function SettingsPage() {
   const navigate = useNavigate()
   const { resolved, setMode } = useTheme()
   const { notify } = useToast()
-  const { user, preferredExam, setPreferredExam, signOut, openPasswordModal } = useAuth()
+  const { user, preferredExam, setPreferredExam, signOutWithAnimation, openPasswordModal } = useAuth()
   const { exams, getExam } = useCatalog()
   const examInfo = getExam(preferredExam)
   const [defaultLength, setDefaultLength] = useLocalStorage('sabpadho-default-length', 5)
@@ -379,9 +379,10 @@ export function SettingsPage() {
               variant="secondary"
               size="sm"
               onClick={() => {
-                signOut()
-                notify(copy.auth.signedOut)
-                navigate('/signin')
+                signOutWithAnimation(() => {
+                  notify(copy.auth.signedOut)
+                  navigate('/signin', { replace: true })
+                })
               }}
             >
               <LogOut size={13} /> {copy.settings.signOut}

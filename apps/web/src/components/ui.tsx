@@ -146,7 +146,7 @@ export function Segmented<T extends string | number>({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-[10px] border border-line bg-surface-2 p-0.5',
+        'inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] border border-line bg-surface-2 p-0.5 no-scrollbar',
         className,
       )}
     >
@@ -159,8 +159,8 @@ export function Segmented<T extends string | number>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'rounded-[8px] font-medium transition',
-              size === 'sm' ? 'px-2 py-1 text-[13.5px]' : 'px-2.5 py-1.5 text-[14.5px]',
+              'shrink-0 whitespace-nowrap rounded-[8px] font-medium transition',
+              size === 'sm' ? 'px-2.5 py-1 text-[13px]' : 'px-2.5 py-1.5 text-[13.5px] sm:text-[14.5px]',
               active
                 ? 'bg-surface text-ink shadow-[0_1px_2px_rgba(23,19,31,0.08)]'
                 : 'text-muted hover:text-ink',

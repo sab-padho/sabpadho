@@ -125,6 +125,11 @@ export type DisplacedSessionNotice = {
   activeDeviceLabel: string
 }
 
+export type AuthTransitionState = {
+  kind: 'login' | 'logout'
+  name?: string
+}
+
 export type AuthResult = {
   ok: boolean
   error?: string
@@ -187,6 +192,8 @@ type AuthValue = {
   // Exam & Sign out
   setPreferredExam: (exam: ExamId) => Promise<void>
   signOut: () => void
+  signOutWithAnimation: (onComplete?: () => void) => void
+  authTransition: AuthTransitionState | null
 }
 
 const AuthContext = createContext<AuthValue | null>(null)
@@ -571,6 +578,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pendingGoogleIdentity, setPendingGoogleIdentity] = useState<PendingGoogleIdentity | null>(
     null,
   )
+  const [authTransition, setAuthTransition] = useState<AuthTransitionState | null>(null)
+  const transitionTimerRef = useRef<number | undefined>(undefined)
+
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(transitionTimerRef.current)
+    }
+  }, [])
 
   // Preload Google Identity Services script so the native Google Account Picker opens synchronously on click
   useEffect(() => {
@@ -595,6 +610,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const applyAuthenticatedProfile = useCallback(
     (profile: LearnerProfile, displacedOthers: boolean) => {
+      window.clearTimeout(transitionTimerRef.current)
+      setAuthTransition({ kind: 'login', name: profile.firstName })
+      transitionTimerRef.current = window.setTimeout(() => {
+        setAuthTransition(null)
+      }, 950)
       persistSession(profile)
       setUser(profile)
       setDisplacedSession(null)
@@ -1688,6 +1708,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const signOutWithAnimation = useCallback(
+    (onComplete?: () => void) => {
+      const current = userRef.current
+      window.clearTimeout(transitionTimerRef.current)
+      setAuthTransition({ kind: 'logout', name: current?.firstName })
+      transitionTimerRef.current = window.setTimeout(() => {
+        signOut()
+        onComplete?.()
+        transitionTimerRef.current = window.setTimeout(() => {
+          setAuthTransition(null)
+        }, 180)
+      }, 720)
+    },
+    [signOut],
+  )
+
   const openPasswordModal = useCallback((mode: 'setup' | 'change' = 'setup') => {
     setPasswordModalMode(mode)
     setPasswordSnoozed(false)
@@ -1745,6 +1781,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAccountPassword,
         setPreferredExam,
         signOut,
+        signOutWithAnimation,
+        authTransition,
       }}
     >
       {children}

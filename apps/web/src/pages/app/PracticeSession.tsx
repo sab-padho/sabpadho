@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -11,22 +11,26 @@ import {
   Loader2,
   RotateCcw,
   Send,
-  X,
 } from 'lucide-react'
-import { Badge, Button, ButtonLink, ProgressBar, Segmented } from '../../components/ui'
-import { AccuracyRing } from '../../components/charts'
+import { Badge, Button, ButtonLink, ProgressBar } from '../../components/ui'
+import { AccuracySpeedChart } from '../../components/charts'
+import {
+  estimatePercentile,
+  QuickSummaryCard,
+  SolutionsView,
+  type SolutionItem,
+  type SolutionTab,
+} from '../../components/SolutionsView'
 import { useCatalog } from '../../lib/catalog'
 import { tintTile } from '../../components/subject-tint'
 import { cn, clamp } from '../../lib/utils'
-import { useLocalStorage, usePageTitle } from '../../lib/hooks'
+import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
 import { useCopy, subjectShortHindi } from '../../lib/ui-copy'
 import { useShelf, useExtraRevision, formatSavedOn } from '../../lib/shelf'
-import { recordPracticeSprint } from '../../lib/attempt'
+import { recordPracticeSprint, useLearnerActivity } from '../../lib/attempt'
 import { useToast } from '../../lib/toast'
 import { LangToggle } from '../../components/brand'
-
-type ReviewFilter = 'all' | 'wrong' | 'unattempted' | 'correct'
 
 export function PracticeSession() {
   const { chapterSlug = '' } = useParams()
@@ -55,12 +59,13 @@ export function PracticeSession() {
   )
 
   const [index, setIndex] = useState(0)
-  const [autoExpandSolutions] = useLocalStorage('sabpadho-auto-explain', true)
   const [answers, setAnswers] = useState<Record<string, number>>({})
   const [marked, setMarked] = useState<string[]>([])
   const [finished, setFinished] = useState(false)
-  const [showReview, setShowReview] = useState(() => autoExpandSolutions)
-  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all')
+  const [postView, setPostView] = useState<'summary' | 'solutions'>('summary')
+  const [solutionTab, setSolutionTab] = useState<SolutionTab>('all')
+  const startedAtRef = useRef<number>(Date.now())
+  const activity = useLearnerActivity()
 
   const safeIndex = session.length > 0 ? clamp(index, 0, session.length - 1) : 0
   const question = session[safeIndex]
@@ -84,11 +89,9 @@ export function PracticeSession() {
   const correctCount = results.filter((item) => item.correct).length
   const wrongCount = results.filter((item) => item.status === 'wrong').length
   const unattemptedCount = results.filter((item) => item.status === 'unattempted').length
-  const accuracy = session.length ? Math.round((correctCount / session.length) * 100) : 0
+  const attemptedCount = correctCount + wrongCount
+  const accuracy = attemptedCount ? Math.round((correctCount / attemptedCount) * 100) : 0
   const missed = results.filter((item) => item.status === 'wrong').map((item) => item.question.id)
-
-  const filteredResults =
-    reviewFilter === 'all' ? results : results.filter((item) => item.status === reviewFilter)
 
   useEffect(() => {
     if (!finished) return
@@ -96,6 +99,7 @@ export function PracticeSession() {
       extraRevision.addMany(missed)
     }
     if (chapter && subject && session.length > 0) {
+      const elapsedSec = Math.max(15, Math.round((Date.now() - startedAtRef.current) / 1000))
       recordPracticeSprint({
         subjectId: String(subject.id),
         subjectShort: subject.short,
@@ -105,7 +109,8 @@ export function PracticeSession() {
         totalQuestions: session.length,
         correctCount,
         accuracy,
-        durationMinutes: Math.max(1, Math.round(session.length * 1.2)),
+        durationMinutes: Math.max(1, Math.round(elapsedSec / 60)),
+        durationSeconds: elapsedSec,
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,8 +136,8 @@ export function PracticeSession() {
   }, [finished, question, lang, session.length])
 
   function submitTest() {
-    setShowReview(true)
-    setReviewFilter('all')
+    setPostView('summary')
+    setSolutionTab('all')
     setFinished(true)
   }
 
@@ -172,8 +177,38 @@ export function PracticeSession() {
   }
 
   if (finished) {
+    const markedSet = new Set(marked)
+    const solutionItems: SolutionItem[] = results.map((item) => ({
+      number: item.num,
+      question: item.question,
+      sectionName: chapter.title[lang],
+      userPick: item.pick,
+      marked: markedSet.has(item.question.id),
+    }))
+
+    if (postView === 'solutions') {
+      return (
+        <div className="mx-auto max-w-3xl space-y-4">
+          <SolutionsView
+            title={chapter.title[lang]}
+            subtitle={`${lang === 'hi' ? subjectShortHindi(subject.id) : subject.short} · ${correctCount}/${session.length} ${lang === 'hi' ? 'सही' : 'correct'} · ${accuracy}% ${lang === 'hi' ? 'सटीकता' : 'accuracy'}`}
+            items={solutionItems}
+            activeTab={solutionTab}
+            onTabChange={setSolutionTab}
+            onBack={() => setPostView('summary')}
+            backLabel={lang === 'hi' ? 'सारांश पर वापस जाएँ' : 'Back to summary'}
+          />
+        </div>
+      )
+    }
+
+    const percentile = estimatePercentile(
+      accuracy,
+      session.length > 0 ? attemptedCount / session.length : 0,
+    )
+
     return (
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className="mx-auto max-w-3xl space-y-5">
         <div className="flex items-center justify-between gap-3">
           <Link
             to="/app/practice"
@@ -184,191 +219,113 @@ export function PracticeSession() {
           <LangToggle />
         </div>
 
-        <div className="card overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-            <div>
-              <p className="label">{copy.practice.sprintComplete}</p>
-              <p className="mt-1 text-[14.5px] font-medium">
-                {chapter.title[lang]} ·{' '}
-                {lang === 'hi' ? subjectShortHindi(subject.id) : subject.short}
-              </p>
-            </div>
-            <Badge tone={accuracy >= 70 ? 'positive' : accuracy >= 40 ? 'warning' : 'negative'}>
-              {accuracy >= 70
-                ? copy.practice.holdingUp
-                : accuracy >= 40
-                  ? copy.practice.needsLook
-                  : copy.practice.roughStart}
-            </Badge>
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="label">{copy.practice.sprintComplete}</p>
+            <h1 className="mt-1 text-[22px] font-semibold leading-tight text-ink sm:text-[28px]">
+              {chapter.title[lang]}
+            </h1>
+            <p className="mt-0.5 text-[13.5px] text-muted">
+              {lang === 'hi' ? subjectShortHindi(subject.id) : subject.short}
+            </p>
           </div>
+          <Badge tone={accuracy >= 70 ? 'positive' : accuracy >= 40 ? 'warning' : 'negative'}>
+            {accuracy >= 70
+              ? copy.practice.holdingUp
+              : accuracy >= 40
+                ? copy.practice.needsLook
+                : copy.practice.roughStart}
+          </Badge>
+        </header>
 
-          <div className="grid gap-5 p-5 sm:grid-cols-[auto_1fr] sm:items-center">
-            <div className="flex justify-center">
-              <AccuracyRing
-                value={accuracy}
-                label={copy.practice.thisSprint}
-                size={132}
-                tone={accuracy >= 70 ? 'positive' : 'brand'}
-              />
-            </div>
+        <QuickSummaryCard
+          scoreDisplay={`${correctCount} / ${session.length}`}
+          maxScoreLabel={lang === 'hi' ? 'सही प्रश्न' : 'correct answers'}
+          percentile={percentile}
+          accuracy={accuracy}
+          attempted={attemptedCount}
+          total={session.length}
+          correct={correctCount}
+          incorrect={wrongCount}
+          unattempted={unattemptedCount}
+          markedCount={marked.length}
+          onSelectTab={(tab) => {
+            setSolutionTab(tab)
+            setPostView('solutions')
+          }}
+        />
+
+        <section className="card p-4 sm:p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <dl className="grid grid-cols-3 gap-2">
-                {[
-                  { label: copy.practice.correctLabel, value: correctCount, tone: 'text-positive' },
-                  { label: copy.practice.wrong, value: wrongCount, tone: 'text-negative' },
-                  {
-                    label: copy.practice.unattempted,
-                    value: unattemptedCount,
-                    tone: 'text-muted',
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.label}
-                    className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2"
-                  >
-                    <dt className="text-[11.5px] text-muted">{item.label}</dt>
-                    <dd className={cn('num mt-0.5 text-[18.5px] font-semibold', item.tone)}>
-                      {item.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-3 flex items-start gap-2 text-[13px] leading-relaxed text-muted">
-                <RotateCcw size={13} className="mt-0.5 shrink-0 text-brand" />
-                {missed.length
-                  ? copy.practice.missedReturn(missed.length)
-                  : copy.practice.nothingRevisit}
-                {accuracy < 40 ? (
-                  <Link
-                    to={`/subjects/${subject.slug}/${chapter.slug}`}
-                    className="link-underline shrink-0 text-brand-ink"
-                  >
-                    {copy.practice.readPrimerLink}
-                  </Link>
-                ) : null}
+              <p className="label">
+                {lang === 'hi'
+                  ? 'सटीकता और गति बनाम पिछले टेस्ट'
+                  : 'Accuracy & speed vs past tests'}
               </p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                <Button size="sm" onClick={() => setShowReview((value) => !value)}>
-                  {showReview ? copy.practice.hideAnswers : copy.practice.reviewAnswers}
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setIndex(0)
-                    setAnswers({})
-                    setMarked([])
-                    setFinished(false)
-                    setShowReview(autoExpandSolutions)
-                    setReviewFilter('all')
-                  }}
+              <p className="mt-0.5 text-[12.5px] text-muted">
+                {lang === 'hi'
+                  ? 'पिछले टेस्ट के साथ इस टेस्ट की तुलना करें।'
+                  : 'See how this test compares with your past attempts.'}
+              </p>
+            </div>
+            <Link
+              to="/app/progress"
+              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-brand-ink hover:underline"
+            >
+              {lang === 'hi' ? 'पूरा विश्लेषण' : 'Full analysis'} <ArrowRight size={12} />
+            </Link>
+          </div>
+          <div className="mt-4">
+            <AccuracySpeedChart data={activity.testPerformanceHistory} />
+          </div>
+        </section>
+
+        <div className="card p-4 sm:p-5">
+          <p className="flex items-start gap-2 text-[13.5px] leading-relaxed text-muted">
+            <RotateCcw size={14} className="mt-0.5 shrink-0 text-brand" />
+            <span>
+              {missed.length
+                ? copy.practice.missedReturn(missed.length)
+                : copy.practice.nothingRevisit}{' '}
+              {accuracy < 40 ? (
+                <Link
+                  to={`/subjects/${subject.slug}/${chapter.slug}`}
+                  className="link-underline text-brand-ink"
                 >
-                  {copy.practice.tryAgain}
-                </Button>
-                <ButtonLink to="/app/revision" variant="secondary" size="sm">
-                  {copy.practice.queue}
-                </ButtonLink>
-              </div>
-            </div>
+                  {copy.practice.readPrimerLink}
+                </Link>
+              ) : null}
+            </span>
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setIndex(0)
+                setAnswers({})
+                setMarked([])
+                startedAtRef.current = Date.now()
+                setFinished(false)
+                setPostView('summary')
+                setSolutionTab('all')
+              }}
+            >
+              <RotateCcw size={13} /> {copy.practice.tryAgain}
+            </Button>
+            <ButtonLink to="/app/revision" variant="secondary" size="sm">
+              {copy.practice.queue}
+            </ButtonLink>
+            <ButtonLink to="/app/practice" size="sm" className="sm:ml-auto">
+              {copy.practice.anotherSprint} <ArrowRight size={14} />
+            </ButtonLink>
           </div>
-
-          {showReview ? (
-            <div className="border-t border-line">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/30 px-5 py-3">
-                <p className="text-[14px] font-semibold text-ink">
-                  {lang === 'hi' ? 'प्रश्न-वार समाधान' : 'Solutions & review'}
-                </p>
-                <Segmented
-                  ariaLabel={lang === 'hi' ? 'समाधान फ़िल्टर करें' : 'Filter solutions'}
-                  size="sm"
-                  value={reviewFilter}
-                  onChange={setReviewFilter}
-                  options={[
-                    { value: 'all', label: `${copy.mock.all} (${results.length})` },
-                    { value: 'wrong', label: `${copy.practice.wrong} (${wrongCount})` },
-                    { value: 'unattempted', label: `${copy.practice.unattempted} (${unattemptedCount})` },
-                    { value: 'correct', label: `${copy.practice.correctLabel} (${correctCount})` },
-                  ]}
-                />
-              </div>
-
-              {filteredResults.length > 0 ? (
-                <ul className="divide-y divide-line">
-                  {filteredResults.map((item) => {
-                    const qPrompt = item.question.prompt[lang] || item.question.prompt.en || ''
-                    const qOpts = item.question.options[lang]?.length
-                      ? item.question.options[lang]
-                      : (item.question.options.en ?? [])
-                    const qExp =
-                      item.question.explanation[lang] || item.question.explanation.en || ''
-                    return (
-                      <li key={item.question.id} className="px-5 py-3.5">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-2">
-                            <span className="num mt-0.5 text-[12px] font-semibold text-muted">
-                              Q{item.num}
-                            </span>
-                            <p className="whitespace-pre-line text-[14px] leading-relaxed text-ink">
-                              {qPrompt}
-                            </p>
-                          </div>
-                          <Badge
-                            tone={
-                              item.correct ? 'positive' : item.attempted ? 'negative' : 'neutral'
-                            }
-                          >
-                            {item.correct ? (
-                              <>
-                                <Check size={10} /> {copy.practice.correct}
-                              </>
-                            ) : item.attempted ? (
-                              <>
-                                <X size={10} /> {copy.practice.wrong}
-                              </>
-                            ) : (
-                              copy.practice.leftBlank
-                            )}
-                          </Badge>
-                        </div>
-                        <p className="mt-2 text-[13px] text-muted">
-                          {copy.practice.correctAnswer}:{' '}
-                          <span className="font-medium text-ink-soft">
-                            {'ABCD'[item.question.correct] ?? ''}. {qOpts[item.question.correct]}
-                          </span>
-                          {item.attempted && !item.correct ? (
-                            <>
-                              {copy.practice.youPicked(
-                                `${'ABCD'[item.pick as number] ?? ''}. ${qOpts[item.pick as number]}`,
-                              )}
-                            </>
-                          ) : null}
-                        </p>
-                        {qExp ? (
-                          <p className="mt-1.5 rounded-lg bg-surface-2/70 px-3 py-2 text-[13px] leading-relaxed text-ink-soft">
-                            {qExp}
-                          </p>
-                        ) : null}
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : (
-                <p className="px-5 py-6 text-center text-[13.5px] text-muted">
-                  {lang === 'hi'
-                    ? 'इस फ़िल्टर में कोई प्रश्न नहीं है।'
-                    : 'No questions in this filter.'}
-                </p>
-              )}
-            </div>
-          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ButtonLink to="/app" variant="ghost" size="sm">
             <ChevronLeft size={14} /> {copy.practice.studyDesk}
-          </ButtonLink>
-          <ButtonLink to="/app/practice" size="sm">
-            {copy.practice.anotherSprint} <ArrowRight size={14} />
           </ButtonLink>
         </div>
       </div>
@@ -508,7 +465,7 @@ export function PracticeSession() {
                 {shelf.has(question.id) ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
                 {shelf.has(question.id) ? copy.practice.savedShelf : copy.practice.saveShelf}
               </button>
-              <span className="hidden text-[11.5px] text-muted sm:inline">·</span>
+              <span className="text-[11.5px] text-muted">·</span>
               <button
                 type="button"
                 onClick={() => {
@@ -519,7 +476,7 @@ export function PracticeSession() {
                   )
                 }}
                 className={cn(
-                  'hidden items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] transition sm:inline-flex',
+                  'inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] transition',
                   marked.includes(question.id) ? 'text-gold' : 'text-muted hover:text-ink',
                 )}
               >
@@ -528,24 +485,26 @@ export function PracticeSession() {
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
               <Button
                 variant="secondary"
                 size="sm"
                 disabled={safeIndex === 0}
                 onClick={() => setIndex((current) => Math.max(0, current - 1))}
+                className="w-full sm:w-auto"
               >
                 <ChevronLeft size={14} /> {copy.attempt.previous}
               </Button>
 
               {lastQuestion ? (
-                <Button size="sm" onClick={submitTest}>
+                <Button size="sm" onClick={submitTest} className="w-full sm:w-auto">
                   {copy.practice.finish} <Check size={14} />
                 </Button>
               ) : (
                 <Button
                   size="sm"
                   onClick={() => setIndex((current) => Math.min(session.length - 1, current + 1))}
+                  className="w-full sm:w-auto"
                 >
                   {copy.practice.next} <ArrowRight size={14} />
                 </Button>

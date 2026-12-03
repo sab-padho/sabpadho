@@ -43,10 +43,128 @@ export function GoogleIcon({ size = 18 }: { size?: number }) {
 export function AuthModals() {
   return (
     <>
+      <AuthTransitionOverlay />
       <SessionConflictDialog />
       <DisplacedSessionDialog />
       <SetPasswordDialog />
     </>
+  )
+}
+
+function AuthTransitionOverlay() {
+  const { authTransition } = useAuth()
+  const { lang } = useLang()
+  const [progress, setProgress] = useState(0)
+
+  useEffect(() => {
+    if (!authTransition) {
+      setProgress(0)
+      return
+    }
+    setProgress(18)
+    const t1 = window.setTimeout(() => setProgress(64), 180)
+    const t2 = window.setTimeout(() => setProgress(100), authTransition.kind === 'login' ? 560 : 420)
+    return () => {
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+    }
+  }, [authTransition])
+
+  if (!authTransition) return null
+
+  const isLogin = authTransition.kind === 'login'
+  const title = isLogin
+    ? lang === 'hi'
+      ? authTransition.name
+        ? `वापसी पर स्वागत है, ${authTransition.name}`
+        : 'लॉग इन हो गया'
+      : authTransition.name
+        ? `Welcome back, ${authTransition.name}`
+        : 'Signed in'
+    : lang === 'hi'
+      ? 'साइन आउट हो रहा है…'
+      : 'Signing you out…'
+
+  const statusText = isLogin
+    ? progress < 50
+      ? lang === 'hi'
+        ? 'सत्र सत्यापित हो रहा है…'
+        : 'Verifying your session…'
+      : progress < 95
+        ? lang === 'hi'
+          ? 'आपका डैशबोर्ड और मॉक टेस्ट लोड हो रहे हैं…'
+          : 'Preparing your dashboard & tests…'
+        : lang === 'hi'
+          ? 'तैयार! डैशबोर्ड खुल रहा है…'
+          : 'Ready! Opening your workspace…'
+    : progress < 60
+      ? lang === 'hi'
+        ? 'आपकी प्रगति सुरक्षित की जा रही है…'
+        : 'Saving your study progress…'
+      : lang === 'hi'
+        ? 'डिवाइस सत्र बंद किया जा रहा है…'
+        : 'Closing this device session…'
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-canvas/85 p-4 backdrop-blur-md animate-fade-in"
+    >
+      <div className="w-full max-w-[380px] rounded-2xl border border-line bg-surface p-6 text-center shadow-[var(--shadow-modal)] animate-scale-in">
+        <div className="relative mx-auto mb-4 flex h-14 w-14 items-center justify-center">
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute inset-0 rounded-2xl animate-pulse-ring',
+              isLogin ? 'bg-accent/25' : 'bg-amber-500/20',
+            )}
+          />
+          <span
+            className={cn(
+              'relative flex h-14 w-14 items-center justify-center rounded-2xl border shadow-xs transition-colors duration-300',
+              isLogin
+                ? 'border-accent/25 bg-accent-soft text-accent'
+                : 'border-amber-500/25 bg-amber-50 text-amber-700',
+            )}
+          >
+            {isLogin ? <Check size={26} strokeWidth={2.5} /> : <LogOut size={24} />}
+          </span>
+        </div>
+
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+          {isLogin
+            ? lang === 'hi'
+              ? 'लॉग इन सफल'
+              : 'Login successful'
+            : lang === 'hi'
+              ? 'सत्र समाप्त'
+              : 'Ending session'}
+        </p>
+
+        <h2 className="mt-1.5 font-display text-[20px] font-bold tracking-tight text-ink">
+          {title}
+        </h2>
+
+        <p className="mt-1 text-[13.5px] text-ink-2">{statusText}</p>
+
+        <div className="mt-5">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+            <div
+              className={cn(
+                'h-full rounded-full transition-[width] duration-300 ease-out',
+                isLogin ? 'bg-accent' : 'bg-amber-500',
+              )}
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <div className="mt-2 flex items-center justify-between text-[11.5px] font-medium text-ink-3 tabular-nums">
+            <span>{isLogin ? (lang === 'hi' ? 'वर्कस्पेस लोड हो रहा है' : 'Loading workspace') : (lang === 'hi' ? 'सुरक्षित लॉग आउट' : 'Securing account')}</span>
+            <span>{progress}%</span>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 

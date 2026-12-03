@@ -14,7 +14,7 @@ export function ProfilePage() {
   const copy = useCopy()
   const navigate = useNavigate()
   const { notify } = useToast()
-  const { user, preferredExam, openPasswordModal, signOut } = useAuth()
+  const { user, preferredExam, openPasswordModal, signOutWithAnimation } = useAuth()
   const { getExam } = useCatalog()
 
   usePageTitle(lang === 'hi' ? 'प्रोफ़ाइल' : 'Profile')
@@ -26,9 +26,10 @@ export function ProfilePage() {
   const plan = user?.plan ?? learner.plan
 
   function handleLogout() {
-    signOut()
-    notify(copy.auth.signedOut)
-    navigate('/signin', { replace: true })
+    signOutWithAnimation(() => {
+      notify(copy.auth.signedOut)
+      navigate('/signin', { replace: true })
+    })
   }
 
   return (

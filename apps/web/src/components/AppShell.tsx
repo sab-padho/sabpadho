@@ -79,7 +79,7 @@ export function AppShell() {
   const { lang } = useLang()
   const { isPlayableMock } = useCatalog()
   const { user, username, preferredExam, openPasswordModal } = useAuth()
-  const setupDone = usePrepSetupComplete(username)
+  const setupDone = usePrepSetupComplete(username, user?.email)
   const [menuOpen, setMenuOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage(
     'sabpadho-sidebar-collapsed',
@@ -223,7 +223,7 @@ function HeaderProfileMenu() {
   const copy = useCopy()
   const { notify } = useToast()
   const { user, username, signOut } = useAuth()
-  const setupDone = usePrepSetupComplete(username)
+  const setupDone = usePrepSetupComplete(username, user?.email)
 
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)

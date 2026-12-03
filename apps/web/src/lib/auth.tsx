@@ -1105,6 +1105,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyAuthenticatedProfile, deviceId, deviceLabel],
   )
 
+  // Route a verified Google OAuth identity: returning learners sign straight in with their
+  // existing username; only brand-new sign-ups are prompted to choose a username.
+  const handleGoogleOAuthResult = useCallback(
+    async (identity: PendingGoogleIdentity) => {
+      setOAuthError(null)
+      setOAuthNotFound(false)
+
+      const existingResult = await completeGoogleIdentity({
+        name: identity.name,
+        email: identity.email,
+        mode: 'signin',
+        preferredExam: identity.preferredExam,
+        from: identity.from,
+      })
+
+      if (existingResult.ok || existingResult.conflict) {
+        return
+      }
+
+      if (existingResult.notFound) {
+        if (identity.mode === 'signup') {
+          setPendingGoogleIdentity(identity)
+          return
+        }
+        setOAuthNotFound(true)
+        setOAuthError(existingResult.error || 'No account found for this Google account.')
+        return
+      }
+
+      setOAuthError(existingResult.error || 'Could not sign in with Google.')
+    },
+    [completeGoogleIdentity],
+  )
+
   // Launch Google's official Account Picker directly (via Google Identity Services / OAuth 2.0 or Supabase Google OAuth)
   const startGoogleAuth = useCallback(
     async ({
@@ -1155,9 +1189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               } catch {
                 /* ignore */
               }
-              setOAuthError(null)
-              setOAuthNotFound(false)
-              setPendingGoogleIdentity({ name: info.name, email: info.email, mode, preferredExam, from })
+              await handleGoogleOAuthResult({ name: info.name, email: info.email, mode, preferredExam, from })
             },
             error_callback: (err) => {
               if (err?.type === 'popup_failed_to_open') {
@@ -1204,7 +1236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         'Google OAuth is not configured in this environment yet. Set VITE_GOOGLE_CLIENT_ID (or VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY) in your environment variables.',
       )
     },
-    [completeGoogleIdentity],
+    [handleGoogleOAuthResult],
   )
 
   // Handle return from direct Google OAuth 2.0 redirect (#state=sabpadho_google_oauth&access_token=...)
@@ -1251,9 +1283,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const parsedIntent = consumeIntent()
         void fetchGoogleUserInfo(accessToken).then(async (info) => {
           if (cancelled || !info) return
-          setOAuthError(null)
-          setOAuthNotFound(false)
-          setPendingGoogleIdentity({
+          await handleGoogleOAuthResult({
             name: info.name,
             email: info.email,
             mode: parsedIntent.mode === 'signin' ? 'signin' : 'signup',
@@ -1302,9 +1332,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         (typeof meta.name === 'string' && meta.name) ||
         extractGmailUsername(supaUser.email)
 
-      setOAuthError(null)
-      setOAuthNotFound(false)
-      setPendingGoogleIdentity({
+      await handleGoogleOAuthResult({
         name: fullName,
         email: supaUser.email,
         mode: parsedIntent.mode === 'signin' ? 'signin' : 'signup',
@@ -1329,7 +1357,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true
       listener.subscription.unsubscribe()
     }
-  }, [completeGoogleIdentity])
+  }, [handleGoogleOAuthResult])
 
   const checkUsernameAvailable = useCallback(async (raw: string, email?: string) => {
     const username = normalizeUsername(raw)

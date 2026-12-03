@@ -11,6 +11,7 @@ import {
   Play,
   RotateCcw,
   Sparkles,
+  Target,
 } from 'lucide-react'
 import { Badge, ButtonLink, ProgressBar } from '../../components/ui'
 import { TrendChart, WeeklyActivityChart } from '../../components/charts'
@@ -22,6 +23,7 @@ import { tintTile } from '../../components/subject-tint'
 import { cn } from '../../lib/utils'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
+import { useToast } from '../../lib/toast'
 import {
   localDate,
   mockKindLabel,
@@ -33,10 +35,12 @@ import {
 export function Dashboard() {
   const { lang } = useLang()
   const copy = useCopy()
+  const { notify } = useToast()
   usePageTitle(copy.nav.desk)
 
-  const { user, preferredExam } = useAuth()
+  const { user, preferredExam, setPreferredExam } = useAuth()
   const {
+    exams,
     subjectsForExam,
     mocksForExam,
     allChapters,
@@ -158,7 +162,38 @@ export function Dashboard() {
             </p>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {exams.length > 0 ? (
+            <label className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[13.5px] font-medium text-ink shadow-[var(--shadow-xs)] transition hover:border-line-strong">
+              <Target size={14} className="shrink-0 text-brand" aria-hidden="true" />
+              <span className="sr-only">
+                {lang === 'hi' ? 'लक्ष्य परीक्षा बदलें' : 'Switch target exam'}
+              </span>
+              <select
+                aria-label={lang === 'hi' ? 'लक्ष्य परीक्षा बदलें' : 'Switch target exam'}
+                value={preferredExam}
+                onChange={async (event) => {
+                  const nextExamId = event.target.value
+                  await setPreferredExam(nextExamId)
+                  const nextExam = exams.find((item) => item.id === nextExamId)
+                  const label = nextExam?.shortLabel || nextExamId
+                  notify(
+                    lang === 'hi'
+                      ? `लक्ष्य परीक्षा ${label} पर बदली गई`
+                      : `Target exam switched to ${label}`,
+                    'success',
+                  )
+                }}
+                className="cursor-pointer bg-transparent pr-1 text-[13.5px] font-medium text-ink outline-none"
+              >
+                {exams.map((exam) => (
+                  <option key={exam.id} value={exam.id}>
+                    {exam.shortLabel}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <ButtonLink to="/app/practice" size="sm">
             <PenLine size={14} /> {copy.dashboard.startSprint}
           </ButtonLink>

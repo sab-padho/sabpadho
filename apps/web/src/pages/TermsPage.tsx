@@ -12,7 +12,7 @@ export function TermsPage() {
   useSeo({
     title: 'Terms of Service',
     description:
-      'SabPadho Terms of Service: rules and conditions governing your use of the SabPadho exam preparation website, Progressive Web App, practice sprints, and mock tests.',
+      'SabPadho Terms of Service: rules and conditions governing your use of the SabPadho exam preparation website, Progressive Web App, practice tests, and mock tests.',
     canonicalPath: '/terms',
     ogType: 'article',
     jsonLd: {
@@ -50,7 +50,7 @@ export function TermsPage() {
             </h2>
             <p>
               SabPadho provides bilingual educational content, chapter primers, topic practice
-              sprints, timed mock tests, and spaced-revision tools for competitive examinations in
+              tests, timed mock tests, and spaced-revision tools for competitive examinations in
               India, including SSC CGL, SSC CHSL, SSC GD, Railways, and Banking exams.
             </p>
             <p>

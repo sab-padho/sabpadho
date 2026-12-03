@@ -133,6 +133,92 @@ function readSharedNotes(): ChapterNote[] {
   }
 }
 
+function normalizeMockSections(raw: unknown): MockSection[] {
+  let list = raw
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list)
+    } catch {
+      return []
+    }
+  }
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((sec, idx) => ({
+      id: String(sec.id ?? `sec-${idx + 1}`),
+      name: String(sec.name ?? `Section ${idx + 1}`),
+      subjectIds: Array.isArray(sec.subjectIds) ? (sec.subjectIds.map(String) as SubjectId[]) : [],
+      questionIds: Array.isArray(sec.questionIds) ? sec.questionIds.map(String).filter(Boolean) : [],
+      patternQuestions:
+        sec.patternQuestions !== undefined && sec.patternQuestions !== null
+          ? Number(sec.patternQuestions)
+          : undefined,
+      minutes:
+        sec.minutes !== undefined && sec.minutes !== null ? Number(sec.minutes) : undefined,
+      marksPerQuestion:
+        sec.marksPerQuestion !== undefined && sec.marksPerQuestion !== null
+          ? Number(sec.marksPerQuestion)
+          : undefined,
+      negativeMarksPerQuestion:
+        sec.negativeMarksPerQuestion !== undefined && sec.negativeMarksPerQuestion !== null
+          ? Number(sec.negativeMarksPerQuestion)
+          : undefined,
+      selectionMode:
+        sec.selectionMode === 'manual' || sec.selectionMode === 'random'
+          ? sec.selectionMode
+          : undefined,
+      chapterQuestionCounts:
+        sec.chapterQuestionCounts && typeof sec.chapterQuestionCounts === 'object'
+          ? (sec.chapterQuestionCounts as Record<string, number>)
+          : undefined,
+    }))
+}
+
+function resolveMockDurationMinutes(rawMinutes: unknown, sections: MockSection[]): number {
+  const parsed = Number(rawMinutes)
+  if (Number.isFinite(parsed) && parsed > 0) return parsed
+  const sectionTotal = sections.reduce((sum, sec) => sum + (Number(sec.minutes) || 0), 0)
+  return sectionTotal > 0 ? sectionTotal : 60
+}
+
+/**
+ * PostgREST applies a 1,000-row per-request cap. Page the published question
+ * bank so mock papers referencing questions beyond the first 1,000 rows always
+ * resolve cleanly on the learner side.
+ */
+async function fetchAllPublishedQuestions() {
+  if (!supabase) return { data: null, error: null }
+  const pageSize = 1000
+  const maxRows = 100_000
+  const first = await supabase
+    .from('questions')
+    .select('*', { count: 'exact' })
+    .eq('status', 'Published')
+    .order('updated_at', { ascending: false })
+    .range(0, pageSize - 1)
+  if (first.error) return first
+  const rows = [...(first.data ?? [])]
+  const total = Math.min(first.count ?? rows.length, maxRows)
+  const pageCount = Math.ceil(total / pageSize)
+  if (pageCount <= 1) return { ...first, data: rows }
+  const pages = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) => {
+      const from = (index + 1) * pageSize
+      return supabase!
+        .from('questions')
+        .select('*')
+        .eq('status', 'Published')
+        .order('updated_at', { ascending: false })
+        .range(from, Math.min(from + pageSize - 1, total - 1))
+    }),
+  )
+  const failed = pages.find((page) => page.error)
+  if (failed) return { data: rows, error: failed.error }
+  for (const page of pages) rows.push(...(page.data ?? []))
+  return { ...first, data: rows }
+}
+
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true)
   const [isLiveDb, setIsLiveDb] = useState(false)
@@ -313,20 +399,28 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
           }
 
           if (Array.isArray(payload.mocks)) {
-            const apiMocks: MockPaper[] = payload.mocks.map((m) => ({
-              id: String(m.id),
-              title: String(m.title ?? m.id),
-              exam: String(m.exam ?? '') as ExamId,
-              kind: ((m.kind as MockKind) ?? 'Mini'),
-              durationMinutes: Number(m.durationMinutes ?? m.duration ?? 60),
-              status: ((m.learnerStatus as MockStatus) ?? 'available'),
-              opensOn: m.opensOn ? String(m.opensOn) : undefined,
-              submittedOn: m.submittedOn ? String(m.submittedOn) : undefined,
-              scoreLabel: m.scoreLabel ? String(m.scoreLabel) : undefined,
-              description: String(m.descriptionEn ?? ''),
-              descriptionHi: String(m.descriptionHi ?? m.descriptionEn ?? ''),
-              sections: Array.isArray(m.sections) ? (m.sections as MockSection[]) : [],
-            }))
+            const apiMocks: MockPaper[] = payload.mocks.map((m) => {
+              const sections = normalizeMockSections(
+                Array.isArray(m.sections) ? m.sections : m.sectionDetails,
+              )
+              return {
+                id: String(m.id),
+                title: String(m.title ?? m.id),
+                exam: String(m.exam ?? '') as ExamId,
+                kind: ((m.kind as MockKind) ?? 'Mini'),
+                durationMinutes: resolveMockDurationMinutes(
+                  m.durationMinutes ?? m.duration ?? m.minutes,
+                  sections,
+                ),
+                status: ((m.learnerStatus as MockStatus) ?? 'available'),
+                opensOn: m.opensOn ? String(m.opensOn) : undefined,
+                submittedOn: m.submittedOn ? String(m.submittedOn) : undefined,
+                scoreLabel: m.scoreLabel ? String(m.scoreLabel) : undefined,
+                description: String(m.descriptionEn ?? ''),
+                descriptionHi: String(m.descriptionHi ?? m.descriptionEn ?? ''),
+                sections,
+              }
+            })
             setMockPapers(apiMocks)
           }
 
@@ -367,7 +461,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
           .select('*')
           .eq('status', 'Published')
           .order('sort_order', { ascending: true }),
-        supabase.from('questions').select('*').eq('status', 'Published'),
+        fetchAllPublishedQuestions(),
         supabase.from('mock_tests').select('*').eq('status', 'Published'),
         supabase
           .from('exams')
@@ -475,20 +569,23 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       }
 
       if (!mocksRes.error && Array.isArray(mocksRes.data)) {
-        const dbMocks: MockPaper[] = mocksRes.data.map((m) => ({
-          id: m.id,
-          title: m.title,
-          exam: m.exam as ExamId,
-          kind: (m.kind as MockKind) ?? 'Mini',
-          durationMinutes: m.duration_minutes ?? 60,
-          status: (m.learner_status as MockStatus) ?? 'available',
-          opensOn: m.opens_on ?? undefined,
-          submittedOn: m.submitted_on ?? undefined,
-          scoreLabel: m.score_label ?? undefined,
-          description: m.description_en ?? '',
-          descriptionHi: m.description_hi ?? '',
-          sections: Array.isArray(m.sections) ? (m.sections as MockSection[]) : [],
-        }))
+        const dbMocks: MockPaper[] = mocksRes.data.map((m) => {
+          const sections = normalizeMockSections(m.sections)
+          return {
+            id: m.id,
+            title: m.title,
+            exam: m.exam as ExamId,
+            kind: (m.kind as MockKind) ?? 'Mini',
+            durationMinutes: resolveMockDurationMinutes(m.duration_minutes, sections),
+            status: (m.learner_status as MockStatus) ?? 'available',
+            opensOn: m.opens_on ?? undefined,
+            submittedOn: m.submitted_on ?? undefined,
+            scoreLabel: m.score_label ?? undefined,
+            description: m.description_en ?? '',
+            descriptionHi: m.description_hi ?? '',
+            sections,
+          }
+        })
         setMockPapers(dbMocks)
       }
 
@@ -669,10 +766,14 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       const m = mockPapers.find((paper) => paper.id === id)
       return Boolean(
-        m && m.status !== 'scheduled' && m.sections.some((sec) => sec.questionIds.length > 0),
+        m &&
+          m.status !== 'scheduled' &&
+          m.sections.some((sec) =>
+            (sec.questionIds ?? []).some((qid) => questionMap.has(qid)),
+          ),
       )
     },
-    [mockPapers],
+    [mockPapers, questionMap],
   )
 
   const isChapterFree = useCallback((chapter: Chapter) => Boolean(chapter.isFree), [])

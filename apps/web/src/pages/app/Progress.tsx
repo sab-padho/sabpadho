@@ -238,8 +238,8 @@ export function Progress() {
                 </p>
                 <p className="mt-1 text-[13px] text-muted">
                   {lang === 'hi'
-                    ? 'अभ्यास स्प्रिंट पूरा करते ही अध्याय-वार सटीकता यहाँ दिखाई देगी।'
-                    : 'Complete a topic sprint to see chapter-by-chapter accuracy here.'}
+                    ? 'अभ्यास टेस्ट पूरा करते ही अध्याय-वार सटीकता यहाँ दिखाई देगी।'
+                    : 'Complete a topic test to see chapter-by-chapter accuracy here.'}
                 </p>
               </div>
             )}

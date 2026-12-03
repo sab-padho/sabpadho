@@ -72,7 +72,7 @@ export function SettingsPage() {
                 <p className="mt-0.5 text-[13px] text-muted">
                   {lang === 'hi'
                     ? 'आपका अध्ययन डेस्क, अभ्यास और मॉक टेस्ट इसी चुनी हुई परीक्षा पर केंद्रित रहेंगे।'
-                    : 'Your study desk, practice sprints, and mock tests stay focused on this exam until you switch it here.'}
+                    : 'Your study desk, practice tests, and mock tests stay focused on this exam until you switch it here.'}
                 </p>
               </div>
               {preferredExam ? <Badge tone="brand">{preferredExam}</Badge> : null}

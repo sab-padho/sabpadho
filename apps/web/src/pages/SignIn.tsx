@@ -50,7 +50,7 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
     description:
       mode === 'signup'
         ? 'Create your SabPadho account with Google and select your target exam across SSC CGL, CHSL, GD, Railways, and Banking.'
-        : 'Sign in to your SabPadho study desk to continue topic sprints, timed mock tests, and spaced revision.',
+        : 'Sign in to your SabPadho study desk to continue topic tests, timed mock tests, and spaced revision.',
     canonicalPath: mode === 'signup' ? '/signup' : '/signin',
   })
 
@@ -193,12 +193,12 @@ export function SignIn({ initialMode }: { initialMode?: 'signin' | 'signup' }) {
           <p className="mt-2.5 max-w-[310px] text-[14.5px] leading-relaxed text-muted">
             {lang === 'hi'
               ? 'अंग्रेज़ी और हिंदी में अध्यायवार अभ्यास, टाइम्ड मॉक टेस्ट और गलतियों का समयबद्ध दोहराव।'
-              : 'Chapter-wise practice sprints, timed mock papers, and spaced revision in English and हिंदी.'}
+              : 'Chapter-wise practice tests, timed mock papers, and spaced revision in English and हिंदी.'}
           </p>
 
           <ul className="mt-6 space-y-2 text-left text-[14px] text-ink-soft">
             {[
-              lang === 'hi' ? 'विस्तृत हल के साथ टॉपिक स्प्रिंट' : 'Topic sprints with worked solutions',
+              lang === 'hi' ? 'विस्तृत हल के साथ टॉपिक टेस्ट' : 'Topic tests with worked solutions',
               lang === 'hi' ? 'परीक्षा पैटर्न पर आधारित मॉक टेस्ट' : 'Exam-pattern timed mock tests',
               lang === 'hi' ? 'गलत प्रश्नों की स्वचालित रिवीज़न सूची' : 'Smart revision queue for missed questions',
             ].map((point) => (

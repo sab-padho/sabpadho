@@ -66,7 +66,7 @@ export function PrivacyPage() {
               </li>
               <li>
                 <strong className="text-ink">Study Activity &amp; Progress Data:</strong> Topic
-                sprint responses, mock test attempts and scores, bookmarked questions on your shelf,
+                test responses, mock test attempts and scores, bookmarked questions on your shelf,
                 and spaced-revision schedules.
               </li>
               <li>
@@ -83,7 +83,7 @@ export function PrivacyPage() {
             <ul className="list-disc space-y-1.5 pl-5">
               <li>Authenticate your identity and create or access your SabPadho learner account;</li>
               <li>
-                Save and synchronize your practice sprints, mock test results, bookmarks, and
+                Save and synchronize your practice tests, mock test results, bookmarks, and
                 revision queue;
               </li>
               <li>Customize syllabus chapters and mock papers for your chosen target exam;</li>

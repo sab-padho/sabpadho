@@ -79,8 +79,8 @@ export function PracticeSetup() {
             title={lang === 'hi' ? 'अभी कोई विषय प्रकाशित नहीं है' : 'No subjects published yet'}
             body={
               lang === 'hi'
-                ? 'एडमिन पोर्टल से विषय, अध्याय और प्रश्न जुड़ने पर आप यहाँ अभ्यास स्प्रिंट शुरू कर सकेंगे।'
-                : 'Once subjects, chapters, and questions are published in the Admin Portal, topic sprints will be ready here.'
+                ? 'एडमिन पोर्टल से विषय, अध्याय और प्रश्न जुड़ने पर आप यहाँ अभ्यास टेस्ट शुरू कर सकेंगे।'
+                : 'Once subjects, chapters, and questions are published in the Admin Portal, topic tests will be ready here.'
             }
           />
         </div>

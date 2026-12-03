@@ -15,7 +15,7 @@ export function SubjectsPage() {
   const { lang } = useLang()
   usePageTitle(
     copy.library.title,
-    'Explore Quantitative Aptitude, Reasoning, English, General Awareness, and Hindi chapters with worked examples and bilingual practice sprints for SSC, Railways, and Banking exams.',
+    'Explore Quantitative Aptitude, Reasoning, English, General Awareness, and Hindi chapters with worked examples and bilingual practice tests for SSC, Railways, and Banking exams.',
   )
   const { subjects, questionsForSubject, isChapterFree, partitionSubjectsByExam } = useCatalog()
   const { email, preferredExam } = useAuth()
@@ -59,8 +59,8 @@ export function SubjectsPage() {
               ? `आपकी चुनी हुई ${preferredExam} परीक्षा के सभी विषय नीचे खुले हैं। अन्य परीक्षाओं के अध्याय नीचे "Others" में व्यवस्थित हैं।`
               : `All subjects and chapters for your preferred ${preferredExam} track are unlocked below. Chapters for other exams are neatly tucked in the “Others” section.`
             : lang === 'hi'
-              ? `प्रत्येक विषय का पहला अध्याय सभी के लिए निःशुल्क खुला है (${freeChaptersCount} सैंपल अध्याय)। बाकी सभी ${totalChapters - freeChaptersCount} अध्यायों, प्रैक्टिस स्प्रिंट और मॉक टेस्ट के लिए निःशुल्क साइन अप करें।`
-              : `Read the first starter chapter of every subject for free (${freeChaptersCount} free primers). Sign up for free and select your target exam to unlock all ${totalChapters} chapters, sprints, and mocks.`}
+              ? `प्रत्येक विषय का पहला अध्याय सभी के लिए निःशुल्क खुला है (${freeChaptersCount} सैंपल अध्याय)। बाकी सभी ${totalChapters - freeChaptersCount} अध्यायों, प्रैक्टिस टेस्ट और मॉक टेस्ट के लिए निःशुल्क साइन अप करें।`
+              : `Read the first starter chapter of every subject for free (${freeChaptersCount} free primers). Sign up for free and select your target exam to unlock all ${totalChapters} chapters, tests, and mocks.`}
         </p>
       </div>
 
@@ -79,7 +79,7 @@ export function SubjectsPage() {
               <p className="mt-0.5 text-[13.5px] leading-relaxed text-muted">
                 {lang === 'hi'
                   ? 'निःशुल्क साइन अप करें और अपनी परीक्षा (SSC CGL, CHSL, GD, Railways या Banking) चुनकर पूरा सिलेबस अनलॉक करें।'
-                  : 'Sign up for free and pick your target exam (SSC CGL, CHSL, GD, Railways, or Banking) to unlock locked primers, practice sprints, and mocks.'}
+                  : 'Sign up for free and pick your target exam (SSC CGL, CHSL, GD, Railways, or Banking) to unlock locked primers, practice tests, and mocks.'}
               </p>
             </div>
           </div>
@@ -133,7 +133,7 @@ export function SubjectsPage() {
               ? copy.library.alreadyTitle
               : lang === 'hi'
                 ? 'सभी अध्याय और प्रैक्टिस सेट अनलॉक करना चाहते हैं?'
-                : 'Want access to all chapters, practice sprints & mocks?'}
+                : 'Want access to all chapters, practice tests & mocks?'}
           </h2>
           <p className="mt-1 text-[14.5px] text-muted">
             {isSignedIn

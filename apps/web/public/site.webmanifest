@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "SabPadho — Exam Prep, Sprints & Mock Tests",
+  "name": "SabPadho — Exam Prep, Tests & Mock Tests",
   "short_name": "SabPadho",
-  "description": "Bilingual exam preparation for SSC CGL, CHSL, GD, Railways & Banking: chapter primers, topic sprints, timed mock tests, and spaced revision in English & हिंदी.",
+  "description": "Bilingual exam preparation for SSC CGL, CHSL, GD, Railways & Banking: chapter primers, topic tests, timed mock tests, and spaced revision in English & हिंदी.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -54,9 +54,9 @@
       "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "Topic sprints",
+      "name": "Topic tests",
       "short_name": "Practice",
-      "description": "Start a chapter practice sprint",
+      "description": "Start a chapter practice test",
       "url": "/app/practice",
       "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },

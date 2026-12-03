@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 
 const DEFAULT_TITLE = 'SabPadho — Bilingual Exam Prep for SSC, Railways & Banking'
 const DEFAULT_DESCRIPTION =
-  'SabPadho is a bilingual exam preparation platform for SSC CGL, CHSL, GD, Railways, and Banking: chapter primers, topic sprints with worked reasoning, timed mock tests, and spaced revision in English & हिंदी.'
+  'SabPadho is a bilingual exam preparation platform for SSC CGL, CHSL, GD, Railways, and Banking: chapter primers, topic tests with worked reasoning, timed mock tests, and spaced revision in English & हिंदी.'
 
 function resolveSiteOrigin(): string {
   const configured = (import.meta.env.VITE_SITE_URL as string | undefined)?.trim()

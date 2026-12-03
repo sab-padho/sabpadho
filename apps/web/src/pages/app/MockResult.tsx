@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -5,11 +6,12 @@ import {
   Check,
   Clock,
   Flag,
+  Loader2,
   RotateCcw,
   Target,
   X,
 } from 'lucide-react'
-import { Badge, ButtonLink, SectionLabel } from '../../components/ui'
+import { Badge, ButtonLink, SectionLabel, Segmented } from '../../components/ui'
 import { AccuracyRing, ScoreSplitBar, SectionScoreBars } from '../../components/charts'
 import { paperQuestionCount } from '../../data/mocks'
 import { useCatalog } from '../../lib/catalog'
@@ -19,6 +21,8 @@ import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
 import { useCopy, sectionName, subjectShortByLabel } from '../../lib/ui-copy'
 
+type ReviewFilter = 'all' | 'wrong' | 'unattempted' | 'correct'
+
 function formatScore(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
 }
@@ -27,10 +31,25 @@ export function MockResult() {
   const { lang } = useLang()
   const copy = useCopy()
   const { mockId = '' } = useParams()
-  const { getMock, questionById, allChapters, chapterById, subjectById } = useCatalog()
+  const { getMock, questionById, allChapters, chapterById, subjectById, loading } = useCatalog()
   const paper = getMock(mockId)
   const stored = loadResult(mockId)
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all')
   usePageTitle(paper ? copy.result.title(paper.title) : copy.result.fallback)
+
+  if (loading && !paper) {
+    return (
+      <div className="card mx-auto max-w-md p-6 text-center">
+        <Loader2 size={22} className="mx-auto animate-spin text-brand" />
+        <p className="mt-3 text-[15px] font-medium">
+          {lang === 'hi' ? 'परिणाम लोड हो रहा है…' : 'Loading result…'}
+        </p>
+        <ButtonLink to="/app/mocks" variant="ghost" size="sm" className="mt-4">
+          {copy.result.backToMocks}
+        </ButtonLink>
+      </div>
+    )
+  }
 
   if (!paper) {
     return (
@@ -69,19 +88,29 @@ export function MockResult() {
   const { score, maxScore, correct, wrong, unattempted, accuracy, sections } = scored
   const timeUsed = formatClock(stored.timeUsedSeconds)
 
-  const reviewItems = paper.sections.flatMap((section) =>
-    section.questionIds.flatMap((qid) => {
-      const picked = stored.answers[qid]
+  let questionNumber = 0
+  const allReviewItems = paper.sections.flatMap((section) =>
+    (section.questionIds ?? []).flatMap((qid) => {
       const question = questionById(qid)
-      if (!question || picked === undefined || picked === question.correct) return []
-      return [{ questionId: qid, picked }]
+      if (!question) return []
+      questionNumber += 1
+      const picked = stored.answers[qid]
+      const status: 'correct' | 'wrong' | 'unattempted' =
+        picked === undefined ? 'unattempted' : picked === question.correct ? 'correct' : 'wrong'
+      return [{ num: questionNumber, questionId: qid, question, picked, status }]
     }),
   )
 
+  const filteredReviewItems =
+    reviewFilter === 'all'
+      ? allReviewItems
+      : allReviewItems.filter((item) => item.status === reviewFilter)
+
   const wrongChapterIds = Array.from(
     new Set(
-      reviewItems
-        .map((item) => questionById(item.questionId)?.chapterId)
+      allReviewItems
+        .filter((item) => item.status === 'wrong')
+        .map((item) => item.question.chapterId)
         .filter((value): value is string => Boolean(value)),
     ),
   )
@@ -199,67 +228,99 @@ export function MockResult() {
           </section>
 
           <section className="card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
               <div>
-                <p className="text-[15.5px] font-semibold">{copy.result.reviewTitle}</p>
+                <p className="text-[15.5px] font-semibold">
+                  {lang === 'hi' ? 'प्रश्न-वार समाधान' : 'Solutions & review'}
+                </p>
                 <p className="mt-0.5 text-[12.5px] text-muted">{copy.result.reviewSub}</p>
               </div>
-              <Badge tone="neutral">{copy.result.toReview(reviewItems.length)}</Badge>
+              <Segmented
+                ariaLabel={lang === 'hi' ? 'समाधान फ़िल्टर करें' : 'Filter solutions'}
+                size="sm"
+                value={reviewFilter}
+                onChange={setReviewFilter}
+                options={[
+                  { value: 'all', label: `${copy.mock.all} (${allReviewItems.length})` },
+                  { value: 'wrong', label: `${copy.result.wrong} (${wrong})` },
+                  { value: 'unattempted', label: `${copy.result.unattempted} (${unattempted})` },
+                  { value: 'correct', label: `${copy.result.correct} (${correct})` },
+                ]}
+              />
             </div>
 
-            {reviewItems.length ? (
+            {filteredReviewItems.length ? (
               <ul className="divide-y divide-line">
-                {reviewItems.map((item) => {
-                  const question = questionById(item.questionId)
-                  if (!question) return null
+                {filteredReviewItems.map((item) => {
+                  const { question } = item
                   const chapter = chapterById(question.chapterId)
                   const subject = chapter ? subjectById[chapter.subjectId] : undefined
+                  const promptText = question.prompt[lang] || question.prompt.en || ''
+                  const opts =
+                    question.options[lang]?.length ? question.options[lang] : (question.options.en ?? [])
+                  const explanationText = question.explanation[lang] || question.explanation.en || ''
                   return (
-                    <li key={`${item.questionId}-${item.picked}`} className="px-4 py-3.5 sm:px-5">
+                    <li key={`${item.questionId}-${item.num}`} className="px-4 py-3.5 sm:px-5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone="negative">
-                          <X size={10} /> {copy.result.wrongBadge}
-                        </Badge>
+                        <span className="num text-[12px] font-semibold text-muted">
+                          Q{item.num}
+                        </span>
+                        {item.status === 'correct' ? (
+                          <Badge tone="positive">
+                            <Check size={10} /> {copy.result.correctWord}
+                          </Badge>
+                        ) : item.status === 'wrong' ? (
+                          <Badge tone="negative">
+                            <X size={10} /> {copy.result.wrongBadge}
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral">{copy.result.unattempted}</Badge>
+                        )}
                         <span className="text-[12px] text-muted">
-                          {subject ? subjectShortByLabel(lang, subject.short) : null} ·{' '}
-                          {chapter?.title[lang]}
+                          {subject ? subjectShortByLabel(lang, subject.short) : null}
+                          {chapter ? ` · ${chapter.title[lang]}` : null}
                         </span>
                       </div>
-                      <p className="mt-2 text-[14px] leading-relaxed text-ink">
-                        {question.prompt[lang]}
+                      <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-ink">
+                        {promptText}
                       </p>
                       <div className="mt-1.5 grid gap-1 text-[13px] sm:grid-cols-2">
-                        <p className="text-negative">
+                        <p className={item.status === 'wrong' ? 'text-negative' : 'text-muted'}>
                           {copy.result.yourAnswer}:{' '}
                           <span className="text-ink-soft">
                             {item.picked !== undefined
-                              ? question.options[lang][item.picked]
+                              ? `${'ABCD'[item.picked] ?? ''}. ${opts[item.picked] ?? copy.result.missing}`
                               : copy.result.missing}
                           </span>
                         </p>
                         <p className="text-positive">
                           {copy.result.correctWord}:{' '}
                           <span className="text-ink-soft">
-                            {question.options[lang][question.correct]}
+                            {'ABCD'[question.correct] ?? ''}. {opts[question.correct] ?? copy.result.missing}
                           </span>
                         </p>
                       </div>
-                      <details className="group mt-2">
-                        <summary className="cursor-pointer text-[12.5px] font-medium text-brand-ink marker:hidden [&::-webkit-details-marker]:hidden">
-                          {copy.result.showReasoning}
-                        </summary>
-                        <p className="mt-1.5 rounded-lg bg-surface-2/70 px-2.5 py-2 text-[13px] leading-relaxed text-muted">
-                          {question.explanation[lang]}
+                      {explanationText ? (
+                        <p className="mt-2 rounded-lg bg-surface-2/70 px-3 py-2 text-[13px] leading-relaxed text-ink-soft">
+                          {explanationText}
                         </p>
-                      </details>
+                      ) : null}
                     </li>
                   )
                 })}
               </ul>
             ) : (
               <div className="px-5 py-6 text-center">
-                <p className="text-[14px] font-medium text-positive">{copy.result.noneIncorrect}</p>
-                <p className="mt-1 text-[13px] text-muted">{copy.result.noneIncorrectBody}</p>
+                <p className="text-[14px] font-medium text-ink">
+                  {reviewFilter === 'wrong'
+                    ? copy.result.noneIncorrect
+                    : lang === 'hi'
+                      ? 'इस फ़िल्टर में कोई प्रश्न नहीं है।'
+                      : 'No questions in this filter.'}
+                </p>
+                {reviewFilter === 'wrong' ? (
+                  <p className="mt-1 text-[13px] text-muted">{copy.result.noneIncorrectBody}</p>
+                ) : null}
               </div>
             )}
           </section>

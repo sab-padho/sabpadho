@@ -35,7 +35,7 @@ export type MockPaper = {
 }
 
 export function sectionQuestionCount(section: MockSection) {
-  return section.patternQuestions ?? section.questionIds.length
+  return section.patternQuestions ?? (section.questionIds?.length ?? 0)
 }
 
 export function paperQuestionCount(paper: MockPaper) {

@@ -58,7 +58,7 @@ export type RevisionDaySlot = {
 export type AttemptRow = {
   id: string
   title: string
-  kind: 'Sprint' | 'Mock'
+  kind: 'Test' | 'Mock'
   subject: string
   date: string
   score: string

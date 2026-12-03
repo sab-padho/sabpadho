@@ -13,7 +13,7 @@ export function Home() {
   useSeo({
     canonicalPath: '/',
     description:
-      'Focused bilingual exam preparation for SSC CGL, CHSL, GD, Railways, and Banking: chapter primers, short topic sprints with worked solutions, timed mock tests, and spaced revision in English & हिंदी.',
+      'Focused bilingual exam preparation for SSC CGL, CHSL, GD, Railways, and Banking: chapter primers, short topic tests with worked solutions, timed mock tests, and spaced revision in English & हिंदी.',
   })
   const copy = useCopy()
   const { lang } = useLang()
@@ -23,11 +23,11 @@ export function Home() {
   const pillars = [
     {
       icon: PenLine,
-      title: lang === 'hi' ? 'टॉपिक स्प्रिंट' : 'Topic sprints',
+      title: lang === 'hi' ? 'टॉपिक टेस्ट' : 'Topic tests',
       body:
         lang === 'hi'
-          ? '5 से 15 प्रश्नों के छोटे अध्यायवार सेट, प्रत्येक उत्तर के तुरंत बाद विस्तृत व्याख्या के साथ।'
-          : 'Short 5–15 question chapter sets with step-by-step reasoning right after each answer.',
+          ? '5 से 15 प्रश्नों के छोटे अध्यायवार टेस्ट, पूरा होने के बाद विस्तृत व्याख्या के साथ।'
+          : 'Short 5–15 question chapter tests with step-by-step solutions shown after completion.',
     },
     {
       icon: ClipboardList,

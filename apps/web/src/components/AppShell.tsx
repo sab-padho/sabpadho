@@ -98,7 +98,16 @@ export function AppShell() {
   }, [menuOpen])
 
   const examHallMatch = pathname.match(/^\/app\/mocks\/(.+)\/attempt$/)
-  const inExamHall = examHallMatch ? isPlayableMock(examHallMatch[1]) : false
+  const examHallMockId = examHallMatch
+    ? (() => {
+        try {
+          return decodeURIComponent(examHallMatch[1])
+        } catch {
+          return examHallMatch[1]
+        }
+      })()
+    : null
+  const inExamHall = examHallMockId ? isPlayableMock(examHallMockId) : false
   const inSetupMode = !setupDone || pathname === '/app/onboarding'
   const showSidebar = !inExamHall && !inSetupMode
   const title = pageTitle(pathname, copy, lang)

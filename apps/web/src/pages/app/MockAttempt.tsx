@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -9,14 +9,19 @@ import {
   Clock,
   Flag,
   Grid2x2,
+  Loader2,
   Send,
 } from 'lucide-react'
 import { Button, ButtonLink, Dialog } from '../../components/ui'
 import { LangToggle, ThemeToggle } from '../../components/brand'
 import type { MockPaper } from '../../data/mocks'
+import type { Difficulty, Question } from '../../data/question-types'
+import type { SubjectId } from '../../data/subjects'
+import type { ExamId } from '../../data/exams'
 import { useCatalog } from '../../lib/catalog'
 import { clearAttempt, loadAttempt, saveAttempt, saveResult } from '../../lib/attempt'
-import { cn, formatClock } from '../../lib/utils'
+import { isSupabaseConfigured, supabase } from '../../lib/supabase'
+import { clamp, cn, formatClock } from '../../lib/utils'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
 import { useCopy, localDate, sectionName, sectionShort } from '../../lib/ui-copy'
@@ -24,11 +29,25 @@ import { useToast } from '../../lib/toast'
 
 export function MockAttempt() {
   const { mockId = '' } = useParams()
-  const { getMock } = useCatalog()
+  const { getMock, loading } = useCatalog()
   const paper = getMock(mockId)
   const { lang } = useLang()
   const copy = useCopy()
   usePageTitle(paper ? copy.attempt.title(paper.title) : copy.attempt.fallback)
+
+  if (loading && !paper) {
+    return (
+      <div className="card mx-auto max-w-md p-6 text-center">
+        <Loader2 size={22} className="mx-auto animate-spin text-brand" />
+        <p className="mt-3 text-[15px] font-medium">
+          {lang === 'hi' ? 'मॉक टेस्ट लोड हो रहा है…' : 'Loading mock test…'}
+        </p>
+        <ButtonLink to="/app/mocks" variant="ghost" size="sm" className="mt-4">
+          {copy.attempt.backToMocks}
+        </ButtonLink>
+      </div>
+    )
+  }
 
   if (!paper) {
     return (
@@ -36,7 +55,7 @@ export function MockAttempt() {
         <p className="text-[16.5px] font-semibold">{copy.attempt.notAvailableTitle}</p>
         <p className="mt-1.5 text-[14px] text-muted">{copy.attempt.notAvailableBody}</p>
         <ButtonLink to="/app/mocks" className="mt-4">
-          Back to mocks
+          {copy.attempt.backToMocks}
         </ButtonLink>
       </div>
     )
@@ -46,21 +65,21 @@ export function MockAttempt() {
     return (
       <div className="card mx-auto max-w-md p-6 text-center">
         <p className="text-[16.5px] font-semibold">{copy.attempt.notOpenTitle}</p>
-        <p className="mt-1.5 text-[14px] text-muted">{paper.opensOn ? copy.attempt.opensBody(localDate(lang, paper.opensOn)) : null}</p>
+        <p className="mt-1.5 text-[14px] text-muted">
+          {paper.opensOn ? copy.attempt.opensBody(localDate(lang, paper.opensOn)) : null}
+        </p>
         <ButtonLink to="/app/mocks" className="mt-4">
-          Back to mocks
+          {copy.attempt.backToMocks}
         </ButtonLink>
       </div>
     )
   }
 
-  if (!paper.sections.some((section) => section.questionIds.length > 0)) {
+  if (!paper.sections.some((section) => (section.questionIds ?? []).length > 0)) {
     return (
       <div className="card mx-auto max-w-md p-6 text-center">
         <p className="text-[16.5px] font-semibold">{copy.attempt.alreadyTitle}</p>
-        <p className="mt-1.5 text-[14px] text-muted">
-          {copy.attempt.alreadyBody}
-        </p>
+        <p className="mt-1.5 text-[14px] text-muted">{copy.attempt.alreadyBody}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <ButtonLink to={`/app/mocks/${paper.id}/result`}>{copy.attempt.viewResult}</ButtonLink>
           <ButtonLink to="/app/mocks" variant="secondary">
@@ -79,13 +98,12 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
   const { lang } = useLang()
   const copy = useCopy()
   const { notify } = useToast()
-  const { questionById } = useCatalog()
+  const { questionById, loading: catalogLoading } = useCatalog()
 
-  const [boot] = useState(() => loadAttempt(paper.id))
-  const entries = useMemo(
+  const rawEntries = useMemo(
     () =>
       paper.sections.flatMap((section) =>
-        section.questionIds.map((questionId) => ({
+        (section.questionIds ?? []).map((questionId) => ({
           questionId,
           sectionId: section.id,
           sectionName: section.name,
@@ -94,14 +112,106 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
     [paper],
   )
 
-  const durationSeconds = paper.durationMinutes * 60
+  const [extraQuestions, setExtraQuestions] = useState<Record<string, Question>>({})
+  const [fetchingMissing, setFetchingMissing] = useState(false)
+
+  const missingQuestionIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const entry of rawEntries) {
+      if (!questionById(entry.questionId) && !extraQuestions[entry.questionId]) {
+        ids.add(entry.questionId)
+      }
+    }
+    return Array.from(ids)
+  }, [rawEntries, questionById, extraQuestions])
+
+  // Safety net: if a mock references questions not in the cached catalog (e.g., freshly
+  // published or archived), fetch them directly so the exam hall never gets stuck.
+  const fetchedOnceRef = useRef<string>('')
+  useEffect(() => {
+    if (catalogLoading || missingQuestionIds.length === 0) return
+    if (!isSupabaseConfigured || !supabase) return
+    const key = `${paper.id}:${missingQuestionIds.join(',')}`
+    if (fetchedOnceRef.current === key) return
+    fetchedOnceRef.current = key
+
+    let cancelled = false
+    setFetchingMissing(true)
+    const chunks: string[][] = []
+    for (let i = 0; i < missingQuestionIds.length; i += 100) {
+      chunks.push(missingQuestionIds.slice(i, i + 100))
+    }
+
+    Promise.all(chunks.map((chunk) => supabase!.from('questions').select('*').in('id', chunk)))
+      .then((responses) => {
+        if (cancelled) return
+        const fetched: Record<string, Question> = {}
+        for (const res of responses) {
+          if (res.error || !Array.isArray(res.data)) continue
+          for (const q of res.data) {
+            fetched[String(q.id)] = {
+              id: String(q.id),
+              subjectId: String(q.subject_id) as SubjectId,
+              chapterId: String(q.chapter_id),
+              difficulty: (q.difficulty as Difficulty) ?? 'Medium',
+              exams: Array.isArray(q.exams) ? (q.exams as ExamId[]) : undefined,
+              prompt: { en: String(q.prompt_en ?? ''), hi: String(q.prompt_hi ?? q.prompt_en ?? '') },
+              options: {
+                en: Array.isArray(q.options_en) ? (q.options_en as string[]) : [],
+                hi: Array.isArray(q.options_hi)
+                  ? (q.options_hi as string[])
+                  : Array.isArray(q.options_en)
+                    ? (q.options_en as string[])
+                    : [],
+              },
+              correct: Number(q.correct_index ?? 0),
+              explanation: {
+                en: String(q.explanation_en ?? ''),
+                hi: String(q.explanation_hi ?? q.explanation_en ?? ''),
+              },
+            }
+          }
+        }
+        if (Object.keys(fetched).length > 0) {
+          setExtraQuestions((prev) => ({ ...prev, ...fetched }))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setFetchingMissing(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [catalogLoading, missingQuestionIds, paper.id])
+
+  const resolveQuestion = useCallback(
+    (id: string) => questionById(id) ?? extraQuestions[id],
+    [questionById, extraQuestions],
+  )
+
+  const entries = useMemo(
+    () => rawEntries.filter((entry) => Boolean(resolveQuestion(entry.questionId))),
+    [rawEntries, resolveQuestion],
+  )
+
+  const durationSeconds = Math.max(60, Math.round((Number(paper.durationMinutes) || 60) * 60))
+
+  const [boot] = useState(() => {
+    const saved = loadAttempt(paper.id)
+    if (!saved || !Number.isFinite(saved.startedAt) || saved.startedAt <= 0) return null
+    const expired = Date.now() - saved.startedAt >= durationSeconds * 1000
+    const hasAnswers = Object.keys(saved.answers ?? {}).length > 0
+    if (expired && !hasAnswers) {
+      clearAttempt(paper.id)
+      return null
+    }
+    return saved
+  })
   const [answers, setAnswers] = useState<Record<string, number>>(boot?.answers ?? {})
   const [marked, setMarked] = useState<string[]>(boot?.marked ?? [])
-  const [index, setIndex] = useState(() => {
-    if (!boot) return 0
-    return Math.min(boot.index ?? 0, entries.length - 1)
-  })
-  const [startedAt] = useState(boot?.startedAt ?? Date.now())
+  const [index, setIndex] = useState(() => Math.max(0, boot?.index ?? 0))
+  const [startedAt] = useState(() => boot?.startedAt ?? Date.now())
   const [now, setNow] = useState(() => Date.now())
   const [saving, setSaving] = useState(false)
   const [confirmSubmit, setConfirmSubmit] = useState(false)
@@ -110,23 +220,39 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
   const saveTimer = useRef<number | undefined>(undefined)
   const submitted = useRef(false)
 
+  const ready = entries.length > 0 && !fetchingMissing
+  const safeIndex = entries.length > 0 ? clamp(index, 0, entries.length - 1) : 0
+
+  useEffect(() => {
+    if (entries.length > 0 && index !== safeIndex) {
+      setIndex(safeIndex)
+    }
+  }, [entries.length, index, safeIndex])
+
   const remaining = Math.max(0, durationSeconds - Math.floor((now - startedAt) / 1000))
   const warning = remaining <= 120
-  const currentEntry = entries[index]
-  const question = questionById(currentEntry.questionId)
-  const currentSectionIndex = Math.max(
-    0,
-    paper.sections.findIndex((section) => section.id === currentEntry.sectionId),
-  )
-  const answeredCount = Object.keys(answers).length
-  const markedCount = marked.length
+  const currentEntry = entries[safeIndex]
+  const question = currentEntry ? resolveQuestion(currentEntry.questionId) : undefined
+  const currentSectionIndex = currentEntry
+    ? Math.max(
+        0,
+        paper.sections.findIndex((section) => section.id === currentEntry.sectionId),
+      )
+    : 0
+  const currentSection = paper.sections[currentSectionIndex]
+  const positiveMarks = currentSection?.marksPerQuestion ?? 2
+  const negativeMarks = currentSection?.negativeMarksPerQuestion ?? 0.5
+  const answeredCount = entries.filter((entry) => answers[entry.questionId] !== undefined).length
+  const markedCount = entries.filter((entry) => marked.includes(entry.questionId)).length
 
   useEffect(() => {
+    if (!ready) return
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [ready])
 
   useEffect(() => {
+    if (!ready) return
     saveAttempt({
       paperId: paper.id,
       answers,
@@ -134,21 +260,9 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
       startedAt,
       durationSeconds,
       sectionIndex: currentSectionIndex,
-      index,
+      index: safeIndex,
     })
-  }, [answers, marked, startedAt, durationSeconds, currentSectionIndex, index, paper.id])
-
-  useEffect(() => {
-    if (remaining > 0 || submitted.current) return
-    finish(true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remaining])
-
-  function touchSaved() {
-    setSaving(true)
-    window.clearTimeout(saveTimer.current)
-    saveTimer.current = window.setTimeout(() => setSaving(false), 500)
-  }
+  }, [ready, answers, marked, startedAt, durationSeconds, currentSectionIndex, safeIndex, paper.id])
 
   function finish(auto = false) {
     if (submitted.current) return
@@ -157,7 +271,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
       paperId: paper.id,
       answers,
       marked,
-      timeUsedSeconds: durationSeconds - remaining,
+      timeUsedSeconds: Math.max(0, durationSeconds - remaining),
       submittedAt: new Date().toISOString(),
     })
     clearAttempt(paper.id)
@@ -165,12 +279,39 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
     navigate(`/app/mocks/${paper.id}/result`, { replace: true })
   }
 
+  useEffect(() => {
+    if (!ready || remaining > 0 || submitted.current) return
+    finish(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, remaining])
+
+  useEffect(() => {
+    if (!ready || confirmSubmit || confirmExit || paletteOpen) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'ArrowLeft') {
+        setIndex((current) => Math.max(0, current - 1))
+      } else if (event.key === 'ArrowRight') {
+        setIndex((current) => Math.min(entries.length - 1, current + 1))
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [ready, confirmSubmit, confirmExit, paletteOpen, entries.length])
+
+  function touchSaved() {
+    setSaving(true)
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => setSaving(false), 500)
+  }
+
   function choose(optionIndex: number) {
+    if (!currentEntry) return
     setAnswers((current) => ({ ...current, [currentEntry.questionId]: optionIndex }))
     touchSaved()
   }
 
   function clearResponse() {
+    if (!currentEntry) return
     setAnswers((current) => {
       const next = { ...current }
       delete next[currentEntry.questionId]
@@ -180,6 +321,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
   }
 
   function toggleMark() {
+    if (!currentEntry) return
     setMarked((current) =>
       current.includes(currentEntry.questionId)
         ? current.filter((id) => id !== currentEntry.questionId)
@@ -188,7 +330,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
   }
 
   function go(offset: number) {
-    const next = index + offset
+    const next = safeIndex + offset
     if (next < 0 || next >= entries.length) return
     setIndex(next)
   }
@@ -205,71 +347,118 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
     return answered ? 'answered' : 'blank'
   }
 
-  if (!question) return null
+  if (catalogLoading || fetchingMissing) {
+    return (
+      <div className="card mx-auto max-w-md p-6 text-center">
+        <Loader2 size={22} className="mx-auto animate-spin text-brand" />
+        <p className="mt-3 text-[15px] font-medium">
+          {lang === 'hi' ? 'प्रश्न लोड हो रहे हैं…' : 'Loading test questions…'}
+        </p>
+        <ButtonLink to="/app/mocks" variant="ghost" size="sm" className="mt-4">
+          {copy.attempt.backToMocks}
+        </ButtonLink>
+      </div>
+    )
+  }
+
+  if (!currentEntry || !question) {
+    return (
+      <div className="card mx-auto max-w-md p-6 text-center">
+        <p className="text-[16.5px] font-semibold">
+          {lang === 'hi' ? 'इस मॉक टेस्ट के प्रश्न उपलब्ध नहीं हैं' : 'Questions for this mock test could not be loaded'}
+        </p>
+        <p className="mt-1.5 text-[14px] text-muted">
+          {lang === 'hi'
+            ? 'यह पेपर अभी अपडेट किया जा रहा है या इसके प्रश्न प्रकाशित नहीं हैं।'
+            : 'This paper may have unpublished or removed questions. Please try another mock test.'}
+        </p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <ButtonLink to="/app/mocks">{copy.attempt.backToMocks}</ButtonLink>
+          <ButtonLink to="/app" variant="secondary">
+            {copy.result.studyDesk}
+          </ButtonLink>
+        </div>
+      </div>
+    )
+  }
+
+  const promptText = question.prompt[lang] || question.prompt.en || ''
+  const optionList =
+    question.options[lang]?.length ? question.options[lang] : (question.options.en ?? [])
 
   const palette = (
     <div>
-      {paper.sections.map((section, sectionIndex) => (
-        <div key={section.id} className={sectionIndex > 0 ? 'mt-4' : ''}>
-          <div className="flex items-center justify-between">
-            <p className="text-[12px] font-medium text-ink-soft">{sectionName(lang, section.name)}</p>
-            <span className="text-[11px] text-muted">
-              {section.questionIds.filter((id) => answers[id] !== undefined).length}/
-              {section.questionIds.length}
-            </span>
+      {paper.sections.map((section, sectionIndex) => {
+        const sectionEntries = entries.filter((entry) => entry.sectionId === section.id)
+        if (sectionEntries.length === 0) return null
+        return (
+          <div key={section.id} className={sectionIndex > 0 ? 'mt-4' : ''}>
+            <div className="flex items-center justify-between">
+              <p className="text-[12px] font-medium text-ink-soft">
+                {sectionName(lang, section.name)}
+              </p>
+              <span className="text-[11px] text-muted">
+                {sectionEntries.filter((e) => answers[e.questionId] !== undefined).length}/
+                {sectionEntries.length}
+              </span>
+            </div>
+            <div className="mt-1.5 grid grid-cols-6 gap-1 sm:grid-cols-8 lg:grid-cols-5">
+              {entries.map((entry, entryIndex) => {
+                if (entry.sectionId !== section.id) return null
+                const status = statusOf(entry.questionId)
+                const current = entryIndex === safeIndex
+                return (
+                  <button
+                    key={`${entry.sectionId}-${entry.questionId}-${entryIndex}`}
+                    type="button"
+                    onClick={() => {
+                      setIndex(entryIndex)
+                      setPaletteOpen(false)
+                    }}
+                    aria-label={copy.attempt.ariaQuestion(
+                      entryIndex + 1,
+                      status.replace('-', lang === 'hi' ? ' और ' : ' and '),
+                    )}
+                    aria-current={current}
+                    className={cn(
+                      'relative grid h-7 place-items-center rounded-[5px] border text-[12px] font-medium transition',
+                      status === 'blank' && 'border-line bg-surface text-muted hover:border-line-strong',
+                      status === 'answered' && 'border-brand/25 bg-brand-soft text-brand-ink',
+                      status === 'marked' && 'border-gold/40 bg-gold-soft text-gold',
+                      status === 'answered-marked' && 'border-gold/40 bg-gold-soft text-gold',
+                      current && 'ring-2 ring-brand ring-offset-1 ring-offset-surface',
+                    )}
+                  >
+                    {entryIndex + 1}
+                    {status === 'answered-marked' ? (
+                      <span className="absolute right-0 h-1 w-1 rounded-full bg-brand" />
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-          <div className="mt-1.5 grid grid-cols-6 gap-1 sm:grid-cols-8 lg:grid-cols-5">
-            {entries.map((entry, entryIndex) => {
-              if (entry.sectionId !== section.id) return null
-              const status = statusOf(entry.questionId)
-              const current = entryIndex === index
-              return (
-                <button
-                  key={entry.questionId}
-                  type="button"
-                  onClick={() => {
-                    setIndex(entryIndex)
-                    setPaletteOpen(false)
-                  }}
-                  aria-label={copy.attempt.ariaQuestion(entryIndex + 1, status.replace('-', lang === 'hi' ? ' और ' : ' and '))}
-                  aria-current={current}
-                  className={cn(
-                    'relative grid h-7 place-items-center rounded-[5px] border text-[12px] font-medium transition',
-                    status === 'blank' && 'border-line bg-surface text-muted hover:border-line-strong',
-                    status === 'answered' && 'border-brand/25 bg-brand-soft text-brand-ink',
-                    status === 'marked' && 'border-gold/40 bg-gold-soft text-gold',
-                    status === 'answered-marked' && 'border-gold/40 bg-gold-soft text-gold',
-                    current && 'ring-2 ring-brand ring-offset-1 ring-offset-surface',
-                  )}
-                >
-                  {entryIndex + 1}
-                  {status === 'answered-marked' ? (
-                    <span className="absolute right-0 h-1 w-1 rounded-full bg-brand" />
-                  ) : null}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      ))}
+        )
+      })}
 
       <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line pt-3 text-[11px] text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <i className="h-2.5 w-2.5 rounded-[3px] border border-brand/30 bg-brand-soft" /> {copy.attempt.answered}
+          <i className="h-2.5 w-2.5 rounded-[3px] border border-brand/30 bg-brand-soft" />{' '}
+          {copy.attempt.answered}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <i className="h-2.5 w-2.5 rounded-[3px] border border-gold/40 bg-gold-soft" /> {copy.attempt.marked}
+          <i className="h-2.5 w-2.5 rounded-[3px] border border-gold/40 bg-gold-soft" />{' '}
+          {copy.attempt.marked}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <i className="h-2.5 w-2.5 rounded-[3px] border border-line bg-surface" /> {copy.attempt.notAnswered}
+          <i className="h-2.5 w-2.5 rounded-[3px] border border-line bg-surface" />{' '}
+          {copy.attempt.notAnswered}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <i className="h-2.5 w-2.5 rounded-[3px] ring-2 ring-brand" /> {copy.attempt.current}
         </span>
       </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-muted">
-        {copy.attempt.paletteNote}
-      </p>
+      <p className="mt-2 text-[11px] leading-relaxed text-muted">{copy.attempt.paletteNote}</p>
     </div>
   )
 
@@ -299,11 +488,15 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
           <div
             className={cn(
               'flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5',
-              warning ? 'border-negative/30 bg-negative-soft text-negative' : 'border-line bg-surface',
+              warning
+                ? 'border-negative/30 bg-negative-soft text-negative'
+                : 'border-line bg-surface',
             )}
           >
             <Clock size={14} className={warning ? 'text-negative' : 'text-muted'} />
-            <span className="num text-[16.5px] font-semibold leading-none">{formatClock(remaining)}</span>
+            <span className="num text-[16.5px] font-semibold leading-none">
+              {formatClock(remaining)}
+            </span>
             <span className="hidden text-[11px] text-muted sm:inline">{copy.attempt.left}</span>
           </div>
           <Button size="sm" onClick={() => setConfirmSubmit(true)}>
@@ -314,8 +507,12 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
 
       <div className="mt-3 flex items-center gap-1 overflow-x-auto border-b border-line pb-2">
         {paper.sections.map((section, sectionIndex) => {
+          const sectionEntries = entries.filter((e) => e.sectionId === section.id)
+          if (sectionEntries.length === 0) return null
           const active = sectionIndex === currentSectionIndex
-          const sectionAnswered = section.questionIds.filter((id) => answers[id] !== undefined).length
+          const sectionAnswered = sectionEntries.filter(
+            (e) => answers[e.questionId] !== undefined,
+          ).length
           return (
             <button
               key={section.id}
@@ -331,7 +528,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
             >
               {sectionShort(lang, section.name)}
               <span className="ml-1.5 text-[11px] opacity-70">
-                {sectionAnswered}/{section.questionIds.length}
+                {sectionAnswered}/{sectionEntries.length}
               </span>
             </button>
           )
@@ -346,10 +543,12 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
             <div className="flex items-center gap-2">
               <p className="text-[12.5px] font-medium text-ink-soft">
-                {copy.attempt.questionOf(index + 1, entries.length)}
+                {copy.attempt.questionOf(safeIndex + 1, entries.length)}
               </p>
               <span className="h-1 w-1 rounded-full bg-line-strong" />
-              <p className="text-[12px] text-muted">{sectionName(lang, currentEntry.sectionName)}</p>
+              <p className="text-[12px] text-muted">
+                {sectionName(lang, currentEntry.sectionName)}
+              </p>
             </div>
             <div className="flex items-center gap-2 text-[11.5px] text-muted">
               <span
@@ -360,7 +559,8 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
               >
                 {saving ? (
                   <>
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-muted" /> {copy.attempt.saving}
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-muted" />{' '}
+                    {copy.attempt.saving}
                   </>
                 ) : (
                   <>
@@ -368,17 +568,19 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                   </>
                 )}
               </span>
-              <span>+2 / −0.5</span>
+              <span>
+                +{positiveMarks} / −{negativeMarks}
+              </span>
             </div>
           </div>
 
           <div className="flex-1 px-4 py-5 sm:px-5">
             <p className="whitespace-pre-line text-[16.5px] leading-relaxed text-ink">
-              {question.prompt[lang]}
+              {promptText}
             </p>
 
             <div className="mt-5 space-y-2">
-              {question.options[lang].map((option, optionIndex) => {
+              {optionList.map((option, optionIndex) => {
                 const selected = answers[question.id] === optionIndex
                 return (
                   <button
@@ -396,17 +598,13 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                     <span
                       className={cn(
                         'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold',
-                        selected
-                          ? 'border-brand bg-brand text-white'
-                          : 'border-line text-muted',
+                        selected ? 'border-brand bg-brand text-white' : 'border-line text-muted',
                       )}
                     >
-                      {'ABCD'[optionIndex]}
+                      {'ABCD'[optionIndex] ?? optionIndex + 1}
                     </span>
                     <span className="flex-1">{option}</span>
-                    {selected ? (
-                      <Check size={14} className="text-brand" />
-                    ) : null}
+                    {selected ? <Check size={14} className="text-brand" /> : null}
                   </button>
                 )
               })}
@@ -439,11 +637,11 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                 variant="secondary"
                 size="sm"
                 onClick={() => go(-1)}
-                disabled={index === 0}
+                disabled={safeIndex === 0}
               >
                 <ChevronLeft size={14} /> {copy.attempt.previous}
               </Button>
-              {index === entries.length - 1 ? (
+              {safeIndex === entries.length - 1 ? (
                 <Button size="sm" onClick={() => setConfirmSubmit(true)}>
                   {copy.attempt.reviewSubmit} <ArrowRight size={14} />
                 </Button>
@@ -456,7 +654,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
           </div>
         </div>
 
-        <aside className="hidden lg:block lg:sticky lg:top-24">
+        <aside className="hidden lg:sticky lg:top-24 lg:block">
           <div className="card p-3.5">
             <div className="flex items-center justify-between">
               <p className="text-[13px] font-semibold">{copy.attempt.paletteTitle}</p>
@@ -466,12 +664,13 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
             </div>
             <div className="mt-3">{palette}</div>
           </div>
-
         </aside>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted">
-        <span>{copy.attempt.summary(answeredCount, markedCount, entries.length - answeredCount)}</span>
+        <span>
+          {copy.attempt.summary(answeredCount, markedCount, entries.length - answeredCount)}
+        </span>
         <span className="lg:hidden">
           <Button variant="secondary" size="sm" onClick={() => setPaletteOpen(true)}>
             <Grid2x2 size={13} /> {copy.attempt.openPalette}
@@ -509,11 +708,20 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
           {[
             { label: copy.attempt.answered, value: answeredCount, tone: 'text-positive' },
             { label: copy.attempt.marked, value: markedCount, tone: 'text-gold' },
-            { label: copy.attempt.notAnswered, value: entries.length - answeredCount, tone: 'text-muted' },
+            {
+              label: copy.attempt.notAnswered,
+              value: entries.length - answeredCount,
+              tone: 'text-muted',
+            },
           ].map((item) => (
-            <div key={item.label} className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2">
+            <div
+              key={item.label}
+              className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2"
+            >
               <p className="text-[11.5px] text-muted">{item.label}</p>
-              <p className={cn('num mt-0.5 text-[20px] font-semibold', item.tone)}>{item.value}</p>
+              <p className={cn('num mt-0.5 text-[20px] font-semibold', item.tone)}>
+                {item.value}
+              </p>
             </div>
           ))}
         </div>
@@ -550,7 +758,8 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
       <p className="mt-6 hidden text-[11px] text-muted sm:block">{copy.attempt.sampleNote}</p>
 
       <div className="sr-only" aria-live="polite">
-        {saving ? copy.attempt.ariaSaving : copy.attempt.ariaSaved} · {copy.attempt.ariaOf(answeredCount, entries.length)}
+        {saving ? copy.attempt.ariaSaving : copy.attempt.ariaSaved} ·{' '}
+        {copy.attempt.ariaOf(answeredCount, entries.length)}
       </div>
     </div>
   )

@@ -23,7 +23,7 @@ export function HowItWorks() {
   const { email } = useAuth()
   usePageTitle(
     copy.how.title,
-    'Learn how SabPadho structures exam preparation through chapter primers, topic sprints, timed mock tests, official marking schemes, and spaced revision.',
+    'Learn how SabPadho structures exam preparation through chapter primers, topic tests, timed mock tests, official marking schemes, and spaced revision.',
   )
 
   return (

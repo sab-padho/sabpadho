@@ -41,7 +41,7 @@ const STAGE_OPTIONS = [
 ] as const
 
 const TIME_OPTIONS = [
-  { id: '30m', label: '30 mins / day', labelHi: '30 मिनट / दिन', desc: 'Quick daily sprints' },
+  { id: '30m', label: '30 mins / day', labelHi: '30 मिनट / दिन', desc: 'Quick daily tests' },
   { id: '1-2h', label: '1–2 hours / day', labelHi: '1–2 घंटे / दिन', desc: 'Steady balanced prep' },
   { id: '3-4h', label: '3–4 hours / day', labelHi: '3–4 घंटे / दिन', desc: 'Focused exam track' },
   { id: '5h+', label: '5+ hours / day', labelHi: '5+ घंटे / दिन', desc: 'Intensive full-time prep' },

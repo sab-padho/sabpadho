@@ -438,8 +438,8 @@ export function Dashboard() {
                 </p>
                 <p className="mt-1 text-[13px] text-muted">
                   {lang === 'hi'
-                    ? 'अभ्यास स्प्रिंट या मॉक पेपर पूरा करने पर आपके स्कोर यहाँ दिखेंगे।'
-                    : 'Complete a practice sprint or submit a mock test to see your scores here.'}
+                    ? 'अभ्यास टेस्ट या मॉक पेपर पूरा करने पर आपके स्कोर यहाँ दिखेंगे।'
+                    : 'Complete a practice test or submit a mock test to see your scores here.'}
                 </p>
               </div>
             )}
@@ -561,7 +561,10 @@ export function Dashboard() {
               <p className="mt-1 text-[13px] leading-relaxed text-muted">
                 {availableMini.sections.length}{' '}
                 {lang === 'hi' ? 'सेक्शन' : 'sections'} ·{' '}
-                {availableMini.sections.reduce((sum, item) => sum + item.questionIds.length, 0)}{' '}
+                {availableMini.sections.reduce(
+                  (sum, item) => sum + (item.questionIds?.length ?? 0),
+                  0,
+                )}{' '}
                 {lang === 'hi' ? 'प्रश्न' : 'questions'} · {availableMini.durationMinutes}{' '}
                 {lang === 'hi' ? 'मिनट' : 'minutes'}
               </p>

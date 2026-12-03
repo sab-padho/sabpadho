@@ -8,11 +8,12 @@ import {
   Check,
   ChevronLeft,
   Flag,
-  Lightbulb,
+  Loader2,
   RotateCcw,
+  Send,
   X,
 } from 'lucide-react'
-import { Badge, Button, ButtonLink, ProgressBar } from '../../components/ui'
+import { Badge, Button, ButtonLink, ProgressBar, Segmented } from '../../components/ui'
 import { AccuracyRing } from '../../components/charts'
 import { useCatalog } from '../../lib/catalog'
 import { tintTile } from '../../components/subject-tint'
@@ -25,6 +26,8 @@ import { recordPracticeSprint } from '../../lib/attempt'
 import { useToast } from '../../lib/toast'
 import { LangToggle } from '../../components/brand'
 
+type ReviewFilter = 'all' | 'wrong' | 'unattempted' | 'correct'
+
 export function PracticeSession() {
   const { chapterSlug = '' } = useParams()
   const [searchParams] = useSearchParams()
@@ -33,7 +36,7 @@ export function PracticeSession() {
   const { notify } = useToast()
   const shelf = useShelf()
   const extraRevision = useExtraRevision()
-  const { allChapters, subjectById, questionsForChapter } = useCatalog()
+  const { allChapters, subjectById, questionsForChapter, loading } = useCatalog()
 
   const chapter = allChapters.find(
     (item) => item.slug === chapterSlug && questionsForChapter(item.id).length > 0,
@@ -41,7 +44,10 @@ export function PracticeSession() {
   const subject = chapter ? subjectById[chapter.subjectId] : undefined
   usePageTitle(chapter ? `${chapter.title[lang]} · ${copy.practice.backPractice}` : copy.practice.backPractice)
 
-  const pool = useMemo(() => (chapter ? questionsForChapter(chapter.id) : []), [chapter])
+  const pool = useMemo(
+    () => (chapter ? questionsForChapter(chapter.id) : []),
+    [chapter, questionsForChapter],
+  )
   const requested = Number(searchParams.get('len')) || 5
   const session = useMemo(
     () => pool.slice(0, clamp(requested, 1, pool.length || 1)),
@@ -49,37 +55,40 @@ export function PracticeSession() {
   )
 
   const [index, setIndex] = useState(0)
-  const [autoExplain] = useLocalStorage('sabpadho-auto-explain', true)
-  const [revealReasoning, setRevealReasoning] = useState(false)
+  const [autoExpandSolutions] = useLocalStorage('sabpadho-auto-explain', true)
   const [answers, setAnswers] = useState<Record<string, number>>({})
-  const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [marked, setMarked] = useState<string[]>([])
   const [finished, setFinished] = useState(false)
-  const [showReview, setShowReview] = useState(false)
+  const [showReview, setShowReview] = useState(() => autoExpandSolutions)
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all')
 
-  const question = session[index]
+  const safeIndex = session.length > 0 ? clamp(index, 0, session.length - 1) : 0
+  const question = session[safeIndex]
   const selected = question ? answers[question.id] : undefined
-  const isChecked = question ? Boolean(checked[question.id]) : false
-  const isCorrect = question && selected === question.correct
-  const answeredCount = Object.keys(answers).length
-  const lastQuestion = index === session.length - 1
+  const answeredCount = session.filter((item) => answers[item.id] !== undefined).length
+  const lastQuestion = safeIndex === session.length - 1
 
-  useEffect(() => {
-    setRevealReasoning(false)
-  }, [question?.id])
-
-  const results = session.map((item) => {
+  const results = session.map((item, idx) => {
     const pick = answers[item.id]
+    const status: 'correct' | 'wrong' | 'unattempted' =
+      pick === undefined ? 'unattempted' : pick === item.correct ? 'correct' : 'wrong'
     return {
+      num: idx + 1,
       question: item,
       pick,
-      correct: pick === item.correct,
+      status,
+      correct: status === 'correct',
       attempted: pick !== undefined,
     }
   })
   const correctCount = results.filter((item) => item.correct).length
+  const wrongCount = results.filter((item) => item.status === 'wrong').length
+  const unattemptedCount = results.filter((item) => item.status === 'unattempted').length
   const accuracy = session.length ? Math.round((correctCount / session.length) * 100) : 0
-  const missed = results.filter((item) => item.attempted && !item.correct).map((item) => item.question.id)
+  const missed = results.filter((item) => item.status === 'wrong').map((item) => item.question.id)
+
+  const filteredResults =
+    reviewFilter === 'all' ? results : results.filter((item) => item.status === reviewFilter)
 
   useEffect(() => {
     if (!finished) return
@@ -104,34 +113,57 @@ export function PracticeSession() {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (finished) return
-      if (!question) return
+      if (finished || !question) return
+      const opts = question.options[lang]?.length ? question.options[lang] : (question.options.en ?? [])
       if (event.key >= '1' && event.key <= '4') {
         const optionIndex = Number(event.key) - 1
-        if (optionIndex < question.options.en.length && !isChecked) {
+        if (optionIndex < opts.length) {
           setAnswers((current) => ({ ...current, [question.id]: optionIndex }))
         }
-      }
-      if (event.key === 'Enter') {
-        if (!isChecked && selected !== undefined) {
-          setChecked((current) => ({ ...current, [question.id]: true }))
-        } else if (isChecked && !lastQuestion) {
-          setIndex((current) => current + 1)
-    setRevealReasoning(false)
-        }
+      } else if (event.key === 'ArrowLeft') {
+        setIndex((current) => Math.max(0, current - 1))
+      } else if (event.key === 'ArrowRight') {
+        setIndex((current) => Math.min(session.length - 1, current + 1))
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [finished, question, isChecked, selected, lastQuestion])
+  }, [finished, question, lang, session.length])
+
+  function submitTest() {
+    setShowReview(true)
+    setReviewFilter('all')
+    setFinished(true)
+  }
+
+  function clearResponse() {
+    if (!question) return
+    setAnswers((current) => {
+      const next = { ...current }
+      delete next[question.id]
+      return next
+    })
+  }
+
+  if (loading && (!chapter || !subject)) {
+    return (
+      <div className="card mx-auto max-w-md p-6 text-center">
+        <Loader2 size={22} className="mx-auto animate-spin text-brand" />
+        <p className="mt-3 text-[15px] font-medium">
+          {lang === 'hi' ? 'टेस्ट लोड हो रहा है…' : 'Loading test…'}
+        </p>
+        <ButtonLink to="/app/practice" variant="ghost" size="sm" className="mt-4">
+          {copy.practice.chooseChapter}
+        </ButtonLink>
+      </div>
+    )
+  }
 
   if (!chapter || !subject || !question) {
     return (
       <div className="card mx-auto max-w-md p-6 text-center">
         <p className="text-[16.5px] font-semibold">{copy.practice.notAvailableTitle}</p>
-        <p className="mt-1.5 text-[14px] text-muted">
-          {copy.practice.notAvailableBody}
-        </p>
+        <p className="mt-1.5 text-[14px] text-muted">{copy.practice.notAvailableBody}</p>
         <ButtonLink to="/app/practice" className="mt-4">
           {copy.practice.chooseChapter}
         </ButtonLink>
@@ -157,11 +189,16 @@ export function PracticeSession() {
             <div>
               <p className="label">{copy.practice.sprintComplete}</p>
               <p className="mt-1 text-[14.5px] font-medium">
-                {chapter.title[lang]} · {lang === 'hi' ? subjectShortHindi(subject.id) : subject.short}
+                {chapter.title[lang]} ·{' '}
+                {lang === 'hi' ? subjectShortHindi(subject.id) : subject.short}
               </p>
             </div>
             <Badge tone={accuracy >= 70 ? 'positive' : accuracy >= 40 ? 'warning' : 'negative'}>
-              {accuracy >= 70 ? copy.practice.holdingUp : accuracy >= 40 ? copy.practice.needsLook : copy.practice.roughStart}
+              {accuracy >= 70
+                ? copy.practice.holdingUp
+                : accuracy >= 40
+                  ? copy.practice.needsLook
+                  : copy.practice.roughStart}
             </Badge>
           </div>
 
@@ -178,14 +215,17 @@ export function PracticeSession() {
               <dl className="grid grid-cols-3 gap-2">
                 {[
                   { label: copy.practice.correctLabel, value: correctCount, tone: 'text-positive' },
-                  { label: copy.practice.wrong, value: missed.length, tone: 'text-negative' },
+                  { label: copy.practice.wrong, value: wrongCount, tone: 'text-negative' },
                   {
                     label: copy.practice.unattempted,
-                    value: session.length - answeredCount,
+                    value: unattemptedCount,
                     tone: 'text-muted',
                   },
                 ].map((item) => (
-                  <div key={item.label} className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2">
+                  <div
+                    key={item.label}
+                    className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2"
+                  >
                     <dt className="text-[11.5px] text-muted">{item.label}</dt>
                     <dd className={cn('num mt-0.5 text-[18.5px] font-semibold', item.tone)}>
                       {item.value}
@@ -199,7 +239,10 @@ export function PracticeSession() {
                   ? copy.practice.missedReturn(missed.length)
                   : copy.practice.nothingRevisit}
                 {accuracy < 40 ? (
-                  <Link to={`/subjects/${subject.slug}/${chapter.slug}`} className="link-underline shrink-0 text-brand-ink">
+                  <Link
+                    to={`/subjects/${subject.slug}/${chapter.slug}`}
+                    className="link-underline shrink-0 text-brand-ink"
+                  >
                     {copy.practice.readPrimerLink}
                   </Link>
                 ) : null}
@@ -214,10 +257,10 @@ export function PracticeSession() {
                   onClick={() => {
                     setIndex(0)
                     setAnswers({})
-                    setChecked({})
                     setMarked([])
                     setFinished(false)
-                    setShowReview(false)
+                    setShowReview(autoExpandSolutions)
+                    setReviewFilter('all')
                   }}
                 >
                   {copy.practice.tryAgain}
@@ -230,32 +273,93 @@ export function PracticeSession() {
           </div>
 
           {showReview ? (
-            <ul className="divide-y divide-line border-t border-line">
-              {results.map((item) => (
-                <li key={item.question.id} className="px-5 py-3.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-[14px] leading-relaxed text-ink">
-                      {item.question.prompt[lang]}
-                    </p>
-                    <Badge tone={item.correct ? 'positive' : item.attempted ? 'negative' : 'neutral'}>
-                      {item.correct ? copy.practice.correct : item.attempted ? copy.practice.wrong : copy.practice.leftBlank}
-                    </Badge>
-                  </div>
-                  <p className="mt-2 text-[13px] text-muted">
-                    {copy.practice.correctAnswer}:{' '}
-                    <span className="font-medium text-ink-soft">
-                      {item.question.options[lang][item.question.correct]}
-                    </span>
-                    {item.attempted && !item.correct ? (
-                      <>{copy.practice.youPicked(item.question.options[lang][item.pick as number])}</>
-                    ) : null}
-                  </p>
-                  <p className="mt-1.5 rounded-lg bg-surface-2/70 px-2.5 py-2 text-[13px] leading-relaxed text-muted">
-                    {item.question.explanation[lang]}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <div className="border-t border-line">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/30 px-5 py-3">
+                <p className="text-[14px] font-semibold text-ink">
+                  {lang === 'hi' ? 'प्रश्न-वार समाधान' : 'Solutions & review'}
+                </p>
+                <Segmented
+                  ariaLabel={lang === 'hi' ? 'समाधान फ़िल्टर करें' : 'Filter solutions'}
+                  size="sm"
+                  value={reviewFilter}
+                  onChange={setReviewFilter}
+                  options={[
+                    { value: 'all', label: `${copy.mock.all} (${results.length})` },
+                    { value: 'wrong', label: `${copy.practice.wrong} (${wrongCount})` },
+                    { value: 'unattempted', label: `${copy.practice.unattempted} (${unattemptedCount})` },
+                    { value: 'correct', label: `${copy.practice.correctLabel} (${correctCount})` },
+                  ]}
+                />
+              </div>
+
+              {filteredResults.length > 0 ? (
+                <ul className="divide-y divide-line">
+                  {filteredResults.map((item) => {
+                    const qPrompt = item.question.prompt[lang] || item.question.prompt.en || ''
+                    const qOpts = item.question.options[lang]?.length
+                      ? item.question.options[lang]
+                      : (item.question.options.en ?? [])
+                    const qExp =
+                      item.question.explanation[lang] || item.question.explanation.en || ''
+                    return (
+                      <li key={item.question.id} className="px-5 py-3.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-2">
+                            <span className="num mt-0.5 text-[12px] font-semibold text-muted">
+                              Q{item.num}
+                            </span>
+                            <p className="whitespace-pre-line text-[14px] leading-relaxed text-ink">
+                              {qPrompt}
+                            </p>
+                          </div>
+                          <Badge
+                            tone={
+                              item.correct ? 'positive' : item.attempted ? 'negative' : 'neutral'
+                            }
+                          >
+                            {item.correct ? (
+                              <>
+                                <Check size={10} /> {copy.practice.correct}
+                              </>
+                            ) : item.attempted ? (
+                              <>
+                                <X size={10} /> {copy.practice.wrong}
+                              </>
+                            ) : (
+                              copy.practice.leftBlank
+                            )}
+                          </Badge>
+                        </div>
+                        <p className="mt-2 text-[13px] text-muted">
+                          {copy.practice.correctAnswer}:{' '}
+                          <span className="font-medium text-ink-soft">
+                            {'ABCD'[item.question.correct] ?? ''}. {qOpts[item.question.correct]}
+                          </span>
+                          {item.attempted && !item.correct ? (
+                            <>
+                              {copy.practice.youPicked(
+                                `${'ABCD'[item.pick as number] ?? ''}. ${qOpts[item.pick as number]}`,
+                              )}
+                            </>
+                          ) : null}
+                        </p>
+                        {qExp ? (
+                          <p className="mt-1.5 rounded-lg bg-surface-2/70 px-3 py-2 text-[13px] leading-relaxed text-ink-soft">
+                            {qExp}
+                          </p>
+                        ) : null}
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="px-5 py-6 text-center text-[13.5px] text-muted">
+                  {lang === 'hi'
+                    ? 'इस फ़िल्टर में कोई प्रश्न नहीं है।'
+                    : 'No questions in this filter.'}
+                </p>
+              )}
+            </div>
           ) : null}
         </div>
 
@@ -271,6 +375,10 @@ export function PracticeSession() {
     )
   }
 
+  const promptText = question.prompt[lang] || question.prompt.en || ''
+  const optionList =
+    question.options[lang]?.length ? question.options[lang] : (question.options.en ?? [])
+
   return (
     <div className="mx-auto max-w-3xl">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
@@ -281,10 +389,14 @@ export function PracticeSession() {
           <ArrowLeft size={14} /> {copy.practice.backPractice}
         </Link>
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-positive">
-            <Check size={12} /> {answeredCount > 0 ? copy.practice.answerSaved : copy.practice.answersSave}
+          <span className="hidden items-center gap-1 text-positive sm:inline-flex">
+            <Check size={12} />{' '}
+            {answeredCount > 0 ? copy.practice.answerSaved : copy.practice.answersSave}
           </span>
           <LangToggle />
+          <Button size="sm" variant="secondary" onClick={submitTest}>
+            <Send size={13} /> {copy.practice.finish}
+          </Button>
         </div>
       </div>
 
@@ -298,9 +410,11 @@ export function PracticeSession() {
           {subject.code}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-medium">{chapter.title[lang]} · {copy.practice.sprintWord}</p>
+          <p className="truncate text-[15px] font-medium">
+            {chapter.title[lang]} · {copy.practice.sprintWord}
+          </p>
           <p className="text-[12.5px] text-muted">
-            {copy.practice.questionOf(index + 1, session.length, subject.name[lang])}
+            {copy.practice.questionOf(safeIndex + 1, session.length, subject.name[lang])}
           </p>
         </div>
         <Link
@@ -312,13 +426,17 @@ export function PracticeSession() {
       </div>
 
       <div className="mt-2.5">
-        <ProgressBar value={(answeredCount / session.length) * 100} height={4} label={copy.practice.sprintProgress} />
+        <ProgressBar
+          value={(answeredCount / session.length) * 100}
+          height={4}
+          label={copy.practice.sprintProgress}
+        />
       </div>
 
       <div className="card mt-4 overflow-hidden">
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
           <p className="label">
-            {copy.practice.question(index + 1, session.length)} · {chapter.title[lang]}
+            {copy.practice.question(safeIndex + 1, session.length)} · {chapter.title[lang]}
           </p>
           <div className="flex items-center gap-2">
             <span className="text-[11.5px] text-muted">{question.difficulty}</span>
@@ -326,105 +444,51 @@ export function PracticeSession() {
         </div>
 
         <div className="px-4 py-4 sm:px-5">
-          <p className="whitespace-pre-line text-[16.5px] leading-relaxed text-ink">
-            {question.prompt[lang]}
-          </p>
+          <p className="whitespace-pre-line text-[16.5px] leading-relaxed text-ink">{promptText}</p>
 
           <div className="mt-4 space-y-2">
-            {question.options[lang].map((option, optionIndex) => {
+            {optionList.map((option, optionIndex) => {
               const isSelected = selected === optionIndex
-              const showCorrect = isChecked && optionIndex === question.correct
-              const showWrong = isChecked && isSelected && optionIndex !== question.correct
               return (
                 <button
                   key={`${question.id}-${optionIndex}`}
                   type="button"
-                  disabled={selected !== undefined && isChecked}
+                  aria-pressed={isSelected}
                   onClick={() =>
                     setAnswers((current) => ({ ...current, [question.id]: optionIndex }))
                   }
                   className={cn(
                     'flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-[15px] transition',
-                    showCorrect
-                      ? 'border-positive/35 bg-positive-soft text-ink'
-                      : showWrong
-                        ? 'border-negative/35 bg-negative-soft text-ink'
-                        : isSelected
-                          ? 'border-brand bg-brand-soft text-brand-ink'
-                          : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:bg-surface-2/60',
+                    isSelected
+                      ? 'border-brand bg-brand-soft text-brand-ink'
+                      : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:bg-surface-2/60',
                   )}
                 >
                   <span
                     className={cn(
                       'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold',
-                      showCorrect
-                        ? 'border-positive bg-positive text-white'
-                        : showWrong
-                          ? 'border-negative bg-negative text-white'
-                          : isSelected
-                            ? 'border-brand bg-brand text-white'
-                            : 'border-line text-muted',
+                      isSelected ? 'border-brand bg-brand text-white' : 'border-line text-muted',
                     )}
                   >
-                    {showCorrect ? <Check size={12} /> : showWrong ? <X size={12} /> : 'ABCD'[optionIndex]}
+                    {'ABCD'[optionIndex] ?? optionIndex + 1}
                   </span>
                   <span className="flex-1">{option}</span>
-                  {isSelected && !isChecked ? (
-                    <span className="text-[11.5px] font-medium text-brand-ink">{copy.practice.yourAnswer}</span>
-                  ) : null}
+                  {isSelected ? <Check size={14} className="text-brand" /> : null}
                 </button>
               )
             })}
           </div>
 
-          {isChecked ? (
-            <div
-              className={cn(
-                'mt-4 rounded-xl border p-3.5',
-                isCorrect
-                  ? 'border-positive/25 bg-positive-soft/70'
-                  : 'border-negative/20 bg-negative-soft/60',
-              )}
-            >
-              <p
-                className={cn(
-                  'flex items-center gap-1.5 text-[13.5px] font-semibold',
-                  isCorrect ? 'text-positive' : 'text-negative',
-                )}
-              >
-                {isCorrect ? <Check size={13} /> : <X size={13} />}
-                {isCorrect
-                  ? copy.practice.correct
-                  : selected === undefined
-                    ? copy.practice.attempted
-                    : copy.practice.notQuiteAnswer('ABCD'[question.correct])}
-                <span className="font-normal text-ink-soft">
-                  · {question.options[lang][question.correct]}
-                </span>
-              </p>
-              {autoExplain || revealReasoning ? (
-                <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">
-                  {question.explanation[lang]}
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setRevealReasoning(true)}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-[12.5px] font-medium text-ink-soft transition hover:border-line-strong"
-                >
-                  <Lightbulb size={12} /> {copy.practice.showReasoning}
-                </button>
-              )}
-              {!isCorrect && selected !== undefined ? (
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-surface/70 px-2 py-1 text-[12px] text-muted">
-                  <RotateCcw size={11} /> {copy.practice.addedRevision}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3.5">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearResponse}
+                disabled={selected === undefined}
+              >
+                {copy.attempt.clear}
+              </Button>
               <button
                 type="button"
                 onClick={() => {
@@ -465,33 +529,24 @@ export function PracticeSession() {
             </div>
 
             <div className="flex items-center gap-2">
-              {index > 0 ? (
-                <Button variant="ghost" size="sm" onClick={() => setIndex((current) => current - 1)}>
-                  <ChevronLeft size={14} /> {copy.practice.back}
-                </Button>
-              ) : null}
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={safeIndex === 0}
+                onClick={() => setIndex((current) => Math.max(0, current - 1))}
+              >
+                <ChevronLeft size={14} /> {copy.attempt.previous}
+              </Button>
 
-              {!isChecked ? (
-                <Button
-                  size="sm"
-                  disabled={selected === undefined}
-                  onClick={() =>
-                    setChecked((current) => ({ ...current, [question.id]: true }))
-                  }
-                >
-                  {copy.practice.check} <Lightbulb size={14} />
-                </Button>
-              ) : lastQuestion ? (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setFinished(true)
-                  }}
-                >
+              {lastQuestion ? (
+                <Button size="sm" onClick={submitTest}>
                   {copy.practice.finish} <Check size={14} />
                 </Button>
               ) : (
-                <Button size="sm" onClick={() => setIndex((current) => current + 1)}>
+                <Button
+                  size="sm"
+                  onClick={() => setIndex((current) => Math.min(session.length - 1, current + 1))}
+                >
                   {copy.practice.next} <ArrowRight size={14} />
                 </Button>
               )}
@@ -501,13 +556,15 @@ export function PracticeSession() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {session.map((item, sessionIndex) => {
-            const state = checked[item.id]
-              ? answers[item.id] === item.correct
-                ? 'correct'
-                : 'wrong'
-              : answers[item.id] !== undefined
+            const isAnswered = answers[item.id] !== undefined
+            const isMarked = marked.includes(item.id)
+            const state = isMarked
+              ? isAnswered
+                ? 'answered-marked'
+                : 'marked'
+              : isAnswered
                 ? 'answered'
                 : 'blank'
             return (
@@ -516,17 +573,21 @@ export function PracticeSession() {
                 type="button"
                 onClick={() => setIndex(sessionIndex)}
                 aria-label={copy.practice.goTo(sessionIndex + 1)}
-                aria-current={sessionIndex === index}
+                aria-current={sessionIndex === safeIndex}
                 className={cn(
-                  'grid h-6 w-6 place-items-center rounded-[5px] border text-[11.5px] font-medium transition',
-                  state === 'correct' && 'border-positive/30 bg-positive-soft text-positive',
-                  state === 'wrong' && 'border-negative/30 bg-negative-soft text-negative',
+                  'relative grid h-7 w-7 place-items-center rounded-[5px] border text-[11.5px] font-medium transition',
                   state === 'answered' && 'border-brand/30 bg-brand-soft text-brand-ink',
+                  (state === 'marked' || state === 'answered-marked') &&
+                    'border-gold/40 bg-gold-soft text-gold',
                   state === 'blank' && 'border-line bg-surface text-muted',
-                  sessionIndex === index && 'ring-2 ring-brand/40 ring-offset-1 ring-offset-canvas',
+                  sessionIndex === safeIndex &&
+                    'ring-2 ring-brand/50 ring-offset-1 ring-offset-canvas',
                 )}
               >
                 {sessionIndex + 1}
+                {state === 'answered-marked' ? (
+                  <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-brand" />
+                ) : null}
               </button>
             )
           })}

@@ -22,7 +22,7 @@ export function SubjectPage() {
   useSeo({
     title: subject ? (lang === 'hi' ? subject.name.hi : subject.name.en) : copy.subjectPage.fallback,
     description: subject
-      ? `${subject.name.en} (${subject.name.hi}) syllabus, chapter primers, worked examples, and topic sprints on SabPadho. ${subject.description}`
+      ? `${subject.name.en} (${subject.name.hi}) syllabus, chapter primers, worked examples, and topic tests on SabPadho. ${subject.description}`
       : undefined,
     canonicalPath: subject ? `/subjects/${subject.slug}` : undefined,
     noIndex: !subject,
@@ -101,7 +101,7 @@ export function SubjectPage() {
                 to="/signup"
                 state={{
                   from: '/app/practice',
-                  reason: `Sign up for free and select your exam to practise ${subject.name.en} sprints.`,
+                  reason: `Sign up for free and select your exam to practise ${subject.name.en} tests.`,
                 }}
                 size="sm"
               >
@@ -215,7 +215,7 @@ export function SubjectPage() {
                           to="/signup"
                           state={{
                             from: `/app/practice/${chapter.slug}`,
-                            reason: 'Practice sprints unlock right after you sign up and select your exam.',
+                            reason: 'Practice tests unlock right after you sign up and select your exam.',
                           }}
                           className="text-[13px] text-muted hover:text-ink"
                         >
@@ -272,7 +272,7 @@ export function SubjectPage() {
               <p className="mt-1 text-[13px] leading-relaxed text-muted">
                 {lang === 'hi'
                   ? 'मेहमान के रूप में पहला अध्याय खुला है। साइन अप कर अपनी परीक्षा चुनें और सभी अध्याय व मॉक पाएँ।'
-                  : 'Visitors can preview the first chapter per subject. Sign up with Google and pick your target exam to unlock all chapters, sprints, and mocks.'}
+                  : 'Visitors can preview the first chapter per subject. Sign up with Google and pick your target exam to unlock all chapters, tests, and mocks.'}
               </p>
               <ButtonLink to="/signup" size="sm" className="mt-3 w-full">
                 {lang === 'hi' ? 'साइन अप करें' : 'Sign up'} <ArrowRight size={13} />

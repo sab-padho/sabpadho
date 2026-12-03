@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Info, Trophy } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Info, Loader2, Trophy } from 'lucide-react'
 import { Badge, Button, ButtonLink, SectionLabel } from '../../components/ui'
 import { paperMarks, paperQuestionCount, sectionQuestionCount } from '../../data/mocks'
 import { useCatalog } from '../../lib/catalog'
@@ -11,13 +11,27 @@ import { useCopy, localDate, mockKindLabel, sectionName } from '../../lib/ui-cop
 
 export function MockInstructions() {
   const { mockId = '' } = useParams()
-  const { getMock } = useCatalog()
+  const { getMock, loading } = useCatalog()
   const paper = getMock(mockId)
   const navigate = useNavigate()
   const { lang } = useLang()
   const copy = useCopy()
   const [ack, setAck] = useState(false)
   usePageTitle(paper ? copy.instructions.title(paper.title) : copy.instructions.fallback)
+
+  if (loading && !paper) {
+    return (
+      <div className="card mx-auto max-w-md p-6 text-center">
+        <Loader2 size={22} className="mx-auto animate-spin text-brand" />
+        <p className="mt-3 text-[15px] font-medium">
+          {lang === 'hi' ? 'मॉक टेस्ट लोड हो रहा है…' : 'Loading mock test…'}
+        </p>
+        <ButtonLink to="/app/mocks" variant="ghost" size="sm" className="mt-4">
+          {copy.mock.backToMocks}
+        </ButtonLink>
+      </div>
+    )
+  }
 
   if (!paper) {
     return (

@@ -94,8 +94,8 @@ export function ChapterPrimer() {
               </p>
               <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
                 {lang === 'hi'
-                  ? 'साइन अप के दौरान अपनी परीक्षा (SSC CGL, CHSL, GD, Railways या Banking) चुनें और सभी अध्याय, स्प्रिंट व मॉक टेस्ट अनलॉक करें।'
-                  : 'Sign up with Google, select which exam you are preparing for, and unlock every chapter primer, topic sprint, and mock test tailored to your exam.'}
+                  ? 'साइन अप के दौरान अपनी परीक्षा (SSC CGL, CHSL, GD, Railways या Banking) चुनें और सभी अध्याय, टेस्ट व मॉक टेस्ट अनलॉक करें।'
+                  : 'Sign up with Google, select which exam you are preparing for, and unlock every chapter primer, topic test, and mock test tailored to your exam.'}
               </p>
             </div>
 
@@ -348,15 +348,15 @@ export function ChapterPrimer() {
               {isSignedIn
                 ? copy.primerPage.readyTitle
                 : lang === 'hi'
-                  ? 'प्रैक्टिस स्प्रिंट अनलॉक करें'
-                  : 'Sign up to start this sprint'}
+                  ? 'प्रैक्टिस टेस्ट अनलॉक करें'
+                  : 'Sign up to start this test'}
             </h2>
             <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
               {isSignedIn
                 ? copy.primerPage.readyBody
                 : lang === 'hi'
                   ? 'अभ्यास प्रश्न, टाइम्ड मॉक टेस्ट और अपनी पसंदीदा परीक्षा के सभी अध्यायों के लिए निःशुल्क साइन अप करें।'
-                  : 'Practice sprints, mocks, and other chapters require a free account. Choose your target exam at signup!'}
+                  : 'Practice tests, mocks, and other chapters require a free account. Choose your target exam at signup!'}
             </p>
 
             <div className="mt-3 space-y-1.5 text-[13.5px] text-ink-soft">
@@ -388,7 +388,7 @@ export function ChapterPrimer() {
                   }}
                   className="mt-4 w-full"
                 >
-                  {lang === 'hi' ? 'साइन अप करें और अभ्यास शुरू करें' : 'Sign up to start sprint'}{' '}
+                  {lang === 'hi' ? 'साइन अप करें और अभ्यास शुरू करें' : 'Sign up to start test'}{' '}
                   <ArrowRight size={15} />
                 </ButtonLink>
                 <Link
@@ -406,7 +406,7 @@ export function ChapterPrimer() {
                 ? copy.primerPage.primersNote
                 : lang === 'hi'
                   ? 'केवल पहला सैंपल अध्याय मेहमानों के लिए खुला है। साइन अप निःशुल्क है।'
-                  : 'Starter chapter primers are free for visitors. Full syllabus & sprints unlock on free signup.'}
+                  : 'Starter chapter primers are free for visitors. Full syllabus & tests unlock on free signup.'}
             </p>
           </div>
 

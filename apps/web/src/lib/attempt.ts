@@ -230,9 +230,10 @@ export function scoreSnapshot(
   let wrong = 0
   let unattempted = 0
   const sections = paper.sections.map((section) => {
+    const qids = section.questionIds ?? []
     let secCorrect = 0
     let secWrong = 0
-    section.questionIds.forEach((qid) => {
+    qids.forEach((qid) => {
       const pick = snapshot.answers[qid]
       const question = resolveQuestion ? resolveQuestion(qid) : undefined
       if (pick === undefined) {
@@ -248,14 +249,14 @@ export function scoreSnapshot(
     const positiveMarks = section.marksPerQuestion ?? 2
     const negativeMarks = section.negativeMarksPerQuestion ?? 0.5
     const score = secCorrect * positiveMarks - secWrong * negativeMarks
-    const max = section.questionIds.length * positiveMarks
+    const max = qids.length * positiveMarks
     const attempted = secCorrect + secWrong
     const accuracy = attempted ? Math.round((secCorrect / attempted) * 100) : 0
     return {
       name: section.name,
       score,
       max,
-      total: section.questionIds.length,
+      total: qids.length,
       correct: secCorrect,
       wrong: secWrong,
       accuracy,
@@ -488,7 +489,7 @@ export function useLearnerActivity() {
         row: {
           id: sp.id,
           title: sp.chapterTitle,
-          kind: 'Sprint' as const,
+          kind: 'Test' as const,
           subject: sp.subjectShort,
           date: formatShortDate(sp.createdAt),
           score: `${sp.correctCount} / ${sp.totalQuestions}`,
@@ -536,8 +537,13 @@ export function useLearnerActivity() {
       }
     }
 
-    // Check if any mock paper has an active in-progress attempt
+    // Check if any playable mock paper has an active in-progress attempt
     const inProgressMock = mockPapers
+      .filter(
+        (p) =>
+          p.status !== 'scheduled' &&
+          p.sections.some((sec) => (sec.questionIds ?? []).length > 0),
+      )
       .map((p) => ({ paper: p, attempt: loadAttempt(p.id) }))
       .find((x) => x.attempt !== null)
 

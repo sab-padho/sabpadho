@@ -3,8 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  Clock,
-  Flag,
   Loader2,
   RotateCcw,
   Target,
@@ -20,7 +18,6 @@ import {
   QuickSummaryCard,
   type SolutionTab,
 } from '../../components/SolutionsView'
-import { paperQuestionCount } from '../../data/mocks'
 import { useCatalog } from '../../lib/catalog'
 import { loadResult, scoreSnapshot, useLearnerActivity } from '../../lib/attempt'
 import { formatClock } from '../../lib/utils'
@@ -128,8 +125,6 @@ export function MockResult() {
       accuracy: chapter.accuracy ?? null,
     }))
 
-  const firstWeakChapter = pulse[0]?.chapter
-
   function openSolutions(tab: SolutionTab) {
     navigate(`/app/mocks/${paper!.id}/solutions?tab=${tab}`)
   }
@@ -153,9 +148,8 @@ export function MockResult() {
         <h1 className="text-[24px] font-semibold leading-tight text-ink sm:text-[30px]">
           {paper.title}
         </h1>
-        <p className="text-[13.5px] text-muted">
-          {copy.result.scoredFrom} · {copy.result.timeUsed}:{' '}
-          <span className="num font-medium text-ink">{timeUsed}</span>
+        <p className="text-[13px] text-muted">
+          {copy.result.timeUsed}: <span className="num font-medium text-ink">{timeUsed}</span>
         </p>
       </header>
 
@@ -179,18 +173,11 @@ export function MockResult() {
           {/* Accuracy & Speed comparison with past tests */}
           <section className="card p-4 sm:p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <p className="label">
-                  {lang === 'hi'
-                    ? 'सटीकता और गति बनाम पिछले टेस्ट'
-                    : 'Accuracy & speed vs past tests'}
-                </p>
-                <p className="mt-0.5 text-[12.5px] text-muted">
-                  {lang === 'hi'
-                    ? 'देखें इस टेस्ट में आपकी सटीकता और गति पिछले टेस्ट की तुलना में कैसी रही।'
-                    : 'Compare how your accuracy and pace in this test stack up against earlier attempts.'}
-                </p>
-              </div>
+              <p className="label">
+                {lang === 'hi'
+                  ? 'सटीकता और गति बनाम पिछले टेस्ट'
+                  : 'Accuracy & speed vs past tests'}
+              </p>
               <Link
                 to="/app/progress"
                 className="inline-flex items-center gap-1 text-[12.5px] font-medium text-brand-ink hover:underline"
@@ -222,12 +209,6 @@ export function MockResult() {
             </div>
             <div className="mt-5 border-t border-line pt-4">
               <ScoreSplitBar correct={correct} wrong={wrong} unattempted={unattempted} />
-              <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted">
-                {copy.result.splitBody(correct, wrong, unattempted)}{' '}
-                {copy.result.negativesLost(
-                  wrong * (paper.sections[0]?.negativeMarksPerQuestion ?? 0.5),
-                )}
-              </p>
             </div>
           </section>
         </div>
@@ -235,7 +216,6 @@ export function MockResult() {
         <aside className="space-y-3">
           <section className="card p-4">
             <p className="label">{copy.result.pulse}</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-muted">{copy.result.pulseSub}</p>
             <ul className="mt-3 space-y-2.5">
               {pulse.map((item) => (
                 <li key={item.chapter} className="flex items-center justify-between gap-2">
@@ -267,41 +247,10 @@ export function MockResult() {
             </Link>
           </section>
 
-          <section className="card p-4">
-            <p className="flex items-center gap-2 text-[13.5px] font-medium">
-              <Flag size={13} className="text-brand" /> {copy.result.nextTitle}
-            </p>
-            <ul className="mt-2 space-y-2 text-[12.5px] leading-relaxed text-muted">
-              {firstWeakChapter ? (
-                <li className="flex gap-2">
-                  <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-brand" />
-                  {copy.result.nextSpend(firstWeakChapter)}
-                </li>
-              ) : null}
-              <li className="flex gap-2">
-                <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-brand" />
-                {copy.result.nextReattempt}
-              </li>
-              <li className="flex gap-2">
-                <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-brand" />
-                {copy.result.nextSectional}
-              </li>
-            </ul>
-            <ButtonLink to="/app/practice" variant="secondary" size="sm" className="mt-3 w-full">
+          <div className="flex flex-col gap-2">
+            <ButtonLink to="/app/practice" variant="secondary" size="sm">
               <RotateCcw size={13} /> {copy.result.practiseWeak}
             </ButtonLink>
-          </section>
-
-          <section className="rounded-xl border border-line bg-surface-2/50 p-4">
-            <p className="flex items-center gap-2 text-[13px] font-medium">
-              <Clock size={13} className="text-muted" /> {copy.result.timeCheck}
-            </p>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-              {copy.result.timeUsedOf(timeUsed, paper.durationMinutes)}
-            </p>
-          </section>
-
-          <div className="flex flex-col gap-2">
             <ButtonLink to="/app/mocks" size="sm">
               <Target size={13} /> {copy.result.backSeries}
             </ButtonLink>
@@ -311,10 +260,6 @@ export function MockResult() {
           </div>
         </aside>
       </div>
-
-      <p className="px-1 text-[11.5px] text-muted">
-        {copy.result.footer(paperQuestionCount(paper), paper.sections.length)}
-      </p>
     </div>
   )
 }

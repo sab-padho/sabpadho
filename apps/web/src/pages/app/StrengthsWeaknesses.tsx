@@ -127,11 +127,6 @@ export function StrengthsWeaknesses() {
           <h1 className="mt-1.5 text-[26px] font-semibold leading-tight text-ink sm:text-[32px]">
             {lang === 'hi' ? 'मेरी मज़बूती और कमज़ोरी' : 'My strengths & weaknesses'}
           </h1>
-          <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted">
-            {lang === 'hi'
-              ? 'अपने मॉक और टॉपिक टेस्ट के आधार पर जानें कि कौन से विषय आपके मज़बूत हैं और किन अध्यायों में अभी और अभ्यास की ज़रूरत है।'
-              : 'Built live from your mock and topic tests — see where your accuracy is rock-solid and which chapters deserve your next study block.'}
-          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <ButtonLink to="/app/progress" variant="secondary" size="sm">

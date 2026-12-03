@@ -56,26 +56,16 @@ export function SettingsPage() {
         <h1 className="mt-1.5 text-[28px] font-semibold leading-tight sm:text-[32px]">
           {copy.settings.title}
         </h1>
-        <p className="mt-1.5 max-w-xl text-[14.5px] leading-relaxed text-muted">
-          {copy.settings.intro}
-        </p>
       </header>
 
       <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr] xl:items-start">
         <div className="space-y-4">
           <section className="card p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="flex items-center gap-2 text-[16px] font-semibold">
-                  <GraduationCap size={16} className="text-brand" />
-                  {lang === 'hi' ? 'पसंदीदा परीक्षा (Exam Preference)' : 'Preferred exam track'}
-                </h2>
-                <p className="mt-0.5 text-[13px] text-muted">
-                  {lang === 'hi'
-                    ? 'आपका अध्ययन डेस्क, अभ्यास और मॉक टेस्ट इसी चुनी हुई परीक्षा पर केंद्रित रहेंगे।'
-                    : 'Your study desk, practice tests, and mock tests stay focused on this exam until you switch it here.'}
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-[16px] font-semibold">
+                <GraduationCap size={16} className="text-brand" />
+                {lang === 'hi' ? 'पसंदीदा परीक्षा (Exam Preference)' : 'Preferred exam track'}
+              </h2>
               {preferredExam ? <Badge tone="brand">{preferredExam}</Badge> : null}
             </div>
 
@@ -129,13 +119,8 @@ export function SettingsPage() {
           </section>
 
           <section className="card p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[16px] font-semibold">{copy.settings.appearance}</h2>
-                <p className="mt-0.5 text-[13px] text-muted">
-                  {copy.settings.appearanceBody}
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[16px] font-semibold">{copy.settings.appearance}</h2>
               <Badge tone="outline">{resolved === 'dark' ? copy.settings.dark : copy.settings.light}</Badge>
             </div>
 
@@ -144,16 +129,12 @@ export function SettingsPage() {
                 checked={resolved === 'dark'}
                 onChange={(next) => setMode(next ? 'dark' : 'light')}
                 label={copy.settings.darkTheme}
-                description={copy.settings.darkDesc}
               />
             </div>
           </section>
 
           <section className="card p-4 sm:p-5">
             <h2 className="text-[16px] font-semibold">{copy.settings.questionLang}</h2>
-            <p className="mt-0.5 text-[13px] text-muted">
-              {copy.settings.questionLangBody}
-            </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Segmented
                 ariaLabel={copy.settings.questionLang}
@@ -164,25 +145,14 @@ export function SettingsPage() {
                   { value: 'hi', label: copy.practice.hindi },
                 ]}
               />
-              <span className="text-[12.5px] text-muted">
-                {lang === 'en' ? copy.settings.langSavedEn : copy.settings.langSavedHi}
-              </span>
             </div>
           </section>
 
           <section className="card p-4 sm:p-5">
             <h2 className="text-[16px] font-semibold">{copy.settings.studyDefaults}</h2>
-            <p className="mt-0.5 text-[13px] text-muted">
-              {copy.settings.studyDefaultsBody}
-            </p>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-              <div>
-                <p className="text-[14px] font-medium">{copy.settings.defaultLength}</p>
-                <p className="mt-0.5 text-[12.5px] text-muted">
-                  {copy.settings.defaultLengthBody}
-                </p>
-              </div>
+              <p className="text-[14px] font-medium">{copy.settings.defaultLength}</p>
               <Segmented
                 ariaLabel={copy.settings.defaultLength}
                 size="sm"
@@ -201,7 +171,6 @@ export function SettingsPage() {
                 checked={showExplanation}
                 onChange={setShowExplanation}
                 label={copy.settings.showReasoning}
-                description={copy.settings.showReasoningBody}
               />
             </div>
             <div className="border-t border-line">
@@ -213,22 +182,17 @@ export function SettingsPage() {
                   notify(value ? copy.settings.motionOn : copy.settings.motionOff)
                 }}
                 label={copy.settings.reduceMotion}
-                description={copy.settings.reduceMotionBody}
               />
             </div>
           </section>
 
           <section className="card p-4 sm:p-5">
             <h2 className="text-[16px] font-semibold">{copy.settings.reminders}</h2>
-            <p className="mt-0.5 text-[13px] text-muted">
-              {copy.settings.remindersBody}
-            </p>
             <div className="mt-1">
               <Switch
                 checked={reminders}
                 onChange={setReminders}
                 label={copy.settings.revisionReminder}
-                description={copy.settings.revisionReminderBody}
               />
             </div>
             <div className="border-t border-line">
@@ -236,26 +200,17 @@ export function SettingsPage() {
                 checked={mockAlerts}
                 onChange={setMockAlerts}
                 label={copy.settings.sundayReminder}
-                description={copy.settings.sundayReminderBody}
               />
             </div>
           </section>
 
           <section className="card p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[16px] font-semibold">{copy.settings.previewData}</h2>
-                <p className="mt-0.5 max-w-md text-[13px] leading-relaxed text-muted">
-                  {copy.settings.previewDataBody}
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[16px] font-semibold">{copy.settings.previewData}</h2>
               <Button variant="secondary" size="sm" onClick={resetData}>
                 <Trash2 size={13} /> {copy.settings.clearData}
               </Button>
             </div>
-            <p className="mt-3 rounded-lg bg-surface-2/70 px-3 py-2 text-[12px] leading-relaxed text-muted">
-              {copy.settings.noPassword}
-            </p>
           </section>
         </div>
 
@@ -293,7 +248,6 @@ export function SettingsPage() {
                 <Crown size={13} /> {copy.settings.planUpgrade}
               </Button>
             </div>
-            <p className="mt-2 text-[11.5px] leading-relaxed text-muted">{copy.settings.planNote}</p>
           </section>
 
           <div className="card p-4">

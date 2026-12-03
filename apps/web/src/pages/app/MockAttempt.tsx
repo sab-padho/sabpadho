@@ -402,7 +402,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                 {sectionEntries.length}
               </span>
             </div>
-            <div className="mt-1.5 grid grid-cols-6 gap-1 sm:grid-cols-8 lg:grid-cols-5">
+            <div className="mt-2 grid grid-cols-5 gap-1.5 sm:grid-cols-7 lg:grid-cols-5 lg:gap-1">
               {entries.map((entry, entryIndex) => {
                 if (entry.sectionId !== section.id) return null
                 const status = statusOf(entry.questionId)
@@ -421,7 +421,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                     )}
                     aria-current={current}
                     className={cn(
-                      'relative grid h-7 place-items-center rounded-[5px] border text-[12px] font-medium transition',
+                      'relative grid h-9 place-items-center rounded-[7px] border text-[13px] font-medium transition lg:h-7 lg:rounded-[5px] lg:text-[12px]',
                       status === 'blank' && 'border-line bg-surface text-muted hover:border-line-strong',
                       status === 'answered' && 'border-brand/25 bg-brand-soft text-brand-ink',
                       status === 'marked' && 'border-gold/40 bg-gold-soft text-gold',
@@ -431,7 +431,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                   >
                     {entryIndex + 1}
                     {status === 'answered-marked' ? (
-                      <span className="absolute right-0 h-1 w-1 rounded-full bg-brand" />
+                      <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-brand lg:right-0 lg:top-0 lg:h-1 lg:w-1" />
                     ) : null}
                   </button>
                 )
@@ -574,7 +574,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
             </div>
           </div>
 
-          <div className="flex-1 px-4 py-5 sm:px-5">
+          <div key={question.id} className="animate-tab-in flex-1 px-4 py-5 sm:px-5">
             <p className="whitespace-pre-line text-[16.5px] leading-relaxed text-ink">
               {promptText}
             </p>
@@ -597,14 +597,14 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                   >
                     <span
                       className={cn(
-                        'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold',
+                        'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold transition-colors',
                         selected ? 'border-brand bg-brand text-white' : 'border-line text-muted',
                       )}
                     >
                       {'ABCD'[optionIndex] ?? optionIndex + 1}
                     </span>
                     <span className="flex-1">{option}</span>
-                    {selected ? <Check size={14} className="text-brand" /> : null}
+                    {selected ? <Check size={14} className="animate-check-pop text-brand" /> : null}
                   </button>
                 )
               })}
@@ -655,15 +655,15 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
           </div>
         </div>
 
-        <aside className="hidden lg:sticky lg:top-24 lg:block">
-          <div className="card p-3.5">
-            <div className="flex items-center justify-between">
+        <aside className="hidden lg:sticky lg:top-20 lg:block">
+          <div className="card flex max-h-[calc(100dvh-6.5rem)] flex-col overflow-hidden p-3.5">
+            <div className="flex shrink-0 items-center justify-between pb-2.5">
               <p className="text-[13px] font-semibold">{copy.attempt.paletteTitle}</p>
               <span className="text-[11px] text-muted">
                 {answeredCount}/{entries.length}
               </span>
             </div>
-            <div className="mt-3">{palette}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1">{palette}</div>
           </div>
         </aside>
       </div>

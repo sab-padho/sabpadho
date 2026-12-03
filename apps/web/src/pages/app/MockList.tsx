@@ -13,7 +13,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import { Badge, Button, ButtonLink, EmptyState, SectionLabel, Segmented } from '../../components/ui'
-import { paperMarks, paperQuestionCount, type MockKind, type MockPaper } from '../../data/mocks'
+import { paperMarks, paperQuestionCount, type AttemptSnapshot, type MockKind, type MockPaper } from '../../data/mocks'
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
 import { loadResult, scoreSnapshot, useLearnerActivity } from '../../lib/attempt'
@@ -114,9 +114,16 @@ export function MockList() {
       <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr] xl:items-start">
         <div className="space-y-6">
           {visiblePreferred.length > 0 ? (
-            <ul className="space-y-3">
+            <ul className="space-y-3 stagger-children">
               {visiblePreferred.map((paper) => (
-                <MockCard key={paper.id} paper={paper} notify={notify} />
+                <MockCard
+                  key={paper.id}
+                  paper={paper}
+                  notify={notify}
+                  remoteResult={
+                    activity.mockResults.find((item) => item.paper.id === paper.id)?.snapshot ?? null
+                  }
+                />
               ))}
             </ul>
           ) : visibleOther.length === 0 ? (
@@ -152,9 +159,17 @@ export function MockList() {
                   {lang === 'hi' ? 'परीक्षा बदलें' : 'Switch preferred exam'}
                 </Link>
               </div>
-              <ul className="space-y-3">
+              <ul className="space-y-3 stagger-children">
                 {visibleOther.map((paper) => (
-                  <MockCard key={paper.id} paper={paper} notify={notify} showExamBadge />
+                  <MockCard
+                    key={paper.id}
+                    paper={paper}
+                    notify={notify}
+                    showExamBadge
+                    remoteResult={
+                      activity.mockResults.find((item) => item.paper.id === paper.id)?.snapshot ?? null
+                    }
+                  />
                 ))}
               </ul>
             </div>
@@ -228,14 +243,16 @@ function MockCard({
   paper,
   notify,
   showExamBadge = false,
+  remoteResult = null,
 }: {
   paper: MockPaper
   notify: (msg: string) => void
   showExamBadge?: boolean
+  remoteResult?: AttemptSnapshot | null
 }) {
   const { lang } = useLang()
   const copy = useCopy()
-  const result = loadResult(paper.id)
+  const result = loadResult(paper.id) ?? remoteResult
   const count = paperQuestionCount(paper)
   const isCompleted = paper.status === 'completed'
   const isScheduled = paper.status === 'scheduled'

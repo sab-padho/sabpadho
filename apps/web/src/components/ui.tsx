@@ -246,28 +246,45 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'animate-pop relative w-full rounded-t-2xl border border-line bg-surface p-5 shadow-[var(--shadow-pop)] sm:rounded-2xl sm:p-6',
+          'animate-pop relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-[var(--shadow-pop)] sm:max-h-[88dvh] sm:rounded-2xl',
           width,
         )}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id={titleId} className="text-lg font-semibold">
-              {title}
-            </h2>
-            {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
+        <div className="shrink-0 px-5 pt-3 pb-3 sm:px-6 sm:pt-5">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong sm:hidden" aria-hidden="true" />
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-lg font-semibold text-ink">
+                {title}
+              </h2>
+              {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="-mr-1 -mt-1 shrink-0 rounded-lg p-1.5 text-muted transition hover:bg-surface-3 hover:text-ink"
+              aria-label={copy.a11y.close}
+            >
+              <X size={16} />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="-mr-1 -mt-1 rounded-lg p-1.5 text-muted transition hover:bg-surface-3 hover:text-ink"
-            aria-label={copy.a11y.close}
-          >
-            <X size={16} />
-          </button>
         </div>
-        {children ? <div className="mt-4">{children}</div> : null}
-        {footer ? <div className="mt-5 flex flex-wrap justify-end gap-2">{footer}</div> : null}
+        {children ? (
+          <div
+            className={cn(
+              'min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-line/60 px-5 py-4 sm:px-6',
+              !footer && 'pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6',
+            )}
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
+            {children}
+          </div>
+        ) : null}
+        {footer ? (
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line bg-surface px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+            {footer}
+          </div>
+        ) : null}
       </div>
     </div>
   )

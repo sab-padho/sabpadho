@@ -40,7 +40,10 @@ export function MockResult() {
   const { getMock, questionById, allChapters, loading } = useCatalog()
   const activity = useLearnerActivity()
   const paper = getMock(mockId)
-  const stored = loadResult(mockId)
+  const stored =
+    loadResult(mockId) ??
+    activity.mockResults.find((item) => item.paper.id === mockId)?.snapshot ??
+    null
   usePageTitle(paper ? copy.result.title(paper.title) : copy.result.fallback)
 
   if (loading && !paper) {

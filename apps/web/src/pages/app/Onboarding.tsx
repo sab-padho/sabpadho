@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, Clock, Languages, Sparkles, Target } from 'lucide-react'
 import { Badge, Button, SectionLabel } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
-import { markPrepSetupComplete } from '../../lib/onboarding'
+import { usePrepSetupComplete } from '../../lib/onboarding'
 import { useToast } from '../../lib/toast'
 import { cn } from '../../lib/utils'
 
@@ -56,10 +56,17 @@ const LANG_OPTIONS = [
 export function Onboarding() {
   const navigate = useNavigate()
   const { notify } = useToast()
-  const { user, preferredExam } = useAuth()
+  const { user, preferredExam, completeOnboarding } = useAuth()
   const { lang, setLang } = useLang()
+  const setupDone = usePrepSetupComplete(user?.username, user?.email, user?.onboardingCompleted)
 
   usePageTitle(lang === 'hi' ? 'अपना अध्ययन डेस्क सेटअप करें' : 'Personalize your study desk')
+
+  useEffect(() => {
+    if (setupDone) {
+      navigate('/app', { replace: true })
+    }
+  }, [setupDone, navigate])
 
   const [step, setStep] = useState(0)
   const [stage, setStage] = useState<string>('practicing')
@@ -75,16 +82,12 @@ export function Onboarding() {
       if (studyLang === 'en' || studyLang === 'hi') {
         setLang(studyLang)
       }
-      markPrepSetupComplete(
-        user?.username,
-        {
-          exam: preferredExam,
-          stage,
-          dailyTime,
-          studyLang,
-        },
-        user?.email,
-      )
+      await completeOnboarding({
+        exam: preferredExam,
+        stage,
+        dailyTime,
+        studyLang,
+      })
       notify(
         lang === 'hi'
           ? preferredExam
@@ -132,7 +135,10 @@ export function Onboarding() {
         ))}
       </div>
 
-      <div className="rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-7">
+      <div
+        key={step}
+        className="animate-tab-in rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-7"
+      >
         {step === 0 ? (
           <div>
             <div className="mb-4 flex items-center gap-2 text-[15.5px] font-semibold text-ink">

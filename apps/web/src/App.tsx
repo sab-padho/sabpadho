@@ -44,8 +44,18 @@ export function App() {
   return (
     <>
       <Routes>
+        <Route
+          path="/"
+          element={
+            <RedirectLoggedInHome>
+              <MarketingLayout />
+            </RedirectLoggedInHome>
+          }
+        >
+          <Route index element={<Home />} />
+        </Route>
+
         <Route element={<MarketingLayout />}>
-          <Route path="/" element={<Home />} />
           <Route path="/subjects" element={<SubjectsPage />} />
           <Route path="/subjects/:subjectSlug" element={<SubjectPage />} />
           <Route path="/subjects/:subjectSlug/:chapterSlug" element={<ChapterPrimer />} />
@@ -92,9 +102,18 @@ export function App() {
   )
 }
 
+function RedirectLoggedInHome({ children }: { children: ReactNode }) {
+  const { user, email, username } = useAuth()
+  const setupDone = usePrepSetupComplete(username, email, user?.onboardingCompleted)
+  if (email) {
+    return <Navigate to={setupDone ? '/app' : '/app/onboarding'} replace />
+  }
+  return <>{children}</>
+}
+
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { email, username } = useAuth()
-  const setupDone = usePrepSetupComplete(username, email)
+  const { user, email, username } = useAuth()
+  const setupDone = usePrepSetupComplete(username, email, user?.onboardingCompleted)
   const location = useLocation()
   if (!email) return <Navigate to="/signup" replace state={{ from: location.pathname }} />
   if (!setupDone && location.pathname !== '/app/onboarding') {

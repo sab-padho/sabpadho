@@ -8,7 +8,7 @@ import {
   type SolutionTab,
 } from '../../components/SolutionsView'
 import { ButtonLink, EmptyState } from '../../components/ui'
-import { loadResult, scoreSnapshot } from '../../lib/attempt'
+import { loadResult, scoreSnapshot, useLearnerActivity } from '../../lib/attempt'
 import { useCatalog } from '../../lib/catalog'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
@@ -19,9 +19,14 @@ export function MockSolutions() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { lang } = useLang()
   const { getMock, questionById } = useCatalog()
+  const activity = useLearnerActivity()
 
   const paper = mockId ? getMock(mockId) : undefined
-  const snapshot = paper ? loadResult(paper.id) : null
+  const snapshot = paper
+    ? (loadResult(paper.id) ??
+      activity.mockResults.find((item) => item.paper.id === paper.id)?.snapshot ??
+      null)
+    : null
 
   usePageTitle(
     paper

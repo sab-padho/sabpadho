@@ -104,7 +104,7 @@ export function AppShell() {
   const { lang } = useLang()
   const { isPlayableMock } = useCatalog()
   const { user, username, preferredExam, openPasswordModal } = useAuth()
-  const setupDone = usePrepSetupComplete(username, user?.email)
+  const setupDone = usePrepSetupComplete(username, user?.email, user?.onboardingCompleted)
   const [menuOpen, setMenuOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage(
     'sabpadho-sidebar-collapsed',
@@ -139,6 +139,12 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh bg-canvas">
+      {/* Subtle top progress shimmer bar on every route change */}
+      <div
+        key={`route-bar-${pathname}`}
+        aria-hidden="true"
+        className="animate-route-bar pointer-events-none fixed inset-x-0 top-0 z-[70] h-[2.5px] bg-gradient-to-r from-brand via-brand-strong to-brand"
+      />
       {showSidebar ? (
         <DesktopSidebar
           collapsed={sidebarCollapsed}
@@ -246,7 +252,9 @@ export function AppShell() {
               </button>
             </div>
           ) : null}
-          <Outlet />
+          <div key={pathname} className="animate-page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
 
@@ -279,7 +287,7 @@ function MobileBottomNav() {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  'flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition',
+                  'flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-all duration-150 active:scale-95',
                   isActive
                     ? 'bg-brand-soft/80 text-brand-ink'
                     : 'text-muted hover:text-ink',
@@ -307,7 +315,7 @@ function HeaderProfileMenu() {
   const copy = useCopy()
   const { notify } = useToast()
   const { user, username, signOutWithAnimation } = useAuth()
-  const setupDone = usePrepSetupComplete(username, user?.email)
+  const setupDone = usePrepSetupComplete(username, user?.email, user?.onboardingCompleted)
 
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)

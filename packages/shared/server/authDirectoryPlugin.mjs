@@ -315,6 +315,7 @@ export function createAuthMiddleware() {
             email: rawEmail,
             passwordHash: null,
             passwordSet: false,
+            onboardingCompleted: false,
             status: 'Active',
             preferredExam,
             plan: 'Free plan',
@@ -389,6 +390,10 @@ export function createAuthMiddleware() {
           plan: entry.plan,
           joined: entry.joined,
           passwordSet: Boolean(entry.passwordSet),
+          onboardingCompleted:
+            typeof entry.onboardingCompleted === 'boolean'
+              ? entry.onboardingCompleted
+              : !isNewUser,
           sessionToken,
           isNewUser,
         })
@@ -470,6 +475,8 @@ export function createAuthMiddleware() {
           plan: entry.plan,
           joined: entry.joined,
           passwordSet: true,
+          onboardingCompleted:
+            typeof entry.onboardingCompleted === 'boolean' ? entry.onboardingCompleted : true,
           sessionToken,
         })
       }
@@ -518,6 +525,11 @@ export function createAuthMiddleware() {
             valid: true,
             activeDeviceLabel: active.deviceLabel,
             passwordSet: Boolean(entry?.passwordSet),
+            onboardingCompleted: entry
+              ? typeof entry.onboardingCompleted === 'boolean'
+                ? entry.onboardingCompleted
+                : true
+              : false,
           })
         }
 
@@ -548,6 +560,33 @@ export function createAuthMiddleware() {
         const active = state.sessions[username]
         if (entry && active && active.sessionToken === sessionToken && preferredExam) {
           entry.preferredExam = preferredExam
+          entry.updatedAt = new Date().toISOString()
+          await saveState(state)
+          await mirrorLearnerAccount(entry)
+        }
+        return sendJson(res, 200, { ok: true })
+      }
+
+      if (url === '/api/auth/complete-onboarding') {
+        const username = String(body.username ?? '').trim().toLowerCase()
+        const email = String(body.email ?? '').trim().toLowerCase()
+        const sessionToken = String(body.sessionToken ?? '')
+        const exam = String(body.exam ?? '').trim()
+        const stage = String(body.stage ?? '').trim()
+        const dailyTime = String(body.dailyTime ?? '').trim()
+        const studyLang = String(body.studyLang ?? '').trim()
+        const entry = state.directory[username] || (email ? findEntryByEmail(state, email) : undefined)
+        const active = entry ? state.sessions[entry.username] : undefined
+        if (entry && (!active || active.sessionToken === sessionToken)) {
+          entry.onboardingCompleted = true
+          entry.onboardingPrefs = {
+            exam: exam || entry.preferredExam,
+            stage,
+            dailyTime,
+            studyLang,
+            completedAt: new Date().toISOString(),
+          }
+          if (exam) entry.preferredExam = exam
           entry.updatedAt = new Date().toISOString()
           await saveState(state)
           await mirrorLearnerAccount(entry)

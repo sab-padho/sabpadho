@@ -101,7 +101,7 @@ export function Revision() {
           <p className="label">{copy.revision.thisWeek}</p>
           <span className="text-[12px] text-muted">{copy.revision.duePerDay}</span>
         </div>
-        <div className="mt-3 grid grid-cols-6 gap-2">
+        <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2">
           {calendarSlots.map((day, idx) => {
             const active = day.dateKey === activeDay.dateKey
             const isToday = idx === 0

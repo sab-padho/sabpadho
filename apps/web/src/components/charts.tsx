@@ -60,7 +60,12 @@ export function WeeklyActivityChart({
                     >
                       <span
                         className={cn(
-                          'pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-1.5 py-1 text-[11.5px] font-medium text-canvas opacity-0 shadow-md transition-opacity',
+                          'pointer-events-none absolute bottom-full z-10 mb-1.5 whitespace-nowrap rounded-md bg-ink px-1.5 py-1 text-[11.5px] font-medium text-canvas opacity-0 shadow-md transition-opacity',
+                          index === 0
+                            ? 'left-0'
+                            : index === data.length - 1
+                              ? 'right-0'
+                              : 'left-1/2 -translate-x-1/2',
                           active ? 'opacity-100' : 'group-hover:opacity-100',
                         )}
                       >
@@ -500,7 +505,7 @@ export function AccuracySpeedChart({
 
       {/* Responsive dual-axis SVG chart */}
       <div className="overflow-x-auto no-scrollbar">
-        <div className="min-w-[300px]">
+        <div className="min-w-[260px]">
           <svg
             viewBox={`0 0 ${viewW} ${viewH}`}
             className="h-[200px] w-full select-none"

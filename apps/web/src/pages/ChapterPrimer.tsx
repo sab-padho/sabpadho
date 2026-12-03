@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Check, ChevronRight, Clock, FileText, Languages, 
 import { Badge, ButtonLink, SectionLabel } from '../components/ui'
 import { useCatalog } from '../lib/catalog'
 import { useAuth } from '../lib/auth'
-import { tintTile } from '../components/subject-tint'
+import { getTintTile } from '../components/subject-tint'
 import { cn } from '../lib/utils'
 import { useSeo } from '../lib/seo'
 import { useLang } from '../lib/lang'
@@ -332,8 +332,8 @@ export function ChapterPrimer() {
             <div className="flex items-center gap-2.5">
               <span
                 className={cn(
-                  'grid h-9 w-9 place-items-center rounded-lg font-display text-[12.5px] font-bold',
-                  tintTile[subject.tint],
+                  'grid h-9 w-9 shrink-0 place-items-center rounded-lg font-display text-[12.5px] font-bold',
+                  getTintTile(subject.tint, subject.id),
                 )}
               >
                 {subject.code}

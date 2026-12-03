@@ -67,7 +67,7 @@ export function Shelf() {
       </header>
 
       <div className="space-y-3">
-          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap sm:overflow-visible">
             <button
               type="button"
               onClick={() => setFilter('all')}

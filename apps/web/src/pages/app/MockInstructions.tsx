@@ -107,7 +107,7 @@ export function MockInstructions() {
           <div className="card p-5">
             <SectionLabel>{copy.instructions.pattern}</SectionLabel>
             <div className="mt-3 overflow-hidden rounded-lg border border-line">
-              <div className="grid grid-cols-[1.6fr_0.7fr_0.7fr] gap-2 border-b border-line bg-surface-2/70 px-3 py-2 text-[11.5px] font-medium uppercase tracking-[0.08em] text-muted">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 border-b border-line bg-surface-2/70 px-3 py-2 text-[11.5px] font-medium uppercase tracking-[0.08em] text-muted">
                 <span>{copy.instructions.section}</span>
                 <span className="text-right">{copy.instructions.questionsCol}</span>
                 <span className="text-right">{copy.instructions.marksCol}</span>
@@ -116,9 +116,9 @@ export function MockInstructions() {
                 {paper.sections.map((section) => (
                   <li
                     key={section.id}
-                    className="grid grid-cols-[1.6fr_0.7fr_0.7fr] items-center gap-2 px-3 py-2 text-[13.5px]"
+                    className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-3 py-2 text-[13.5px]"
                   >
-                    <span className="text-ink-soft">{sectionName(lang, section.name)}</span>
+                    <span className="truncate text-ink-soft">{sectionName(lang, section.name)}</span>
                     <span className="num text-right text-muted">{sectionQuestionCount(section)}</span>
                     <span className="num text-right">{sectionQuestionCount(section) * 2}</span>
                   </li>

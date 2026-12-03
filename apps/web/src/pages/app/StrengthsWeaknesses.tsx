@@ -11,7 +11,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { Badge, ButtonLink, ProgressBar, SectionLabel } from '../../components/ui'
-import { tintDot, tintTile } from '../../components/subject-tint'
+import { getTintDot, getTintTile } from '../../components/subject-tint'
 import { useAuth } from '../../lib/auth'
 import { useLearnerActivity } from '../../lib/attempt'
 import { useCatalog } from '../../lib/catalog'
@@ -228,7 +228,7 @@ export function StrengthsWeaknesses() {
                   <span
                     className={cn(
                       'grid h-9 w-9 shrink-0 place-items-center rounded-lg border text-[12px] font-bold',
-                      tintTile[subject.tint],
+                      getTintTile(subject.tint, subject.id),
                     )}
                   >
                     {(lang === 'hi' ? subjectShortHindi(subject.id) : subject.short).slice(0, 3)}
@@ -318,8 +318,13 @@ export function StrengthsWeaknesses() {
                   className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className={cn('h-2 w-2 shrink-0 rounded-full', tintDot[row.subject.tint])} />
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={cn(
+                          'h-2 w-2 shrink-0 rounded-full',
+                          getTintDot(row.subject.tint, row.subject.id),
+                        )}
+                      />
                       <p className="truncate text-[14.5px] font-semibold text-ink">
                         {row.chapter.title[lang]}
                       </p>
@@ -331,7 +336,7 @@ export function StrengthsWeaknesses() {
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     {row.hasNotes ? (
                       <Link
                         to={`/app/notes?chapter=${row.chapter.id}`}
@@ -395,8 +400,13 @@ export function StrengthsWeaknesses() {
                   className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className={cn('h-2 w-2 shrink-0 rounded-full', tintDot[row.subject.tint])} />
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={cn(
+                          'h-2 w-2 shrink-0 rounded-full',
+                          getTintDot(row.subject.tint, row.subject.id),
+                        )}
+                      />
                       <p className="truncate text-[14.5px] font-semibold text-ink">
                         {row.chapter.title[lang]}
                       </p>
@@ -516,8 +526,13 @@ export function StrengthsWeaknesses() {
               className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
             >
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn('h-2 w-2 shrink-0 rounded-full', tintDot[row.subject.tint])} />
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span
+                    className={cn(
+                      'h-2 w-2 shrink-0 rounded-full',
+                      getTintDot(row.subject.tint, row.subject.id),
+                    )}
+                  />
                   <p className="truncate text-[14px] font-medium text-ink">
                     {row.chapter.title[lang]}
                   </p>

@@ -3,7 +3,7 @@ import { ArrowRight, ChevronRight, Clock, ListChecks, Lock } from 'lucide-react'
 import { Badge, ButtonLink, SectionLabel } from '../components/ui'
 import { useCatalog } from '../lib/catalog'
 import { useAuth } from '../lib/auth'
-import { tintTile } from '../components/subject-tint'
+import { getTintTile } from '../components/subject-tint'
 import { cn } from '../lib/utils'
 import { useSeo } from '../lib/seo'
 import { NotFound } from './NotFound'
@@ -65,7 +65,7 @@ export function SubjectPage() {
           <span
             className={cn(
               'grid h-14 w-14 shrink-0 place-items-center rounded-2xl font-display text-[16.5px] font-bold',
-              tintTile[subject.tint],
+              getTintTile(subject.tint, subject.id),
             )}
           >
             {subject.code}

@@ -3,7 +3,7 @@ import { ArrowRight, Clock, ListChecks, Lock, Sparkles } from 'lucide-react'
 import { SectionLabel, Badge, ButtonLink } from '../components/ui'
 import { useCatalog } from '../lib/catalog'
 import { useAuth } from '../lib/auth'
-import { tintTile } from '../components/subject-tint'
+import { getTintTile } from '../components/subject-tint'
 import { cn } from '../lib/utils'
 import { usePageTitle } from '../lib/hooks'
 import { useLang } from '../lib/lang'
@@ -175,7 +175,7 @@ function SubjectBlock({
           <span
             className={cn(
               'grid h-11 w-11 shrink-0 place-items-center rounded-xl font-display text-[14.5px] font-bold',
-              tintTile[subject.tint],
+              getTintTile(subject.tint, subject.id),
             )}
           >
             {subject.code}

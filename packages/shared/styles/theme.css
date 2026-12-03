@@ -195,6 +195,12 @@
   textarea {
     font: inherit;
     color: inherit;
+    max-width: 100%;
+  }
+
+  /* Prevent CSS Grid children (tables, charts, truncated rows) from expanding past track width on mobile */
+  .grid > * {
+    min-width: 0;
   }
 }
 
@@ -204,6 +210,8 @@
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
+    min-width: 0;
+    max-width: 100%;
     transition:
       border-color 0.2s ease,
       box-shadow 0.22s ease,
@@ -228,6 +236,8 @@
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
+    min-width: 0;
+    max-width: 100%;
     transition: border-color 0.18s ease, background-color 0.18s ease;
   }
 

@@ -6,7 +6,7 @@ import { AccuracySpeedChart, TrendChart, WeeklyActivityChart } from '../../compo
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
 import { useLearnerActivity } from '../../lib/attempt'
-import { tintDot, tintTile } from '../../components/subject-tint'
+import { getTintDot, getTintTile } from '../../components/subject-tint'
 import { cn } from '../../lib/utils'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
@@ -329,23 +329,23 @@ export function Progress() {
                         <span className="flex items-center gap-2">
                           <span
                             className={cn(
-                              'grid h-5 w-5 place-items-center rounded font-display text-[9.5px] font-bold',
-                              tintTile[subject.tint],
+                              'grid h-5 w-5 shrink-0 place-items-center rounded font-display text-[9.5px] font-bold',
+                              getTintTile(subject.tint, subject.id),
                             )}
                           >
                             {subject.code}
                           </span>
-                          <span className="text-[13px] text-ink-soft">
+                          <span className="truncate text-[13px] text-ink-soft">
                             {lang === 'hi' ? subjectShortHindi(subject.id) : subject.short}
                           </span>
                         </span>
-                        <span className="num text-[13px] font-medium">
+                        <span className="num shrink-0 text-[13px] font-medium">
                           {acc > 0 ? `${acc}%` : '—'}
                         </span>
                       </div>
                       <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-surface-3">
                         <div
-                          className={cn('h-full rounded-full', tintDot[subject.tint])}
+                          className={cn('h-full rounded-full', getTintDot(subject.tint, subject.id))}
                           style={{ width: `${acc}%` }}
                         />
                       </div>

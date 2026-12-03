@@ -14,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Badge, Button, SectionLabel } from '../../components/ui'
-import { tintDot } from '../../components/subject-tint'
+import { getTintDot } from '../../components/subject-tint'
 import { useAuth } from '../../lib/auth'
 import { useCatalog } from '../../lib/catalog'
 import { useLocalStorage, usePageTitle } from '../../lib/hooks'
@@ -390,7 +390,10 @@ export function NotesPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className={cn('h-2 w-2 shrink-0 rounded-full', tintDot[subject.tint])}
+                          className={cn(
+                            'h-2 w-2 shrink-0 rounded-full',
+                            getTintDot(subject.tint, subject.id),
+                          )}
                         />
                         <p className="truncate text-[14px] font-medium text-ink">
                           {chapter.title[lang]}

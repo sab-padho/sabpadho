@@ -144,11 +144,11 @@ export function MarketingLayout() {
         ) : null}
       </header>
 
-      <main id="main-content" className="flex-1">
+      <main id="main-content" className="min-w-0 flex-1 overflow-x-clip">
         {catalogLoading ? (
           <PageLoadingScreen />
         ) : (
-          <div key={pathname} className="animate-page-enter">
+          <div key={pathname} className="animate-page-enter min-w-0">
             <Outlet />
           </div>
         )}

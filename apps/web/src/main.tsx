@@ -8,6 +8,7 @@ import { LangProvider } from './lib/lang'
 import { ToastProvider } from './lib/toast'
 import { AuthProvider } from './lib/auth'
 import { CatalogProvider } from './lib/catalog'
+import { LearnerActivityProvider } from './lib/activity'
 import { registerServiceWorker } from './lib/pwa'
 
 registerServiceWorker()
@@ -19,9 +20,11 @@ createRoot(document.getElementById('root')!).render(
         <ToastProvider>
           <AuthProvider>
             <CatalogProvider>
-              <BrowserRouter>
-                <App />
-              </BrowserRouter>
+              <LearnerActivityProvider>
+                <BrowserRouter>
+                  <App />
+                </BrowserRouter>
+              </LearnerActivityProvider>
             </CatalogProvider>
           </AuthProvider>
         </ToastProvider>

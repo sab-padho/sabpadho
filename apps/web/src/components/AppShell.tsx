@@ -21,9 +21,11 @@ import {
   X,
 } from 'lucide-react'
 import { Logo, LogoMark, LangToggle, ThemeToggle } from './brand'
+import { PageLoadingScreen, TopProgressBar } from './PageLoadingBar'
 import { Avatar } from './ui'
 import { cn } from '../lib/utils'
 import { learner } from '../data/learner'
+import { useLearnerActivity } from '../lib/attempt'
 import { useCatalog } from '../lib/catalog'
 import { useAuth } from '../lib/auth'
 import { useLocalStorage } from '../lib/hooks'
@@ -98,8 +100,10 @@ export function AppShell() {
   const { pathname } = useLocation()
   const copy = useCopy()
   const { lang } = useLang()
-  const { isPlayableMock } = useCatalog()
+  const { isPlayableMock, loading: catalogLoading } = useCatalog()
+  const { loading: activityLoading } = useLearnerActivity()
   const { user, username, preferredExam, openPasswordModal } = useAuth()
+  const contentLoading = catalogLoading || activityLoading
   const setupDone = usePrepSetupComplete(username, user?.email, user?.onboardingCompleted)
   const [menuOpen, setMenuOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage(
@@ -135,18 +139,17 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh bg-canvas">
-      {/* Subtle top progress shimmer bar on every route change */}
-      <div
-        key={`route-bar-${pathname}`}
-        aria-hidden="true"
-        className="animate-route-bar pointer-events-none fixed inset-x-0 top-0 z-[70] h-[2.5px] bg-gradient-to-r from-brand via-brand-strong to-brand"
-      />
-      {showSidebar ? (
-        <DesktopSidebar
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
-        />
-      ) : null}
+      <TopProgressBar active={contentLoading} routeKey={pathname} />
+      {contentLoading ? (
+        <PageLoadingScreen fullScreen />
+      ) : (
+        <>
+          {showSidebar ? (
+            <DesktopSidebar
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+            />
+          ) : null}
 
       <div
         className={cn(
@@ -256,6 +259,8 @@ export function AppShell() {
 
       {showSidebar ? <MobileBottomNav /> : null}
       {showSidebar && menuOpen ? <MobileSidebar onClose={() => setMenuOpen(false)} /> : null}
+        </>
+      )}
     </div>
   )
 }

@@ -44,9 +44,14 @@ export function markPrepSetupComplete(
       ...payload,
       completedAt: new Date().toISOString(),
     })
-    localStorage.setItem(getSetupKey(username), serialized)
+    if (username?.trim()) {
+      localStorage.setItem(getSetupKey(username), serialized)
+    }
     if (email?.trim()) {
       localStorage.setItem(getSetupKey(email), serialized)
+    }
+    if (!username?.trim() && !email?.trim()) {
+      localStorage.setItem(SETUP_PREFIX, serialized)
     }
     window.dispatchEvent(new Event(SETUP_EVENT))
   } catch {
@@ -54,9 +59,32 @@ export function markPrepSetupComplete(
   }
 }
 
+/**
+ * Hydrates the device's local onboarding flag when a returning learner signs in
+ * from a new phone, browser, or after clearing browser storage.
+ */
+export function syncPrepSetupFromProfile(
+  username?: string | null,
+  email?: string | null,
+  exam?: string | null,
+) {
+  if (isPrepSetupComplete(username, email)) return
+  markPrepSetupComplete(
+    username,
+    {
+      exam: exam || 'SSC CGL',
+      stage: 'returning',
+      dailyTime: '1-2h',
+      studyLang: 'bilingual',
+    },
+    email,
+  )
+}
+
 export function usePrepSetupComplete(
   username?: string | null,
   email?: string | null,
+  profileCompleted?: boolean,
 ): boolean {
   const [, setRevision] = useState(0)
 
@@ -70,5 +98,6 @@ export function usePrepSetupComplete(
     }
   }, [])
 
+  if (profileCompleted === true) return true
   return isPrepSetupComplete(username, email)
 }

@@ -34,6 +34,7 @@ export function SettingsPage() {
       if (
         key &&
         key.startsWith('sabpadho-') &&
+        !key.startsWith('sabpadho-prep-setup-v1') &&
         key !== 'sabpadho-theme' &&
         key !== 'sabpadho-lang' &&
         key !== 'sabpadho-auth-v2' &&

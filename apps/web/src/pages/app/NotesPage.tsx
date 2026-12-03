@@ -249,7 +249,7 @@ export function NotesPage() {
       </div>
 
       {tab === 'study' ? (
-        <div className="space-y-4">
+        <div key="study-tab" className="animate-tab-in space-y-4">
           {/* Structured chapter notes with key points & formulas */}
           {relevantStudyNotes.length > 0 ? (
             <div className="space-y-3">
@@ -437,7 +437,7 @@ export function NotesPage() {
           ) : null}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div key="personal-tab" className="animate-tab-in space-y-4">
           {composerOpen ? (
             <form onSubmit={addPersonalNote} className="card space-y-3.5 p-4 sm:p-5">
               <div className="flex items-center justify-between">

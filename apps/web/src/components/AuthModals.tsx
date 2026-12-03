@@ -361,7 +361,7 @@ function SetPasswordDialog() {
     snoozePasswordModal,
     setAccountPassword,
   } = useAuth()
-  const setupDone = usePrepSetupComplete(username, user?.email)
+  const setupDone = usePrepSetupComplete(username, user?.email, user?.onboardingCompleted)
 
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')

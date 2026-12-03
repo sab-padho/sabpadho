@@ -574,7 +574,7 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
             </div>
           </div>
 
-          <div className="flex-1 px-4 py-5 sm:px-5">
+          <div key={question.id} className="animate-tab-in flex-1 px-4 py-5 sm:px-5">
             <p className="whitespace-pre-line text-[16.5px] leading-relaxed text-ink">
               {promptText}
             </p>
@@ -597,14 +597,14 @@ function AttemptRunner({ paper }: { paper: MockPaper }) {
                   >
                     <span
                       className={cn(
-                        'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold',
+                        'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold transition-colors',
                         selected ? 'border-brand bg-brand text-white' : 'border-line text-muted',
                       )}
                     >
                       {'ABCD'[optionIndex] ?? optionIndex + 1}
                     </span>
                     <span className="flex-1">{option}</span>
-                    {selected ? <Check size={14} className="text-brand" /> : null}
+                    {selected ? <Check size={14} className="animate-check-pop text-brand" /> : null}
                   </button>
                 )
               })}

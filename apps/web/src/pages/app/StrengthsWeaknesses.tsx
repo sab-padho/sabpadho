@@ -144,7 +144,7 @@ export function StrengthsWeaknesses() {
       </header>
 
       {/* Top 4 summary counters */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="stagger-children grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="card p-4">
           <div className="flex items-center justify-between">
             <span className="text-[12px] text-muted">

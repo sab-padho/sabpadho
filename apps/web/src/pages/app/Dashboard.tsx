@@ -246,7 +246,7 @@ export function Dashboard() {
       </div>
 
       {/* Top 4 clickable feature tiles: Mock tests, My progress, My strengths & weaknesses, Notes */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
+      <div className="stagger-children grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
         {/* 1. Mock tests */}
         <Link
           to="/app/mocks"

@@ -9,6 +9,11 @@ import {
 } from 'react'
 import { getExamConfig, isValidExam, readRuntimeExams, type ExamId } from '../data/exams'
 import { isSupabaseConfigured, supabase } from './supabase'
+import {
+  isPrepSetupComplete,
+  markPrepSetupComplete,
+  syncPrepSetupFromProfile,
+} from './onboarding'
 
 function defaultExamId(): ExamId {
   return readRuntimeExams()[0]?.id ?? ''
@@ -55,6 +60,7 @@ export type LearnerProfile = {
   plan: string
   joined: string
   passwordSet: boolean
+  onboardingCompleted?: boolean
   sessionToken: string
 }
 
@@ -189,8 +195,14 @@ type AuthValue = {
   openPasswordModal: (mode?: 'setup' | 'change') => void
   snoozePasswordModal: () => void
   setAccountPassword: (newPassword: string) => Promise<{ ok: boolean; error?: string }>
-  // Exam & Sign out
+  // Exam, Onboarding & Sign out
   setPreferredExam: (exam: ExamId) => Promise<void>
+  completeOnboarding: (payload: {
+    exam: string
+    stage: string
+    dailyTime: string
+    studyLang: string
+  }) => Promise<void>
   signOut: () => void
   signOutWithAnimation: (onComplete?: () => void) => void
   authTransition: AuthTransitionState | null
@@ -341,6 +353,7 @@ function buildProfile(data: {
   plan?: string
   joined?: string
   passwordSet?: boolean
+  onboardingCompleted?: boolean
   sessionToken?: string
 }): LearnerProfile {
   const email = data.email.trim().toLowerCase()
@@ -359,6 +372,7 @@ function buildProfile(data: {
       data.joined ||
       new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }),
     passwordSet: data.passwordSet ?? true,
+    onboardingCompleted: data.onboardingCompleted,
     sessionToken: data.sessionToken || `tok-${randomHex(16)}`,
   }
 }
@@ -443,6 +457,10 @@ function readStoredSession(): LearnerProfile | null {
         plan: parsed.plan,
         joined: parsed.joined,
         passwordSet: parsed.passwordSet,
+        onboardingCompleted:
+          typeof parsed.onboardingCompleted === 'boolean'
+            ? parsed.onboardingCompleted
+            : isPrepSetupComplete(parsed.username, parsed.email),
         sessionToken: parsed.sessionToken,
       })
     }
@@ -615,6 +633,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       transitionTimerRef.current = window.setTimeout(() => {
         setAuthTransition(null)
       }, 950)
+      if (profile.onboardingCompleted) {
+        syncPrepSetupFromProfile(profile.username, profile.email, profile.preferredExam)
+      }
       persistSession(profile)
       setUser(profile)
       setDisplacedSession(null)
@@ -728,6 +749,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 preferredExam: row.preferred_exam,
                 plan: row.plan,
                 passwordSet: row.password_set ?? true,
+                onboardingCompleted: true,
                 sessionToken: row.session_token,
               })
               applyAuthenticatedProfile(profile, true)
@@ -750,6 +772,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         plan?: string
         joined?: string
         passwordSet?: boolean
+        onboardingCompleted?: boolean
         sessionToken?: string
         conflictDevice?: string
         conflictStartedAt?: string
@@ -792,6 +815,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             plan: serverRes.plan,
             joined: serverRes.joined,
             passwordSet: serverRes.passwordSet ?? true,
+            onboardingCompleted: serverRes.onboardingCompleted ?? true,
             sessionToken: serverRes.sessionToken,
           })
           applyAuthenticatedProfile(profile, true)
@@ -849,6 +873,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         plan: entry.plan,
         joined: entry.joined,
         passwordSet: true,
+        onboardingCompleted: true,
         sessionToken,
       })
       applyAuthenticatedProfile(profile, true)
@@ -967,6 +992,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 preferredExam: row.preferred_exam || preferredExam,
                 plan: row.plan,
                 passwordSet: Boolean(row.password_set),
+                onboardingCompleted: !row.is_new_user,
                 sessionToken: row.session_token,
               })
               applyAuthenticatedProfile(profile, true)
@@ -990,6 +1016,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         plan?: string
         joined?: string
         passwordSet?: boolean
+        onboardingCompleted?: boolean
         sessionToken?: string
         isNewUser?: boolean
         conflictDevice?: string
@@ -1044,6 +1071,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             plan: serverRes.plan,
             joined: serverRes.joined,
             passwordSet: Boolean(serverRes.passwordSet),
+            onboardingCompleted:
+              typeof serverRes.onboardingCompleted === 'boolean'
+                ? serverRes.onboardingCompleted
+                : !serverRes.isNewUser,
             sessionToken: serverRes.sessionToken,
           })
           applyAuthenticatedProfile(profile, true)
@@ -1117,6 +1148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         plan: entry.plan,
         joined: entry.joined,
         passwordSet: entry.passwordSet,
+        onboardingCompleted: !isNewUser,
         sessionToken,
       })
       applyAuthenticatedProfile(profile, true)
@@ -1558,6 +1590,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       valid?: boolean
       activeDeviceLabel?: string
       passwordSet?: boolean
+      onboardingCompleted?: boolean
     }>('/api/auth/verify-session', {
       username: current.username,
       sessionToken: current.sessionToken,
@@ -1566,13 +1599,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (serverRes && typeof serverRes.valid === 'boolean') {
       if (!serverRes.valid) {
         handleDisplacedLocally(current.username, serverRes.activeDeviceLabel || 'Another device')
-      } else if (
-        typeof serverRes.passwordSet === 'boolean' &&
-        serverRes.passwordSet !== current.passwordSet
-      ) {
-        const next = { ...current, passwordSet: serverRes.passwordSet }
-        persistSession(next)
-        setUser(next)
+      } else {
+        const nextPasswordSet =
+          typeof serverRes.passwordSet === 'boolean'
+            ? serverRes.passwordSet
+            : current.passwordSet
+        const nextOnboarding =
+          serverRes.onboardingCompleted === true ? true : current.onboardingCompleted
+        if (
+          nextPasswordSet !== current.passwordSet ||
+          nextOnboarding !== current.onboardingCompleted
+        ) {
+          const next = {
+            ...current,
+            passwordSet: nextPasswordSet,
+            onboardingCompleted: nextOnboarding,
+          }
+          if (nextOnboarding) {
+            syncPrepSetupFromProfile(next.username, next.email, next.preferredExam)
+          }
+          persistSession(next)
+          setUser(next)
+        }
       }
       return
     }
@@ -1675,6 +1723,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await supabase.rpc('update_learner_exam', {
             p_email: current.email,
             p_preferred_exam: exam,
+          })
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    [],
+  )
+
+  const completeOnboarding = useCallback(
+    async (payload: {
+      exam: string
+      stage: string
+      dailyTime: string
+      studyLang: string
+    }) => {
+      const current = userRef.current
+      markPrepSetupComplete(current?.username, payload, current?.email)
+      if (!current) return
+
+      const nextExam =
+        payload.exam && isValidExam(payload.exam) ? payload.exam : current.preferredExam
+      const updated: LearnerProfile = {
+        ...current,
+        preferredExam: nextExam,
+        onboardingCompleted: true,
+      }
+      persistSession(updated)
+      setUser(updated)
+
+      await postServerAuth('/api/auth/complete-onboarding', {
+        username: current.username,
+        email: current.email,
+        sessionToken: current.sessionToken,
+        exam: nextExam,
+        stage: payload.stage,
+        dailyTime: payload.dailyTime,
+        studyLang: payload.studyLang,
+      })
+
+      if (isSupabaseConfigured && supabase && nextExam) {
+        try {
+          await supabase.rpc('update_learner_exam', {
+            p_email: current.email,
+            p_preferred_exam: nextExam,
           })
         } catch {
           /* ignore */
@@ -1791,6 +1884,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         snoozePasswordModal,
         setAccountPassword,
         setPreferredExam,
+        completeOnboarding,
         signOut,
         signOutWithAnimation,
         authTransition,

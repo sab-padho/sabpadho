@@ -141,7 +141,9 @@ export function MarketingLayout() {
       </header>
 
       <main id="main-content" className="flex-1">
-        <Outlet />
+        <div key={pathname} className="animate-page-enter">
+          <Outlet />
+        </div>
       </main>
 
       <Footer />

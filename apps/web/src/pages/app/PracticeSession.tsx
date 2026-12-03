@@ -400,7 +400,7 @@ export function PracticeSession() {
           </div>
         </div>
 
-        <div className="px-4 py-4 sm:px-5">
+        <div key={question.id} className="animate-tab-in px-4 py-4 sm:px-5">
           <p className="whitespace-pre-line text-[16.5px] leading-relaxed text-ink">{promptText}</p>
 
           <div className="mt-4 space-y-2">
@@ -423,14 +423,14 @@ export function PracticeSession() {
                 >
                   <span
                     className={cn(
-                      'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold',
+                      'grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold transition-colors',
                       isSelected ? 'border-brand bg-brand text-white' : 'border-line text-muted',
                     )}
                   >
                     {'ABCD'[optionIndex] ?? optionIndex + 1}
                   </span>
                   <span className="flex-1">{option}</span>
-                  {isSelected ? <Check size={14} className="text-brand" /> : null}
+                  {isSelected ? <Check size={14} className="animate-check-pop text-brand" /> : null}
                 </button>
               )
             })}

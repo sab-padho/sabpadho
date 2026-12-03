@@ -103,8 +103,8 @@ export function App() {
 }
 
 function RedirectLoggedInHome({ children }: { children: ReactNode }) {
-  const { email, username } = useAuth()
-  const setupDone = usePrepSetupComplete(username, email)
+  const { user, email, username } = useAuth()
+  const setupDone = usePrepSetupComplete(username, email, user?.onboardingCompleted)
   if (email) {
     return <Navigate to={setupDone ? '/app' : '/app/onboarding'} replace />
   }
@@ -112,8 +112,8 @@ function RedirectLoggedInHome({ children }: { children: ReactNode }) {
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { email, username } = useAuth()
-  const setupDone = usePrepSetupComplete(username, email)
+  const { user, email, username } = useAuth()
+  const setupDone = usePrepSetupComplete(username, email, user?.onboardingCompleted)
   const location = useLocation()
   if (!email) return <Navigate to="/signup" replace state={{ from: location.pathname }} />
   if (!setupDone && location.pathname !== '/app/onboarding') {

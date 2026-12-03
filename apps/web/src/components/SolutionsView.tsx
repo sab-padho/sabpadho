@@ -391,7 +391,7 @@ export function SolutionsView({
 
       {/* Exam-preview question list */}
       {filteredItems.length === 0 ? (
-        <div className="card p-8 text-center">
+        <div key={`empty-${safeTab}`} className="animate-tab-in card p-8 text-center">
           <p className="text-[15.5px] font-semibold text-ink">
             {lang === 'hi' ? 'इस श्रेणी में कोई प्रश्न नहीं है' : 'No questions in this tab'}
           </p>
@@ -402,7 +402,7 @@ export function SolutionsView({
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div key={safeTab} className="animate-tab-in space-y-4">
           {filteredItems.map((item) => {
             const { question, userPick, marked, number, sectionName } = item
             const isCorrect = userPick === question.correct

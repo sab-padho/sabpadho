@@ -6,7 +6,7 @@ import type { SubjectId } from '../../data/subjects'
 import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
 import { useLearnerActivity } from '../../lib/attempt'
-import { tintTile } from '../../components/subject-tint'
+import { getTintTile } from '../../components/subject-tint'
 import { cn } from '../../lib/utils'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
@@ -139,8 +139,8 @@ export function PracticeSetup() {
                   >
                     <span
                       className={cn(
-                        'grid h-7 w-7 place-items-center rounded-md font-display text-[11px] font-bold',
-                        tintTile[item.tint],
+                        'grid h-7 w-7 shrink-0 place-items-center rounded-md font-display text-[11px] font-bold',
+                        getTintTile(item.tint, item.id),
                       )}
                     >
                       {item.code}
@@ -247,7 +247,7 @@ export function PracticeSetup() {
                       onClick={() => setLength(value)}
                       aria-pressed={active}
                       className={cn(
-                        'min-w-[86px] flex-1 rounded-lg border px-2 py-2 text-[13.5px] transition',
+                        'min-w-[72px] flex-1 rounded-lg border px-2 py-2 text-[13px] transition sm:text-[13.5px]',
                         active
                           ? 'border-brand bg-brand-soft text-brand-ink'
                           : 'border-line bg-surface text-ink-soft hover:border-line-strong',
@@ -292,8 +292,8 @@ export function PracticeSetup() {
               <div className="flex items-center gap-2.5">
                 <span
                   className={cn(
-                    'grid h-9 w-9 place-items-center rounded-lg font-display text-[12px] font-bold',
-                    tintTile[activeSubject.tint],
+                    'grid h-9 w-9 shrink-0 place-items-center rounded-lg font-display text-[12px] font-bold',
+                    getTintTile(activeSubject.tint, activeSubject.id),
                   )}
                 >
                   {activeSubject.code}

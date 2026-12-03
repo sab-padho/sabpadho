@@ -14,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Badge, Button, SectionLabel } from '../../components/ui'
-import { tintDot } from '../../components/subject-tint'
+import { getTintDot } from '../../components/subject-tint'
 import { useAuth } from '../../lib/auth'
 import { useCatalog } from '../../lib/catalog'
 import { useLocalStorage, usePageTitle } from '../../lib/hooks'
@@ -374,40 +374,36 @@ export function NotesPage() {
           {/* Chapter primers directory */}
           {chapterPrimers.length > 0 ? (
             <section className="card overflow-hidden">
-              <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
-                <div>
-                  <p className="text-[15px] font-semibold text-ink">
-                    {lang === 'hi' ? 'अध्याय प्राइमर और गाइड' : 'Chapter primers & study guides'}
-                  </p>
-                  <p className="text-[12.5px] text-muted">
-                    {lang === 'hi'
-                      ? 'अवधारणाएं दोहराने के लिए किसी भी अध्याय का प्राइमर खोलें।'
-                      : 'Open concise concept primers for any chapter in your syllabus.'}
-                  </p>
-                </div>
-                <span className="num text-[12px] text-muted">{chapterPrimers.length}</span>
+              <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
+                <p className="min-w-0 truncate text-[15px] font-semibold text-ink">
+                  {lang === 'hi' ? 'अध्याय प्राइमर और गाइड' : 'Chapter primers & study guides'}
+                </p>
+                <span className="num shrink-0 text-[12px] text-muted">{chapterPrimers.length}</span>
               </div>
 
-              <ul className="grid divide-y divide-line sm:grid-cols-2 sm:divide-y-0">
+              <ul className="grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-y-0">
                 {chapterPrimers.map(({ subject, chapter }) => (
                   <li
                     key={chapter.id}
-                    className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5 transition hover:bg-surface-2/40 sm:odd:border-r"
+                    className="flex min-w-0 items-center justify-between gap-3 border-b border-line px-4 py-3.5 transition hover:bg-surface-2/40 sm:odd:border-r"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className={cn('h-2 w-2 shrink-0 rounded-full', tintDot[subject.tint])}
+                          className={cn(
+                            'h-2 w-2 shrink-0 rounded-full',
+                            getTintDot(subject.tint, subject.id),
+                          )}
                         />
                         <p className="truncate text-[14px] font-medium text-ink">
                           {chapter.title[lang]}
                         </p>
                       </div>
-                      <p className="mt-0.5 text-[12px] text-muted">{subject.name[lang]}</p>
+                      <p className="mt-0.5 truncate text-[12px] text-muted">{subject.name[lang]}</p>
                     </div>
                     <Link
                       to={`/subjects/${subject.slug}/${chapter.slug}`}
-                      className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-semibold text-brand-ink hover:underline"
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[12.5px] font-semibold text-brand-ink hover:bg-brand-soft/60"
                     >
                       {lang === 'hi' ? 'पढ़ें' : 'Read'} <ArrowRight size={12} />
                     </Link>

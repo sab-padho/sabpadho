@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, ClipboardList, PenLine, RotateCcw } from 'lucide-react'
 import { Badge, ButtonLink, SectionLabel } from '../components/ui'
-import { tintTile } from '../components/subject-tint'
+import { getTintTile } from '../components/subject-tint'
 import { useAuth } from '../lib/auth'
 import { useCatalog } from '../lib/catalog'
 import { useSeo } from '../lib/seo'
@@ -161,8 +161,8 @@ export function Home() {
                   <div className="flex items-start justify-between gap-3">
                     <span
                       className={cn(
-                        'grid h-9 w-9 place-items-center rounded-lg font-display text-[13.5px] font-bold',
-                        tintTile[subject.tint],
+                        'grid h-9 w-9 shrink-0 place-items-center rounded-lg font-display text-[13.5px] font-bold',
+                        getTintTile(subject.tint, subject.id),
                       )}
                     >
                       {subject.code}

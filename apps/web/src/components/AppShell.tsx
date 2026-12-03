@@ -153,7 +153,7 @@ export function AppShell() {
 
       <div
         className={cn(
-          'transition-[padding-left] duration-200 ease-out',
+          'min-w-0 overflow-x-clip transition-[padding-left] duration-200 ease-out',
           showSidebar && (sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[256px]'),
         )}
       >
@@ -190,7 +190,7 @@ export function AppShell() {
                 <div className="flex min-w-0 items-center gap-2 lg:hidden">
                   <Logo size="sm" to="/app" className="shrink-0" />
                   {preferredExam ? (
-                    <span className="shrink-0 rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-brand-ink">
+                    <span className="max-w-[100px] truncate rounded-full border border-brand/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold leading-4 tracking-[-0.01em] text-brand-ink">
                       {preferredExam}
                     </span>
                   ) : null}
@@ -228,15 +228,15 @@ export function AppShell() {
 
         <main
           className={cn(
-            'mx-auto w-full max-w-[1180px] px-3.5 pt-4 sm:px-5 md:px-6 lg:pb-12 lg:pt-8',
+            'mx-auto w-full min-w-0 max-w-[1180px] overflow-x-clip px-3.5 pt-4 sm:px-5 md:px-6 lg:pb-12 lg:pt-8',
             showSidebar ? 'pb-24' : 'pb-12',
           )}
         >
           {!inExamHall && !inSetupMode && user && !user.passwordSet ? (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand-soft/60 px-4 py-2.5 text-[14px]">
-              <div className="flex items-center gap-2 text-ink">
+              <div className="flex min-w-0 items-center gap-2 text-ink">
                 <KeyRound size={15} className="shrink-0 text-brand" />
-                <span>
+                <span className="break-words">
                   {lang === 'hi'
                     ? `अपने यूज़रनेम "${user.username}" के लिए पासवर्ड सेट करें ताकि आप यूज़रनेम व पासवर्ड से भी लॉग इन कर सकें।`
                     : `Set your account password for username "${user.username}" so you can also sign in with username & password.`}
@@ -251,7 +251,7 @@ export function AppShell() {
               </button>
             </div>
           ) : null}
-          <div key={pathname} className="animate-page-enter">
+          <div key={pathname} className="animate-page-enter min-w-0">
             <Outlet />
           </div>
         </main>

@@ -21,7 +21,7 @@ import { useCatalog } from '../../lib/catalog'
 import { useAuth } from '../../lib/auth'
 import { useLearnerActivity } from '../../lib/attempt'
 import { useExtraRevision, useRevisionDone } from '../../lib/shelf'
-import { tintTile } from '../../components/subject-tint'
+import { getTintTile } from '../../components/subject-tint'
 import { cn } from '../../lib/utils'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
@@ -203,9 +203,9 @@ export function Dashboard() {
             </p>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {exams.length > 0 ? (
-            <label className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[13.5px] font-medium text-ink shadow-[var(--shadow-xs)] transition hover:border-line-strong">
+            <label className="inline-flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[13.5px] font-medium text-ink shadow-[var(--shadow-xs)] transition hover:border-line-strong">
               <Target size={14} className="shrink-0 text-brand" aria-hidden="true" />
               <span className="sr-only">
                 {lang === 'hi' ? 'लक्ष्य परीक्षा बदलें' : 'Switch target exam'}
@@ -225,7 +225,7 @@ export function Dashboard() {
                     'success',
                   )
                 }}
-                className="cursor-pointer bg-transparent pr-1 text-[13.5px] font-medium text-ink outline-none"
+                className="max-w-[180px] cursor-pointer truncate bg-transparent pr-1 text-[13.5px] font-medium text-ink outline-none sm:max-w-none"
               >
                 {exams.map((exam) => (
                   <option key={exam.id} value={exam.id}>
@@ -235,7 +235,7 @@ export function Dashboard() {
               </select>
             </label>
           ) : null}
-          <ButtonLink to="/app/practice" size="sm">
+          <ButtonLink to="/app/practice" size="sm" className="shrink-0">
             <PenLine size={14} /> {copy.dashboard.startSprint}
           </ButtonLink>
         </div>
@@ -246,32 +246,32 @@ export function Dashboard() {
         {/* 1. Mock tests */}
         <Link
           to="/app/mocks"
-          className="card group flex flex-col justify-between p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
+          className="card group flex min-w-0 flex-col justify-between overflow-hidden p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
         >
           <div className="flex items-start justify-between gap-2">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-brand/25 bg-brand-soft text-brand-ink">
-              <ClipboardList size={19} />
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-brand/25 bg-brand-soft text-brand-ink sm:h-10 sm:w-10">
+              <ClipboardList size={18} />
             </span>
             <ArrowRight
-              size={16}
-              className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink"
+              size={15}
+              className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink"
             />
           </div>
-          <div className="mt-3.5">
-            <h2 className="text-[16px] font-semibold text-ink">
+          <div className="mt-3 min-w-0 sm:mt-3.5">
+            <h2 className="break-words text-[14.5px] font-semibold leading-snug text-ink sm:text-[16px]">
               {lang === 'hi' ? 'मॉक टेस्ट' : 'Mock tests'}
             </h2>
-            <p className="mt-1 text-[12.5px] leading-snug text-muted">
+            <p className="mt-1 break-words text-[12px] leading-snug text-muted sm:text-[12.5px]">
               {preferredMocks.length > 0
                 ? lang === 'hi'
-                  ? `${preferredMocks.length} पेपर उपलब्ध · ${activity.mockResults.length} पूरे किए`
-                  : `${preferredMocks.length} papers ready · ${activity.mockResults.length} completed`
+                  ? `${preferredMocks.length} पेपर · ${activity.mockResults.length} पूरे किए`
+                  : `${preferredMocks.length} papers · ${activity.mockResults.length} done`
                 : lang === 'hi'
                   ? 'पूर्ण-लंबाई और मिनी मॉक पेपर'
                   : 'Full-length & mini timed papers'}
             </p>
             {bestMockScore ? (
-              <div className="mt-2.5">
+              <div className="mt-2">
                 <Badge tone="positive">
                   {copy.dashboard.best} {bestMockScore.score}/{bestMockScore.maxScore}
                 </Badge>
@@ -283,28 +283,28 @@ export function Dashboard() {
         {/* 2. My progress (with live progress bar) */}
         <Link
           to="/app/progress"
-          className="card group flex flex-col justify-between p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
+          className="card group flex min-w-0 flex-col justify-between overflow-hidden p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
         >
-          <div className="flex items-start justify-between gap-2">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-positive/25 bg-positive-soft text-positive">
-              <ChartNoAxesColumn size={19} />
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-positive/25 bg-positive-soft text-positive sm:h-10 sm:w-10">
+              <ChartNoAxesColumn size={18} />
             </span>
-            <span className="num rounded-full bg-surface-2 px-2.5 py-0.5 text-[12.5px] font-bold text-ink">
+            <span className="num shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[12px] font-bold text-ink sm:px-2.5 sm:text-[12.5px]">
               {progressSummary.percent}%
             </span>
           </div>
-          <div className="mt-3.5">
-            <h2 className="text-[16px] font-semibold text-ink">
+          <div className="mt-3 min-w-0 sm:mt-3.5">
+            <h2 className="break-words text-[14.5px] font-semibold leading-snug text-ink sm:text-[16px]">
               {lang === 'hi' ? 'मेरी प्रगति' : 'My progress'}
             </h2>
             <div className="mt-2">
               <ProgressBar value={progressSummary.percent} tone="positive" />
             </div>
-            <p className="mt-2 text-[12.5px] leading-snug text-muted">
+            <p className="mt-2 break-words text-[12px] leading-snug text-muted sm:text-[12.5px]">
               {activity.totalCheckedAnswers > 0
                 ? lang === 'hi'
                   ? `${activity.overallAccuracy}% सटीकता · ${progressSummary.practicedChapters}/${progressSummary.totalChapters} अध्याय`
-                  : `${activity.overallAccuracy}% accuracy · ${progressSummary.practicedChapters}/${progressSummary.totalChapters} chapters`
+                  : `${activity.overallAccuracy}% accuracy · ${progressSummary.practicedChapters}/${progressSummary.totalChapters} ch`
                 : lang === 'hi'
                   ? 'सटीकता, गति और दैनिक प्रगति देखें'
                   : 'Track accuracy, speed & syllabus'}
@@ -315,35 +315,35 @@ export function Dashboard() {
         {/* 3. My strengths & weaknesses */}
         <Link
           to="/app/strengths"
-          className="card group flex flex-col justify-between p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
+          className="card group flex min-w-0 flex-col justify-between overflow-hidden p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
         >
           <div className="flex items-start justify-between gap-2">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-amber-500/25 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-              <TrendingUp size={19} />
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-amber-500/25 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 sm:h-10 sm:w-10">
+              <TrendingUp size={18} />
             </span>
             <ArrowRight
-              size={16}
-              className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink"
+              size={15}
+              className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink"
             />
           </div>
-          <div className="mt-3.5">
-            <h2 className="text-[16px] font-semibold text-ink">
-              {lang === 'hi' ? 'मेरी मज़बूती और कमज़ोरी' : 'My strengths & weaknesses'}
+          <div className="mt-3 min-w-0 sm:mt-3.5">
+            <h2 className="break-words text-[14.5px] font-semibold leading-snug text-ink sm:text-[16px]">
+              {lang === 'hi' ? 'मज़बूती और कमज़ोरी' : 'Strengths & weaknesses'}
             </h2>
             {strengthsSummary.strong > 0 || strengthsSummary.weak > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-1">
                 <Badge tone="positive">
                   {strengthsSummary.strong} {lang === 'hi' ? 'मज़बूत' : 'strong'}
                 </Badge>
                 <Badge tone="negative">
-                  {strengthsSummary.weak} {lang === 'hi' ? 'ध्यान दें' : 'to improve'}
+                  {strengthsSummary.weak} {lang === 'hi' ? 'कमज़ोर' : 'weak'}
                 </Badge>
               </div>
             ) : (
-              <p className="mt-1 text-[12.5px] leading-snug text-muted">
+              <p className="mt-1 break-words text-[12px] leading-snug text-muted sm:text-[12.5px]">
                 {lang === 'hi'
-                  ? 'विषय-वार मज़बूत और कमज़ोर अध्याय जानें'
-                  : 'See chapter-by-chapter strengths & gaps'}
+                  ? 'मज़बूत और कमज़ोर अध्याय जानें'
+                  : 'Chapter strengths & gaps'}
               </p>
             )}
           </div>
@@ -352,73 +352,73 @@ export function Dashboard() {
         {/* 4. Notes */}
         <Link
           to="/app/notes"
-          className="card group flex flex-col justify-between p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
+          className="card group flex min-w-0 flex-col justify-between overflow-hidden p-3.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[var(--shadow-md)] sm:p-5"
         >
           <div className="flex items-start justify-between gap-2">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-indigo-500/25 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
-              <BookOpenText size={19} />
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-indigo-500/25 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 sm:h-10 sm:w-10">
+              <BookOpenText size={18} />
             </span>
             <ArrowRight
-              size={16}
-              className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink"
+              size={15}
+              className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand-ink"
             />
           </div>
-          <div className="mt-3.5">
-            <h2 className="text-[16px] font-semibold text-ink">
+          <div className="mt-3 min-w-0 sm:mt-3.5">
+            <h2 className="break-words text-[14.5px] font-semibold leading-snug text-ink sm:text-[16px]">
               {lang === 'hi' ? 'नोट्स' : 'Notes'}
             </h2>
-            <p className="mt-1 text-[12.5px] leading-snug text-muted">
+            <p className="mt-1 break-words text-[12px] leading-snug text-muted sm:text-[12.5px]">
               {totalNotesCount > 0
                 ? lang === 'hi'
-                  ? `${totalNotesCount} अध्याय नोट्स, सूत्र और मेरे नोट्स`
-                  : `${totalNotesCount} chapter notes, formulas & notebook`
+                  ? `${totalNotesCount} नोट्स और सूत्र`
+                  : `${totalNotesCount} notes & formulas`
                 : lang === 'hi'
-                  ? 'संक्षिप्त नोट्स, सूत्र और व्यक्तिगत नोटबुक'
-                  : 'Quick revision notes, formulas & notebook'}
+                  ? 'संक्षिप्त नोट्स और सूत्र'
+                  : 'Quick notes & formulas'}
             </p>
           </div>
         </Link>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
-        <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.55fr_1fr]">
+        <div className="min-w-0 space-y-5">
           {/* In-progress mock or starter sprint card */}
           {activity.inProgressMock ? (
-            <div className="card relative overflow-hidden p-5">
+            <div className="card relative overflow-hidden p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="brand">{copy.dashboard.mocks}</Badge>
                     <span className="text-[12.5px] text-muted">{copy.dashboard.continueLabel}</span>
                   </div>
-                  <h2 className="mt-2 text-[20px] font-semibold leading-snug">
+                  <h2 className="mt-2 break-words text-[18px] font-semibold leading-snug sm:text-[20px]">
                     {activity.inProgressMock.paper.title}
                   </h2>
-                  <p className="mt-1 text-[14px] text-muted">
+                  <p className="mt-1 text-[13.5px] text-muted">
                     {Object.keys(activity.inProgressMock.attempt?.answers ?? {}).length}{' '}
                     {lang === 'hi' ? 'उत्तर सहेजे गए' : 'answers saved'}
                   </p>
                 </div>
-                <ButtonLink to={`/app/mocks/${activity.inProgressMock.paper.id}/attempt`} size="md">
+                <ButtonLink to={`/app/mocks/${activity.inProgressMock.paper.id}/attempt`} size="md" className="shrink-0">
                   <Play size={14} /> {lang === 'hi' ? 'पेपर जारी रखें' : 'Resume paper'}
                 </ButtonLink>
               </div>
             </div>
           ) : starterChapter ? (
-            <div className="card relative overflow-hidden p-5">
+            <div className="card relative overflow-hidden p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="brand">{copy.dashboard.sprintBadge}</Badge>
-                    <span className="text-[12.5px] text-muted">
+                    <span className="truncate text-[12.5px] text-muted">
                       {subjectLabel(lang, starterChapter.subject)}
                     </span>
                   </div>
-                  <h2 className="mt-2 text-[20px] font-semibold leading-snug">
+                  <h2 className="mt-2 break-words text-[18px] font-semibold leading-snug sm:text-[20px]">
                     {starterChapter.chapter.title[lang]}
                   </h2>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <ButtonLink to={`/app/practice/${starterChapter.chapter.slug}`} size="md">
                     <Play size={14} /> {copy.dashboard.startSprint}
                   </ButtonLink>
@@ -455,14 +455,14 @@ export function Dashboard() {
           )}
 
           {/* Charts */}
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="card p-4 sm:p-5">
-              <div className="flex items-baseline justify-between gap-2">
-                <div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="card min-w-0 overflow-hidden p-4 sm:p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="min-w-0">
                   <p className="text-[14.5px] font-semibold text-ink">{copy.dashboard.activity}</p>
                   <p className="text-[12.5px] text-muted">{copy.dashboard.activitySub}</p>
                 </div>
-                <span className="chip py-0.5! text-[12px]">
+                <span className="chip shrink-0 py-0.5! text-[12px]">
                   {copy.dashboard.weekChip(activity.questionsThisWeek)}
                 </span>
               </div>
@@ -477,9 +477,9 @@ export function Dashboard() {
               </div>
             </div>
 
-            <div className="card p-4 sm:p-5">
-              <div className="flex items-baseline justify-between gap-2">
-                <div>
+            <div className="card min-w-0 overflow-hidden p-4 sm:p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="min-w-0">
                   <p className="text-[14.5px] font-semibold text-ink">
                     {copy.dashboard.weeklyAccuracy}
                   </p>
@@ -487,7 +487,7 @@ export function Dashboard() {
                 </div>
                 <Link
                   to="/app/progress"
-                  className="inline-flex items-center gap-1 text-[12.5px] font-medium text-brand-ink hover:underline"
+                  className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-medium text-brand-ink hover:underline"
                 >
                   {copy.dashboard.fullProgress} <ArrowRight size={12} />
                 </Link>
@@ -504,60 +504,95 @@ export function Dashboard() {
           </div>
 
           {/* Recent attempts */}
-          <div className="card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-              <div>
+          <div className="card min-w-0 overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-5">
+              <div className="min-w-0">
                 <h2 className="text-[16px] font-semibold">{copy.dashboard.attempts}</h2>
-                <p className="text-[12.5px] text-muted">{copy.dashboard.attemptsSub}</p>
+                <p className="truncate text-[12.5px] text-muted">{copy.dashboard.attemptsSub}</p>
               </div>
               <Link
                 to="/app/mocks"
-                className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
+                className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
               >
                 {copy.dashboard.allMocks} <ArrowRight size={12} />
               </Link>
             </div>
             {activity.recentAttempts.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-[13.5px]">
-                  <thead className="border-b border-line bg-surface-2/60 text-[11.5px] uppercase tracking-[0.08em] text-muted">
-                    <tr>
-                      <th className="px-5 py-2.5 font-medium">{copy.dashboard.paper}</th>
-                      <th className="px-3 py-2.5 font-medium">{copy.dashboard.section}</th>
-                      <th className="px-3 py-2.5 font-medium">{copy.dashboard.dateLabel}</th>
-                      <th className="px-3 py-2.5 font-medium text-right">{copy.dashboard.score}</th>
-                      <th className="px-5 py-2.5 font-medium text-right"> </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {activity.recentAttempts.map((attempt) => (
-                      <tr key={attempt.id} className="hover:bg-surface-2/40">
-                        <td className="px-5 py-3">
-                          <div className="flex items-center gap-2">
+              <>
+                {/* Phone-native compact list */}
+                <ul className="divide-y divide-line sm:hidden">
+                  {activity.recentAttempts.map((attempt) => (
+                    <li key={attempt.id} className="min-w-0">
+                      <Link
+                        to={attempt.to}
+                        className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-surface-2/40"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             <Badge tone={attempt.kind === 'Mock' ? 'brand' : 'neutral'}>
                               {mockKindLabel(lang, attempt.kind)}
                             </Badge>
-                            <span className="font-medium text-ink">{attempt.title}</span>
+                            <span className="truncate text-[13.5px] font-medium text-ink">
+                              {attempt.title}
+                            </span>
                           </div>
-                        </td>
-                        <td className="px-3 py-3 text-muted">{attempt.subject}</td>
-                        <td className="px-3 py-3 text-muted">{attempt.date}</td>
-                        <td className="num px-3 py-3 text-right font-medium text-ink">
-                          {attempt.score}
-                        </td>
-                        <td className="px-5 py-3 text-right">
-                          <Link
-                            to={attempt.to}
-                            className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
-                          >
-                            <ArrowRight size={13} />
-                          </Link>
-                        </td>
+                          <p className="mt-1 truncate text-[12px] text-muted">
+                            {attempt.subject} · {attempt.date}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="num text-[13.5px] font-semibold text-ink">
+                            {attempt.score}
+                          </span>
+                          <ArrowRight size={13} className="text-brand-ink" />
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Desktop / tablet table */}
+                <div className="hidden overflow-x-auto sm:block">
+                  <table className="w-full text-left text-[13.5px]">
+                    <thead className="border-b border-line bg-surface-2/60 text-[11.5px] uppercase tracking-[0.08em] text-muted">
+                      <tr>
+                        <th className="px-5 py-2.5 font-medium">{copy.dashboard.paper}</th>
+                        <th className="px-3 py-2.5 font-medium">{copy.dashboard.section}</th>
+                        <th className="px-3 py-2.5 font-medium">{copy.dashboard.dateLabel}</th>
+                        <th className="px-3 py-2.5 font-medium text-right">{copy.dashboard.score}</th>
+                        <th className="px-5 py-2.5 font-medium text-right"> </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {activity.recentAttempts.map((attempt) => (
+                        <tr key={attempt.id} className="hover:bg-surface-2/40">
+                          <td className="px-5 py-3">
+                            <div className="flex items-center gap-2">
+                              <Badge tone={attempt.kind === 'Mock' ? 'brand' : 'neutral'}>
+                                {mockKindLabel(lang, attempt.kind)}
+                              </Badge>
+                              <span className="font-medium text-ink">{attempt.title}</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-muted">{attempt.subject}</td>
+                          <td className="px-3 py-3 text-muted">{attempt.date}</td>
+                          <td className="num px-3 py-3 text-right font-medium text-ink">
+                            {attempt.score}
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            <Link
+                              to={attempt.to}
+                              className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
+                            >
+                              <ArrowRight size={13} />
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             ) : (
               <div className="px-5 py-8 text-center">
                 <p className="text-[14px] font-medium text-ink">
@@ -574,9 +609,9 @@ export function Dashboard() {
         </div>
 
         {/* Right column */}
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {/* Subjects */}
-          <div className="card p-4 sm:p-5">
+          <div className="card min-w-0 p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <h2 className="text-[16px] font-semibold">{copy.dashboard.subjects}</h2>
@@ -602,7 +637,7 @@ export function Dashboard() {
                         <span
                           className={cn(
                             'grid h-8 w-8 shrink-0 place-items-center rounded-lg font-display text-[12px] font-bold',
-                            tintTile[subject.tint],
+                            getTintTile(subject.tint, subject.id),
                           )}
                         >
                           {subject.code}

@@ -11,6 +11,7 @@ import { isSupabaseConfigured, supabase } from './supabase'
 import type { Chapter, Subject, SubjectId } from '../data/subjects'
 import type { Difficulty, Question } from '../data/question-types'
 import type { MockKind, MockPaper, MockSection, MockStatus } from '../data/mocks'
+import { resolveSubjectTint } from '../components/subject-tint'
 import {
   SHARED_EXAMS_KEY,
   getExamConfig,
@@ -310,7 +311,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
                 },
                 short: String(sub.short ?? sub.name ?? id),
                 code: String(sub.code ?? String(id).slice(0, 2).toUpperCase()),
-                tint: ((sub.tint as Subject['tint']) ?? 'violet'),
+                tint: resolveSubjectTint(typeof sub.tint === 'string' ? sub.tint : null, id),
                 tagline: String(sub.tagline ?? ''),
                 description: String(sub.description ?? ''),
                 paperSection: String(sub.paperSection ?? sub.name ?? id),
@@ -532,7 +533,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
             name: { en: sub.name_en, hi: sub.name_hi },
             short: sub.short || sub.name_en,
             code: sub.code || String(id).slice(0, 2).toUpperCase(),
-            tint: ((sub.tint as Subject['tint']) ?? 'violet'),
+            tint: resolveSubjectTint(typeof sub.tint === 'string' ? sub.tint : null, id),
             tagline: sub.tagline || '',
             description: sub.description || '',
             paperSection: sub.paper_section || sub.name_en,

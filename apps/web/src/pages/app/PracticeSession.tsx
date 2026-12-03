@@ -22,7 +22,7 @@ import {
   type SolutionTab,
 } from '../../components/SolutionsView'
 import { useCatalog } from '../../lib/catalog'
-import { tintTile } from '../../components/subject-tint'
+import { getTintTile } from '../../components/subject-tint'
 import { cn, clamp } from '../../lib/utils'
 import { usePageTitle } from '../../lib/hooks'
 import { useLang } from '../../lib/lang'
@@ -353,8 +353,8 @@ export function PracticeSession() {
       <div className="mt-3 flex items-center gap-2.5">
         <span
           className={cn(
-            'grid h-8 w-8 place-items-center rounded-lg font-display text-[11.5px] font-bold',
-            tintTile[subject.tint],
+            'grid h-8 w-8 shrink-0 place-items-center rounded-lg font-display text-[11.5px] font-bold',
+            getTintTile(subject.tint, subject.id),
           )}
         >
           {subject.code}

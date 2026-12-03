@@ -88,7 +88,7 @@ export function App() {
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { email, username } = useAuth()
-  const setupDone = usePrepSetupComplete(username)
+  const setupDone = usePrepSetupComplete(username, email)
   const location = useLocation()
   if (!email) return <Navigate to="/signup" replace state={{ from: location.pathname }} />
   if (!setupDone && location.pathname !== '/app/onboarding') {

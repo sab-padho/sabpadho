@@ -75,12 +75,16 @@ export function Onboarding() {
       if (studyLang === 'en' || studyLang === 'hi') {
         setLang(studyLang)
       }
-      markPrepSetupComplete(user?.username, {
-        exam: preferredExam,
-        stage,
-        dailyTime,
-        studyLang,
-      })
+      markPrepSetupComplete(
+        user?.username,
+        {
+          exam: preferredExam,
+          stage,
+          dailyTime,
+          studyLang,
+        },
+        user?.email,
+      )
       notify(
         lang === 'hi'
           ? preferredExam

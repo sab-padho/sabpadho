@@ -1,6 +1,6 @@
 import * as pdfjsLib from 'pdfjs-dist'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import type { Difficulty, ExamTarget, NoteSection } from './data'
+import type { ChapterNoteShortcut, Difficulty, ExamTarget, NoteSection } from './data'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
@@ -36,6 +36,7 @@ export type ExtractedNotes = {
   sections: NoteSection[]
   keyPointsEn: string[]
   keyPointsHi: string[]
+  shortcuts: ChapterNoteShortcut[]
   formulas: Array<{ label: string; expr: string }>
 }
 
@@ -89,7 +90,7 @@ async function compressImageFile(file: File): Promise<string> {
     throw new Error('Could not open this image. Upload a PNG, JPG, or WEBP image.')
   }
   try {
-    return canvasToCompressedDataUrl(bitmap, bitmap.width, bitmap.height, 2048, 2_500 * 1024)
+    return canvasToCompressedDataUrl(bitmap, bitmap.width, bitmap.height, 1536, 2_500 * 1024)
   } finally {
     bitmap.close()
   }
@@ -118,7 +119,7 @@ async function preparePdf(file: File, onProgress?: (progress: ImportProgress) =>
 
     // If a page has very little selectable text (scanned PDF / math image), render to canvas for Vision
     if (pageText.length < 120) {
-      if (renderedImages.length < 4) {
+      if (renderedImages.length < 2) {
         const viewport = page.getViewport({ scale: 1.25 })
         const canvas = document.createElement('canvas')
         canvas.width = Math.floor(viewport.width)
@@ -126,7 +127,7 @@ async function preparePdf(file: File, onProgress?: (progress: ImportProgress) =>
         const ctx = canvas.getContext('2d')
         if (ctx) {
           await page.render({ canvasContext: ctx, canvas, viewport }).promise
-          renderedImages.push(canvasToCompressedDataUrl(canvas, canvas.width, canvas.height, 1400, MAX_IMAGE_DATA_URL_BYTES))
+          renderedImages.push(canvasToCompressedDataUrl(canvas, canvas.width, canvas.height, 1024, MAX_IMAGE_DATA_URL_BYTES))
         }
       } else {
         skippedScannedPages = true
@@ -136,7 +137,7 @@ async function preparePdf(file: File, onProgress?: (progress: ImportProgress) =>
   }
 
   const extractedText = textChunks.join('\n\n')
-  const maxTextCharacters = 90_000
+  const maxTextCharacters = 45_000
   return {
     filename: file.name,
     text: extractedText.slice(0, maxTextCharacters),
@@ -292,6 +293,21 @@ export async function convertFileWithOpenAI(options: {
           : [],
         keyPointsHi: Array.isArray(n.keyPointsHi)
           ? n.keyPointsHi.map((x) => String(x).trim()).filter(Boolean)
+          : [],
+        shortcuts: Array.isArray(n.shortcuts)
+          ? n.shortcuts.slice(0, 3).map((shortcut) => {
+              if (!shortcut || typeof shortcut !== 'object') return null
+              const item = shortcut as Record<string, unknown>
+              const titleEn = String(item.titleEn ?? '').trim()
+              const tipEn = String(item.tipEn ?? '').trim()
+              if (!titleEn || !tipEn) return null
+              return {
+                titleEn,
+                titleHi: String(item.titleHi ?? titleEn).trim(),
+                tipEn,
+                tipHi: String(item.tipHi ?? tipEn).trim(),
+              }
+            }).filter((shortcut): shortcut is ChapterNoteShortcut => Boolean(shortcut))
           : [],
         formulas: Array.isArray(n.formulas)
           ? n.formulas

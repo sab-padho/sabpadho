@@ -179,8 +179,9 @@ curl -s https://admin.example.com/api/health
 ```
 
 **Migrations.** Apply `database/migrations/` in filename order before the first deploy,
-including `20261130_011_platform_state_store.sql` (creates `platform_state`). Migration `010`
-clears the historical sample catalogue and is safe to re-run.
+including `20261130_011_platform_state_store.sql` (creates `platform_state`) and the current
+structured-notes, AI-usage, and shortcut migrations `20261204_014` through `20261204_016`.
+Migration `010` clears the historical sample catalogue and is safe to re-run.
 
 **Why `npm install` instead of `npm ci`.** `npm ci` aborts when the committed lockfile has
 drifted (an editor or a different npm version rewriting optional-dependency entries), which

@@ -134,6 +134,13 @@ export type NoteSection = {
   bulletsHi: string[]
 }
 
+export type ChapterNoteShortcut = {
+  titleEn: string
+  titleHi: string
+  tipEn: string
+  tipHi: string
+}
+
 export type ChapterNoteRecord = {
   id: string
   subjectId: string
@@ -145,6 +152,7 @@ export type ChapterNoteRecord = {
   sections: NoteSection[]
   keyPointsEn: string[]
   keyPointsHi: string[]
+  shortcuts: ChapterNoteShortcut[]
   formulas: Array<{ label: string; expr: string }>
   isFree: boolean
   exams: string[]

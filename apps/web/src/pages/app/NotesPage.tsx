@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Badge, Button, SectionLabel } from '../../components/ui'
+import { NoteShortcut } from '../../components/note-shortcut'
 import { getTintDot } from '../../components/subject-tint'
 import { useAuth } from '../../lib/auth'
 import { useCatalog } from '../../lib/catalog'
@@ -312,7 +313,7 @@ export function NotesPage() {
                               const content = lang === 'hi' ? section.contentHi || section.contentEn : section.contentEn
                               const bullets = lang === 'hi' && section.bulletsHi?.length ? section.bulletsHi : section.bulletsEn ?? []
                               return (
-                                <section key={`${note.id}-topic-${index}`} className="rounded-xl border border-line bg-surface px-4 py-3.5">
+                                <section key={`${note.id}-topic-${index}`} className={cn('rounded-xl border px-4 py-3.5 transition hover:-translate-y-0.5 hover:shadow-sm', ['border-sky-200 bg-sky-50/70', 'border-violet-200 bg-violet-50/70', 'border-emerald-200 bg-emerald-50/70', 'border-rose-200 bg-rose-50/70'][index % 4])}>
                                   <div className="flex items-start gap-3">
                                     <span className="num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-bold text-brand-ink">{index + 1}</span>
                                     <div className="min-w-0 flex-1">
@@ -327,6 +328,19 @@ export function NotesPage() {
                           </div>
                         ) : null}
 
+                        {note.shortcuts?.length ? (
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {note.shortcuts.map((shortcut, index) => (
+                              <NoteShortcut
+                                key={`${note.id}-shortcut-${index}`}
+                                title={lang === 'hi' ? shortcut.titleHi || shortcut.titleEn : shortcut.titleEn}
+                                tip={lang === 'hi' ? shortcut.tipHi || shortcut.tipEn : shortcut.tipEn}
+                                language={lang}
+                                index={index}
+                              />
+                            ))}
+                          </div>
+                        ) : null}
                         {points.length > 0 ? (
                           <div>
                             <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-muted">

@@ -49,6 +49,15 @@ if (typeof window !== 'undefined') {
   purgeLegacyCatalogCaches()
 }
 
+export type ChapterNoteSection = {
+  headingEn: string
+  headingHi: string
+  contentEn: string
+  contentHi: string
+  bulletsEn: string[]
+  bulletsHi: string[]
+}
+
 export type ChapterNote = {
   id: string
   subjectId: SubjectId
@@ -58,6 +67,7 @@ export type ChapterNote = {
   titleHi: string
   summary: string
   summaryHi: string
+  sections: ChapterNoteSection[]
   keyPoints: string[]
   keyPointsHi: string[]
   formulas: Array<{ label: string; expr: string }>
@@ -383,6 +393,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
               titleHi: String(n.titleHi ?? n.titleEn ?? ''),
               summary: String(n.contentEn ?? n.summary ?? ''),
               summaryHi: String(n.contentHi ?? n.contentEn ?? ''),
+              sections: Array.isArray(n.sections) ? (n.sections as ChapterNoteSection[]) : [],
               keyPoints: Array.isArray(n.keyPointsEn) ? (n.keyPointsEn as string[]) : [],
               keyPointsHi: Array.isArray(n.keyPointsHi) ? (n.keyPointsHi as string[]) : [],
               formulas: Array.isArray(n.formulas)
@@ -596,17 +607,18 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
           subjectId: n.subject_id as SubjectId,
           chapterId: n.chapter_id,
           exams: Array.isArray(n.exams) ? (n.exams as ExamId[]) : [],
-          title: n.title_en,
-          titleHi: n.title_hi,
-          summary: n.content_en,
-          summaryHi: n.content_hi,
-          keyPoints: Array.isArray(n.key_points_en) ? (n.key_points_en as string[]) : [],
+          title: n.title_en || n.title || '',
+          titleHi: n.title_hi || n.title_en || n.title || '',
+          summary: n.content_en || n.summary || '',
+          summaryHi: n.content_hi || n.summary_hi || '',
+          sections: Array.isArray(n.sections) ? (n.sections as ChapterNoteSection[]) : [],
+          keyPoints: Array.isArray(n.key_points_en) ? (n.key_points_en as string[]) : Array.isArray(n.key_points) ? (n.key_points as string[]) : [],
           keyPointsHi: Array.isArray(n.key_points_hi) ? (n.key_points_hi as string[]) : [],
           formulas: Array.isArray(n.formulas)
             ? (n.formulas as Array<{ label: string; expr: string }>)
             : [],
           isFree: Boolean(n.is_free),
-          sourceFile: n.source_filename ?? undefined,
+          sourceFile: n.source_filename ?? n.source_file ?? undefined,
         }))
         setChapterNotes(dbNotes)
         try {

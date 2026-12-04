@@ -127,7 +127,11 @@ app imports `apps/web` sources.
 | `SESSION_SECRET` | optional — HMAC key for admin session tokens (falls back to a key derived from `SUPER_ADMIN_PASSWORD`) |
 | `SUPER_ADMIN_USERNAME` | optional — super admin sign-in address (default `superadmin@sabpadho.com`); changing it renames the account |
 | `SUPER_ADMIN_PASSWORD` | optional — super admin password; changing it and redeploying rotates the password |
+| `OPENAI_API_KEY` | **server only (Admin project)** — OpenAI key used by the authenticated admin PDF importer; never prefix it with `VITE_` |
+| `OPENAI_MODEL` | optional — model for AI imports (defaults to `gpt-4o-mini`) |
 | `VERCEL_APP` | `web` or `admin` |
+
+For local admin development, provide `OPENAI_API_KEY` to the Node/Vite process as a server environment variable. Do not prefix it with `VITE_` or place it in frontend code. In deployment, set it in the Admin Vercel project's Environment Variables and redeploy.
 
 The Supabase secret key must never be exposed as a `VITE_` variable: it is what lets the
 serverless functions read staff accounts and session tokens. Publishable (`VITE_SUPABASE_PUBLISHABLE_KEY`)

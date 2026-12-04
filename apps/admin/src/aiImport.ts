@@ -1,30 +1,19 @@
 import * as pdfjsLib from 'pdfjs-dist'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import type { Difficulty, ExamTarget } from './data'
+import type { Difficulty, ExamTarget, NoteSection } from './data'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
-const OPENAI_KEY_STORAGE = 'sabpadho-openai-api-key'
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+const MAX_IMAGE_DATA_URL_BYTES = 650 * 1024
+const MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024
 
-export function getOpenAIApiKey(): string {
-  const envKey = (import.meta.env.VITE_OPENAI_API_KEY as string | undefined)?.trim()
-  if (envKey) return envKey
+// Remove legacy browser-stored API keys; OpenAI credentials are server-only now.
+if (typeof window !== 'undefined') {
   try {
-    return localStorage.getItem(OPENAI_KEY_STORAGE)?.trim() ?? ''
+    window.localStorage.removeItem('sabpadho-openai-api-key')
   } catch {
-    return ''
-  }
-}
-
-export function setOpenAIApiKey(key: string) {
-  try {
-    if (key.trim()) {
-      localStorage.setItem(OPENAI_KEY_STORAGE, key.trim())
-    } else {
-      localStorage.removeItem(OPENAI_KEY_STORAGE)
-    }
-  } catch {
-    /* ignore */
+    /* local storage may be disabled */
   }
 }
 
@@ -44,37 +33,75 @@ export type ExtractedNotes = {
   titleHi: string
   contentEn: string
   contentHi: string
+  sections: NoteSection[]
   keyPointsEn: string[]
   keyPointsHi: string[]
   formulas: Array<{ label: string; expr: string }>
 }
 
+export type ImportProgress = {
+  stage: 'reading' | 'model'
+  currentPage: number
+  totalPages: number
+}
+
 export type ExtractionPayload = {
   questions: ExtractedQuestion[]
   notes?: ExtractedNotes
+  model: string
+  usage: { promptTokens: number; completionTokens: number; totalTokens: number }
+  documentInfo?: { pageCount: number; pagesProcessed: number; truncated: boolean }
 }
 
 type PreparedDocument = {
   filename: string
   text: string
   images: string[] // data URLs (image/png or image/jpeg)
+  pageCount: number
+  pagesProcessed: number
+  truncated: boolean
 }
 
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(new Error('Could not read uploaded file.'))
-    reader.readAsDataURL(file)
-  })
+function canvasToCompressedDataUrl(source: CanvasImageSource, width: number, height: number, maxDimension: number, maxBytes: number): string {
+  let scale = Math.min(1, maxDimension / Math.max(width, height))
+  for (let resizeAttempt = 0; resizeAttempt < 8; resizeAttempt += 1) {
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(width * scale))
+    canvas.height = Math.max(1, Math.round(height * scale))
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Could not prepare the uploaded image.')
+    context.drawImage(source, 0, 0, canvas.width, canvas.height)
+
+    for (const quality of [0.82, 0.68, 0.54, 0.4]) {
+      const dataUrl = canvas.toDataURL('image/jpeg', quality)
+      if (dataUrl.length <= maxBytes) return dataUrl
+    }
+    scale *= 0.78
+  }
+  throw new Error('Could not compress the image enough to upload it. Try a smaller image.')
 }
 
-async function preparePdf(file: File): Promise<PreparedDocument> {
+async function compressImageFile(file: File): Promise<string> {
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await createImageBitmap(file)
+  } catch {
+    throw new Error('Could not open this image. Upload a PNG, JPG, or WEBP image.')
+  }
+  try {
+    return canvasToCompressedDataUrl(bitmap, bitmap.width, bitmap.height, 2048, 2_500 * 1024)
+  } finally {
+    bitmap.close()
+  }
+}
+
+async function preparePdf(file: File, onProgress?: (progress: ImportProgress) => void): Promise<PreparedDocument> {
   const arrayBuffer = await file.arrayBuffer()
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
-  const maxPages = Math.min(pdf.numPages, 12)
+  const maxPages = Math.min(pdf.numPages, 50)
   const textChunks: string[] = []
   const renderedImages: string[] = []
+  let skippedScannedPages = false
 
   for (let pageNum = 1; pageNum <= maxPages; pageNum += 1) {
     const page = await pdf.getPage(pageNum)
@@ -90,37 +117,56 @@ async function preparePdf(file: File): Promise<PreparedDocument> {
     }
 
     // If a page has very little selectable text (scanned PDF / math image), render to canvas for Vision
-    if (pageText.length < 120 && renderedImages.length < 4) {
-      const viewport = page.getViewport({ scale: 1.5 })
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
-      const ctx = canvas.getContext('2d')
-      if (ctx) {
-        await page.render({ canvasContext: ctx, canvas, viewport }).promise
-        renderedImages.push(canvas.toDataURL('image/jpeg', 0.85))
+    if (pageText.length < 120) {
+      if (renderedImages.length < 4) {
+        const viewport = page.getViewport({ scale: 1.25 })
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.floor(viewport.width)
+        canvas.height = Math.floor(viewport.height)
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          await page.render({ canvasContext: ctx, canvas, viewport }).promise
+          renderedImages.push(canvasToCompressedDataUrl(canvas, canvas.width, canvas.height, 1400, MAX_IMAGE_DATA_URL_BYTES))
+        }
+      } else {
+        skippedScannedPages = true
       }
     }
+    onProgress?.({ stage: 'reading', currentPage: pageNum, totalPages: maxPages })
   }
 
+  const extractedText = textChunks.join('\n\n')
+  const maxTextCharacters = 90_000
   return {
     filename: file.name,
-    text: textChunks.join('\n\n'),
+    text: extractedText.slice(0, maxTextCharacters),
     images: renderedImages,
+    pageCount: pdf.numPages,
+    pagesProcessed: maxPages,
+    truncated: pdf.numPages > maxPages || extractedText.length > maxTextCharacters || skippedScannedPages,
   }
 }
 
-export async function prepareUploadFile(file: File): Promise<PreparedDocument> {
+export async function prepareUploadFile(file: File, onProgress?: (progress: ImportProgress) => void): Promise<PreparedDocument> {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('File is larger than the 50 MB upload limit. Choose a smaller PDF or image.')
+  }
   const lower = file.name.toLowerCase()
   if (file.type === 'application/pdf' || lower.endsWith('.pdf')) {
-    return preparePdf(file)
+    return preparePdf(file, onProgress)
   }
   if (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(lower)) {
-    const dataUrl = await fileToDataUrl(file)
+    const dataUrl = await compressImageFile(file)
+    if (dataUrl.length > MAX_TOTAL_IMAGE_BYTES) {
+      throw new Error('Image could not be prepared within the upload limit. Try a smaller image.')
+    }
     return {
       filename: file.name,
       text: '',
       images: [dataUrl],
+      pageCount: 1,
+      pagesProcessed: 1,
+      truncated: false,
     }
   }
   throw new Error('Unsupported file format. Upload a PDF, PNG, JPG, or WEBP file.')
@@ -140,118 +186,43 @@ export async function convertFileWithOpenAI(options: {
   subjectName: string
   chapterTitle: string
   exams: ExamTarget[]
-  apiKey?: string
+  token: string
+  onProgress?: (progress: ImportProgress) => void
 }): Promise<ExtractionPayload> {
-  const key = (options.apiKey ?? getOpenAIApiKey()).trim()
-  if (!key) {
-    throw new Error(
-      'OpenAI API key is required. Set VITE_OPENAI_API_KEY in .env or paste your OpenAI key in the importer.',
-    )
-  }
-
-  const prepared = await prepareUploadFile(options.file)
+  const prepared = await prepareUploadFile(options.file, options.onProgress)
   if (!prepared.text && prepared.images.length === 0) {
     throw new Error('Could not extract readable text or page images from this file.')
   }
-
-  const systemPrompt = `You are an expert Indian competitive exam curriculum editor for SabPadho (${options.exams.join(', ')}).
-Subject: ${options.subjectName}
-Chapter: ${options.chapterTitle}
-Extraction mode: ${options.mode}
-
-Convert the supplied PDF text and/or page images into clean, accurate, bilingual (English + Hindi Devanagari) structured study data.
-Return STRICT JSON matching this exact shape:
-{
-  "questions": [
-    {
-      "promptEn": "Clear MCQ question stem in English",
-      "promptHi": "Accurate Hindi translation of the question stem",
-      "optionsEn": ["Option A", "Option B", "Option C", "Option D"],
-      "optionsHi": ["विकल्प A", "विकल्प B", "विकल्प C", "विकल्प D"],
-      "correct": 0,
-      "explanationEn": "Concise step-by-step solution in English",
-      "explanationHi": "संक्षिप्त हिंदी व्याख्या",
-      "difficulty": "Easy"
-    }
-  ],
-  "notes": {
-    "titleEn": "Concise study note title in English",
-    "titleHi": "अध्याय नोट शीर्षक (हिंदी)",
-    "contentEn": "Well-structured study summary in English",
-    "contentHi": "सुव्यवस्थित अध्ययन सारांश (हिंदी)",
-    "keyPointsEn": ["Bullet point 1", "Bullet point 2"],
-    "keyPointsHi": ["मुख्य बिंदु 1", "मुख्य बिंदु 2"],
-    "formulas": [{ "label": "Formula / Rule name", "expr": "Expression or rule" }]
-  }
-}
-
-Rules:
-- If mode is "questions", focus on extracting/converting all MCQs into "questions" (at least 1 if any content is present) and omit "notes" or leave empty.
-- If mode is "notes", focus on generating comprehensive chapter notes, key points, and formulas in "notes", and return "questions": [].
-- If mode is "both", populate BOTH "questions" and "notes".
-- "correct" MUST be an integer 0, 1, 2, or 3 corresponding to the right option index.
-- "difficulty" MUST be one of "Easy", "Medium", or "Hard".
-- If the source document is only in English or only in Hindi, translate accurately so BOTH English and Hindi fields are complete.`
-
-  type ContentPart =
-    | { type: 'text'; text: string }
-    | { type: 'image_url'; image_url: { url: string; detail?: 'high' | 'auto' } }
-
-  const userContent: ContentPart[] = [
-    {
-      type: 'text',
-      text: prepared.text
-        ? `Source file: ${prepared.filename}\n\nExtracted text:\n${prepared.text.slice(0, 28000)}`
-        : `Source file: ${prepared.filename}\nExtract content from the attached image(s).`,
-    },
-    ...prepared.images.map(
-      (url): ContentPart => ({
-        type: 'image_url',
-        image_url: { url, detail: 'high' },
-      }),
-    ),
-  ]
-
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+  options.onProgress?.({ stage: 'model', currentPage: prepared.pagesProcessed, totalPages: prepared.pageCount })
+  const response = await fetch('/api/admin/ai-import', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${key}`,
+      Authorization: `Bearer ${options.token}`,
     },
     body: JSON.stringify({
-      model: 'gpt-4o-mini',
-      temperature: 0.2,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userContent },
-      ],
+      mode: options.mode,
+      subjectName: options.subjectName,
+      chapterTitle: options.chapterTitle,
+      exams: options.exams,
+      filename: prepared.filename,
+      text: prepared.text,
+      images: prepared.images,
+      pageCount: prepared.pageCount,
+      pagesProcessed: prepared.pagesProcessed,
+      truncated: prepared.truncated,
     }),
   })
-
+  const responsePayload = await response.json().catch(() => ({})) as {
+    error?: string
+    result?: { questions?: Array<Record<string, unknown>>; notes?: Record<string, unknown> }
+    model?: string
+    usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number }
+  }
   if (!response.ok) {
-    let detail = `HTTP ${response.status}`
-    try {
-      const errBody = (await response.json()) as { error?: { message?: string } }
-      if (errBody?.error?.message) detail = errBody.error.message
-    } catch {
-      /* ignore */
-    }
-    throw new Error(`OpenAI API error: ${detail}`)
+    throw new Error(responsePayload.error || `AI import failed (${response.status}).`)
   }
-
-  const payload = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>
-  }
-  const rawJson = payload.choices?.[0]?.message?.content
-  if (!rawJson) {
-    throw new Error('OpenAI returned an empty response.')
-  }
-
-  const parsed = JSON.parse(rawJson) as {
-    questions?: Array<Record<string, unknown>>
-    notes?: Record<string, unknown>
-  }
+  const parsed = responsePayload.result ?? {}
 
   const questions: ExtractedQuestion[] = Array.isArray(parsed.questions)
     ? parsed.questions
@@ -291,12 +262,31 @@ Rules:
     const n = parsed.notes
     const titleEn = String(n.titleEn ?? '').trim()
     const contentEn = String(n.contentEn ?? '').trim()
-    if (titleEn || contentEn) {
+    if (titleEn || contentEn || (Array.isArray(n.sections) && n.sections.length > 0)) {
+      const sections: NoteSection[] = Array.isArray(n.sections)
+        ? n.sections
+            .map((section) => {
+              if (!section || typeof section !== 'object') return null
+              const item = section as Record<string, unknown>
+              const toStrings = (value: unknown) => Array.isArray(value) ? value.map((entry) => String(entry).trim()).filter(Boolean) : []
+              const normalized: NoteSection = {
+                headingEn: String(item.headingEn ?? '').trim(),
+                headingHi: String(item.headingHi ?? item.headingEn ?? '').trim(),
+                contentEn: String(item.contentEn ?? '').trim(),
+                contentHi: String(item.contentHi ?? item.contentEn ?? '').trim(),
+                bulletsEn: toStrings(item.bulletsEn),
+                bulletsHi: toStrings(item.bulletsHi),
+              }
+              return normalized.headingEn || normalized.contentEn ? normalized : null
+            })
+            .filter((section): section is NoteSection => Boolean(section))
+        : []
       notes = {
         titleEn: titleEn || `${options.chapterTitle} — Study Notes`,
         titleHi: String(n.titleHi ?? titleEn ?? options.chapterTitle).trim(),
         contentEn,
         contentHi: String(n.contentHi ?? contentEn).trim(),
+        sections,
         keyPointsEn: Array.isArray(n.keyPointsEn)
           ? n.keyPointsEn.map((x) => String(x).trim()).filter(Boolean)
           : [],
@@ -318,5 +308,19 @@ Rules:
     }
   }
 
-  return { questions, notes }
+  return {
+    questions,
+    notes,
+    model: String(responsePayload.model || 'gpt-4o-mini'),
+    usage: {
+      promptTokens: Number(responsePayload.usage?.promptTokens ?? 0),
+      completionTokens: Number(responsePayload.usage?.completionTokens ?? 0),
+      totalTokens: Number(responsePayload.usage?.totalTokens ?? 0),
+    },
+    documentInfo: {
+      pageCount: prepared.pageCount,
+      pagesProcessed: prepared.pagesProcessed,
+      truncated: prepared.truncated,
+    },
+  }
 }

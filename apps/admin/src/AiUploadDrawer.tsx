@@ -1,9 +1,8 @@
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import {
   Check,
   FileText,
   Image as ImageIcon,
-  KeyRound,
   Loader2,
   Sparkles,
   Trash2,
@@ -11,10 +10,10 @@ import {
 } from 'lucide-react'
 import {
   convertFileWithOpenAI,
-  getOpenAIApiKey,
-  setOpenAIApiKey,
+  MAX_UPLOAD_BYTES,
   type ExtractedNotes,
   type ExtractedQuestion,
+  type ImportProgress,
 } from './aiImport'
 import { type Difficulty, type ExamTarget } from './data'
 import { useAdmin } from './store'
@@ -33,7 +32,7 @@ export function AiUploadDrawer({
   defaultExamId?: string
   onClose: () => void
 }) {
-  const { data, importQuestions, importChapterNote, source } = useAdmin()
+  const { data, token, importQuestions, importChapterNote, recordAiUploadUsage, source } = useAdmin()
   const notify = useToast()
 
   const examIds = data.exams.map((e) => e.id)
@@ -49,8 +48,9 @@ export function AiUploadDrawer({
     defaultExamId ? [defaultExamId] : examIds.slice(0, 2),
   )
   const [markNoteFree, setMarkNoteFree] = useState(true)
-  const [apiKey, setApiKey] = useState(getOpenAIApiKey)
-  const [showKeyField, setShowKeyField] = useState(() => !getOpenAIApiKey())
+  const [serverKeyConfigured, setServerKeyConfigured] = useState<boolean | null>(null)
+  const [serverModel, setServerModel] = useState('gpt-4o-mini')
+  const [pageProgress, setPageProgress] = useState<ImportProgress>({ stage: 'reading', currentPage: 0, totalPages: 0 })
   const [file, setFile] = useState<File | null>(null)
   const [extracting, setExtracting] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -58,9 +58,29 @@ export function AiUploadDrawer({
 
   const [questions, setQuestions] = useState<ExtractedQuestion[]>([])
   const [notes, setNotes] = useState<ExtractedNotes | null>(null)
+  const [notesReviewMode, setNotesReviewMode] = useState<'edit' | 'preview'>('edit')
+  const [previewLanguage, setPreviewLanguage] = useState<'en' | 'hi'>('en')
+  const [documentInfo, setDocumentInfo] = useState<{ pageCount: number; pagesProcessed: number; truncated: boolean } | null>(null)
+  const [tokenUsage, setTokenUsage] = useState<{ promptTokens: number; completionTokens: number; totalTokens: number } | null>(null)
+  const [usageLogWarning, setUsageLogWarning] = useState('')
 
   const activeChapter =
     activeSubject?.chapters.find((c) => c.id === chapterId) ?? activeSubject?.chapters[0]
+
+  useEffect(() => {
+    let cancelled = false
+    void fetch('/api/admin/ai-import/config', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(payload.error || 'Could not check OpenAI configuration.')
+        if (!cancelled) {
+          setServerKeyConfigured(Boolean(payload.configured))
+          setServerModel(String(payload.model || 'gpt-4o-mini'))
+        }
+      })
+      .catch(() => { if (!cancelled) setServerKeyConfigured(false) })
+    return () => { cancelled = true }
+  }, [token])
 
   function onSubjectChange(nextSubjectId: string) {
     setSubjectId(nextSubjectId)
@@ -82,8 +102,29 @@ export function AiUploadDrawer({
 
   function handleFilePick(e: ChangeEvent<HTMLInputElement>) {
     const picked = e.target.files?.[0] ?? null
-    setFile(picked)
-    setError(null)
+    const acceptedType = picked && (
+      picked.type === 'application/pdf' ||
+      picked.type === 'image/png' ||
+      picked.type === 'image/jpeg' ||
+      picked.type === 'image/webp' ||
+      /\.(pdf|png|jpe?g|webp)$/i.test(picked.name)
+    )
+    const sizeError = picked && picked.size > MAX_UPLOAD_BYTES
+    setFile(sizeError || !acceptedType ? null : picked)
+    setDocumentInfo(null)
+    setPageProgress({ stage: 'reading', currentPage: 0, totalPages: 0 })
+    setTokenUsage(null)
+    setUsageLogWarning('')
+    setQuestions([])
+    setNotes(null)
+    setNotesReviewMode('edit')
+    setError(
+      sizeError
+        ? 'File is larger than the 50 MB upload limit. Choose a smaller PDF or image.'
+        : picked && !acceptedType
+          ? 'Unsupported file format. Upload a PDF, PNG, JPG, or WEBP image.'
+          : null,
+    )
   }
 
   async function runExtraction() {
@@ -95,27 +136,47 @@ export function AiUploadDrawer({
       setError('Select a target subject and chapter.')
       return
     }
+    if (!serverKeyConfigured) {
+      setError('Server OpenAI key is not configured. Set OPENAI_API_KEY in your Vercel project environment variables and redeploy.')
+      return
+    }
     setError(null)
     setExtracting(true)
+    setPageProgress({ stage: 'reading', currentPage: 0, totalPages: 0 })
     try {
-      if (apiKey.trim()) {
-        setOpenAIApiKey(apiKey.trim())
-      }
       const result = await convertFileWithOpenAI({
         file,
         mode,
         subjectName: activeSubject.name,
         chapterTitle: activeChapter.title,
         exams: selectedExams,
-        apiKey: apiKey.trim(),
+        token,
+        onProgress: setPageProgress,
       })
       setQuestions(result.questions)
       setNotes(result.notes ?? null)
+      setDocumentInfo(result.documentInfo ?? null)
+      setTokenUsage(result.usage)
+      try {
+        await recordAiUploadUsage({
+          sourceFilename: file.name,
+          model: result.model,
+          extractionMode: mode,
+          promptTokens: result.usage.promptTokens,
+          completionTokens: result.usage.completionTokens,
+          totalTokens: result.usage.totalTokens,
+          pageCount: result.documentInfo?.pageCount ?? 0,
+          pagesProcessed: result.documentInfo?.pagesProcessed ?? 0,
+        })
+        setUsageLogWarning('')
+      } catch (usageError) {
+        setUsageLogWarning(usageError instanceof Error ? usageError.message : 'Token usage could not be recorded.')
+      }
       if (!result.questions.length && !result.notes) {
         setError('OpenAI processed the file, but no structured questions or notes were detected.')
       } else {
         notify(
-          `Extracted ${result.questions.length} question${result.questions.length === 1 ? '' : 's'}${result.notes ? ' + structured chapter notes' : ''}`,
+          `Extracted ${result.questions.length} question${result.questions.length === 1 ? '' : 's'}${result.notes ? ' + structured chapter notes' : ''} · ${result.usage.totalTokens.toLocaleString()} tokens`,
         )
       }
     } catch (err) {
@@ -171,6 +232,7 @@ export function AiUploadDrawer({
           titleHi: notes.titleHi,
           contentEn: notes.contentEn,
           contentHi: notes.contentHi,
+          sections: notes.sections,
           keyPointsEn: notes.keyPointsEn,
           keyPointsHi: notes.keyPointsHi,
           formulas: notes.formulas,
@@ -200,7 +262,7 @@ export function AiUploadDrawer({
     >
       <div className="space-y-5">
         <div className="flex flex-wrap gap-2">
-          <Badge tone="brand">OpenAI GPT-4o Vision + JSON</Badge>
+          <Badge tone="brand">OpenAI GPT-4o mini · bilingual structured notes</Badge>
           <Badge tone="positive">
             {source === 'supabase' ? 'Supabase' : 'Local server'}
           </Badge>
@@ -294,33 +356,13 @@ export function AiUploadDrawer({
         </section>
 
         <section className="space-y-3 rounded-xl border border-line bg-surface-2/40 p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-[14.5px] font-semibold text-ink">2. Upload PDF or Image</h3>
-            <button
-              type="button"
-              onClick={() => setShowKeyField((v) => !v)}
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline"
-            >
-              <KeyRound size={13} />
-              {apiKey ? 'OpenAI Key Configured' : 'Set OpenAI API Key'}
-            </button>
+            <Badge tone={serverKeyConfigured ? 'positive' : serverKeyConfigured === false ? 'warning' : 'neutral'}>
+              {serverKeyConfigured === null ? 'Checking server key…' : serverKeyConfigured ? `${serverModel} server key ready` : 'Set OPENAI_API_KEY in Vercel'}
+            </Badge>
           </div>
-
-          {showKeyField ? (
-            <div>
-              <input
-                type="password"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="sk-..."
-                autoComplete="off"
-                className="field font-mono text-[13px]"
-              />
-              <p className="mt-1 text-[11.5px] text-muted">
-                Stored locally in this browser or read from <code>VITE_OPENAI_API_KEY</code>.
-              </p>
-            </div>
-          ) : null}
+          <p className="text-[11.5px] text-muted">Your secret stays on the server and is never sent to this browser. Configure <code>OPENAI_API_KEY</code> in Vercel → Project Settings → Environment Variables, then redeploy.</p>
 
           <label
             htmlFor="ai-file-upload"
@@ -335,7 +377,7 @@ export function AiUploadDrawer({
                 )}
                 <strong className="text-[13.5px] text-ink">{file.name}</strong>
                 <span className="text-[12px] text-muted">
-                  {(file.size / 1024).toFixed(1)} KB · Click to replace
+                  {(file.size / (1024 * 1024)).toFixed(2)} MB · Click to replace
                 </span>
               </>
             ) : (
@@ -345,7 +387,7 @@ export function AiUploadDrawer({
                   Choose a PDF or Image (PNG, JPG, WEBP)
                 </strong>
                 <span className="text-[12px] text-muted">
-                  Supports digital PDFs, scanned question papers &amp; handwritten notes
+                  PDF or PNG, JPG, WEBP · Maximum file size 50 MB · Images are optimized before processing
                 </span>
               </>
             )}
@@ -358,6 +400,19 @@ export function AiUploadDrawer({
             />
           </label>
 
+          {extracting ? (
+            <div className="space-y-1.5 rounded-lg border border-line bg-surface p-3" aria-live="polite">
+              <div className="flex items-center justify-between gap-3 text-[12px]">
+                <span className="font-medium text-ink">{pageProgress.stage === 'reading' ? pageProgress.totalPages ? `Reading PDF page ${pageProgress.currentPage} of ${pageProgress.totalPages}` : 'Opening PDF…' : `All pages read · waiting for ${serverModel}`}</span>
+                {pageProgress.stage === 'reading' && pageProgress.totalPages ? <span className="num text-muted">{Math.round((pageProgress.currentPage / pageProgress.totalPages) * 100)}%</span> : null}
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
+                <div className={`h-full rounded-full bg-brand transition-[width] duration-200 ${pageProgress.stage === 'model' ? 'w-full animate-pulse' : ''}`} style={pageProgress.stage === 'reading' ? { width: `${pageProgress.totalPages ? (pageProgress.currentPage / pageProgress.totalPages) * 100 : 4}%` } : undefined} />
+              </div>
+              {pageProgress.stage === 'model' ? <p className="text-[11px] text-muted">Page extraction is complete. The model is structuring and rewriting the content.</p> : null}
+            </div>
+          ) : null}
+
           {error ? (
             <div className="rounded-xl border border-negative/30 bg-negative-soft px-3.5 py-2.5 text-[13px] text-negative">
               {error}
@@ -366,7 +421,7 @@ export function AiUploadDrawer({
 
           <button
             type="button"
-            disabled={!file || extracting}
+            disabled={!file || extracting || !serverKeyConfigured}
             onClick={() => void runExtraction()}
             className="btn btn-primary w-full"
           >
@@ -387,21 +442,80 @@ export function AiUploadDrawer({
             <h3 className="text-[14.5px] font-semibold text-ink">
               3. Review &amp; Publish ({questions.length} MCQs{notes ? ' + 1 Note' : ''})
             </h3>
+            {documentInfo ? <p className={`text-[12px] ${documentInfo.truncated ? 'text-warning' : 'text-muted'}`}>
+              PDF pages processed: {documentInfo.pagesProcessed} of {documentInfo.pageCount}.{documentInfo.truncated ? ' The upload exceeded the current analysis limit; review coverage and split the source into smaller files before publishing.' : ''}
+            </p> : null}
+            {tokenUsage ? <p className="text-[12px] text-muted">OpenAI tokens: {tokenUsage.promptTokens.toLocaleString()} input + {tokenUsage.completionTokens.toLocaleString()} output = <strong className="text-ink">{tokenUsage.totalTokens.toLocaleString()} total</strong></p> : null}
+            {usageLogWarning ? <p role="alert" className="text-[12px] text-negative">{usageLogWarning}</p> : null}
 
             {notes ? (
-              <div className="space-y-2 rounded-xl border border-line bg-surface-2/40 p-3">
-                <Badge tone="brand">Extracted Chapter Notes</Badge>
-                <input
-                  value={notes.titleEn}
-                  onChange={(e) => setNotes({ ...notes, titleEn: e.target.value })}
-                  className="field"
-                />
-                <textarea
-                  rows={3}
-                  value={notes.contentEn}
-                  onChange={(e) => setNotes({ ...notes, contentEn: e.target.value })}
-                  className="field"
-                />
+              <div className="space-y-3 rounded-xl border border-line bg-surface-2/40 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Badge tone="brand">Rewritten study note · {notes.sections.length} sections</Badge>
+                    <p className="mt-1 text-[11.5px] text-muted">Choose preview to see how learners will read this note, or edit to adjust it before publishing.</p>
+                  </div>
+                  <div className="inline-flex rounded-lg border border-line bg-surface p-0.5">
+                    {(['edit', 'preview'] as const).map((view) => <button key={view} type="button" onClick={() => setNotesReviewMode(view)} className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${notesReviewMode === view ? 'bg-brand text-white' : 'text-muted hover:text-ink'}`}>{view === 'edit' ? 'Edit' : 'Learner preview'}</button>)}
+                  </div>
+                </div>
+
+                {notesReviewMode === 'edit' ? (
+                  <div className="space-y-3">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <input aria-label="Note title in English" value={notes.titleEn} onChange={(e) => setNotes({ ...notes, titleEn: e.target.value })} className="field" placeholder="Note title (EN)" />
+                      <input aria-label="Note title in Hindi" value={notes.titleHi} onChange={(e) => setNotes({ ...notes, titleHi: e.target.value })} className="field" placeholder="शीर्षक (हिंदी)" />
+                      <textarea aria-label="Overview in English" rows={3} value={notes.contentEn} onChange={(e) => setNotes({ ...notes, contentEn: e.target.value })} className="field" placeholder="Overview (English)" />
+                      <textarea aria-label="Overview in Hindi" rows={3} value={notes.contentHi} onChange={(e) => setNotes({ ...notes, contentHi: e.target.value })} className="field" placeholder="सारांश (हिंदी)" />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-[12.5px]">Topic sections</strong>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setNotes({ ...notes, sections: [...notes.sections, { headingEn: '', headingHi: '', contentEn: '', contentHi: '', bulletsEn: [], bulletsHi: [] }] })}>Add section</button>
+                    </div>
+                    {notes.sections.map((section, index) => (
+                      <article key={index} className="space-y-2 rounded-lg border border-line bg-surface p-3">
+                        <div className="flex items-center justify-between">
+                          <strong className="text-[12.5px] text-ink">Section {index + 1}</strong>
+                          <button type="button" aria-label={`Remove section ${index + 1}`} onClick={() => setNotes({ ...notes, sections: notes.sections.filter((_, i) => i !== index) })} className="text-negative"><Trash2 size={14} /></button>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <input aria-label={`Section ${index + 1} heading English`} value={section.headingEn} onChange={(e) => setNotes({ ...notes, sections: notes.sections.map((item, i) => i === index ? { ...item, headingEn: e.target.value } : item) })} className="field" placeholder="Section heading (EN)" />
+                          <input aria-label={`Section ${index + 1} heading Hindi`} value={section.headingHi} onChange={(e) => setNotes({ ...notes, sections: notes.sections.map((item, i) => i === index ? { ...item, headingHi: e.target.value } : item) })} className="field" placeholder="खंड शीर्षक (हिंदी)" />
+                          <textarea aria-label={`Section ${index + 1} content English`} rows={4} value={section.contentEn} onChange={(e) => setNotes({ ...notes, sections: notes.sections.map((item, i) => i === index ? { ...item, contentEn: e.target.value } : item) })} className="field" placeholder="Explanation (EN)" />
+                          <textarea aria-label={`Section ${index + 1} content Hindi`} rows={4} value={section.contentHi} onChange={(e) => setNotes({ ...notes, sections: notes.sections.map((item, i) => i === index ? { ...item, contentHi: e.target.value } : item) })} className="field" placeholder="व्याख्या (हिंदी)" />
+                          <textarea aria-label={`Section ${index + 1} takeaways English`} rows={2} value={section.bulletsEn.join('\n')} onChange={(e) => setNotes({ ...notes, sections: notes.sections.map((item, i) => i === index ? { ...item, bulletsEn: e.target.value.split('\n').map((bullet) => bullet.trim()).filter(Boolean) } : item) })} className="field" placeholder="One takeaway per line (EN)" />
+                          <textarea aria-label={`Section ${index + 1} takeaways Hindi`} rows={2} value={section.bulletsHi.join('\n')} onChange={(e) => setNotes({ ...notes, sections: notes.sections.map((item, i) => i === index ? { ...item, bulletsHi: e.target.value.split('\n').map((bullet) => bullet.trim()).filter(Boolean) } : item) })} className="field" placeholder="एक मुख्य बात प्रति पंक्ति (हिंदी)" />
+                        </div>
+                      </article>
+                    ))}
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <textarea rows={3} className="field" placeholder="Key revision points (one per line, EN)" value={notes.keyPointsEn.join('\n')} onChange={(e) => setNotes({ ...notes, keyPointsEn: e.target.value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
+                      <textarea rows={3} className="field" placeholder="मुख्य पुनरावृत्ति बिंदु (प्रति पंक्ति एक, हिंदी)" value={notes.keyPointsHi.join('\n')} onChange={(e) => setNotes({ ...notes, keyPointsHi: e.target.value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
+                    </div>
+                    <div className="space-y-2 rounded-lg border border-line bg-surface p-3">
+                      <div className="flex items-center justify-between"><strong className="text-[12.5px]">Formulas &amp; rules</strong><button type="button" className="text-[12px] font-medium text-brand-ink" onClick={() => setNotes({ ...notes, formulas: [...notes.formulas, { label: '', expr: '' }] })}>Add formula</button></div>
+                      {notes.formulas.map((formula, index) => <div key={index} className="flex gap-2"><input className="field" aria-label={`Formula ${index + 1} label`} placeholder="Label" value={formula.label} onChange={(e) => setNotes({ ...notes, formulas: notes.formulas.map((item, i) => i === index ? { ...item, label: e.target.value } : item) })} /><input className="field font-mono" aria-label={`Formula ${index + 1} expression`} placeholder="Expression" value={formula.expr} onChange={(e) => setNotes({ ...notes, formulas: notes.formulas.map((item, i) => i === index ? { ...item, expr: e.target.value } : item) })} /><button type="button" aria-label={`Remove formula ${index + 1}`} onClick={() => setNotes({ ...notes, formulas: notes.formulas.filter((_, i) => i !== index) })} className="shrink-0 text-negative"><Trash2 size={14} /></button></div>)}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="overflow-hidden rounded-xl border border-line bg-surface">
+                    <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-2/50 px-4 py-3">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Learner view</span>
+                      <div className="flex gap-1"><button type="button" onClick={() => setPreviewLanguage('en')} className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${previewLanguage === 'en' ? 'bg-brand text-white' : 'text-muted'}`}>EN</button><button type="button" onClick={() => setPreviewLanguage('hi')} className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${previewLanguage === 'hi' ? 'bg-brand text-white' : 'text-muted'}`}>हिंदी</button></div>
+                    </div>
+                    <div className="space-y-4 p-4">
+                      <div><h4 className="font-display text-[19px] font-semibold text-ink">{previewLanguage === 'hi' ? notes.titleHi || notes.titleEn : notes.titleEn}</h4>{(previewLanguage === 'hi' ? notes.contentHi || notes.contentEn : notes.contentEn) ? <p className="mt-2 whitespace-pre-line text-[13.5px] leading-relaxed text-muted">{previewLanguage === 'hi' ? notes.contentHi || notes.contentEn : notes.contentEn}</p> : null}</div>
+                      {notes.sections.map((section, index) => {
+                        const heading = previewLanguage === 'hi' ? section.headingHi || section.headingEn : section.headingEn
+                        const content = previewLanguage === 'hi' ? section.contentHi || section.contentEn : section.contentEn
+                        const bullets = previewLanguage === 'hi' && section.bulletsHi.length ? section.bulletsHi : section.bulletsEn
+                        return <article key={index} className="rounded-xl border border-line bg-surface-2/40 p-3"><div className="flex gap-2.5"><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-bold text-brand-ink">{index + 1}</span><div className="min-w-0 flex-1"><h5 className="text-[13.5px] font-semibold text-ink">{heading}</h5>{content ? <p className="mt-1.5 whitespace-pre-line text-[13px] leading-relaxed text-ink-soft">{content}</p> : null}{bullets.length ? <ul className="mt-2 space-y-1">{bullets.map((bullet, bulletIndex) => <li key={bulletIndex} className="flex gap-2 text-[12.5px] text-ink-soft"><span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-brand" />{bullet}</li>)}</ul> : null}</div></div></article>
+                      })}
+                      {(previewLanguage === 'hi' ? notes.keyPointsHi : notes.keyPointsEn).length ? <div><h5 className="text-[11px] font-semibold uppercase tracking-wider text-muted">{previewLanguage === 'hi' ? 'मुख्य पुनरावृत्ति बिंदु' : 'Quick revision'}</h5><ul className="mt-2 space-y-1.5">{(previewLanguage === 'hi' ? notes.keyPointsHi : notes.keyPointsEn).map((point, index) => <li key={index} className="flex gap-2 text-[12.5px] text-ink-soft"><span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-brand" />{point}</li>)}</ul></div> : null}
+                      {notes.formulas.length ? <div className="grid gap-2 sm:grid-cols-2">{notes.formulas.map((formula, index) => <div key={index} className="rounded-lg border border-line bg-surface p-3"><p className="text-[11px] text-muted">{formula.label}</p><p className="mt-1 font-mono text-[13px] font-semibold text-ink">{formula.expr}</p></div>)}</div> : null}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : null}
 

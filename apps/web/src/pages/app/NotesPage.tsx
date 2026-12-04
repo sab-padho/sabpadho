@@ -74,6 +74,7 @@ export function NotesPage() {
         note.titleHi,
         note.summary,
         note.summaryHi,
+        ...(note.sections ?? []).flatMap((section) => [section.headingEn, section.headingHi, section.contentEn, section.contentHi, ...(section.bulletsEn ?? []), ...(section.bulletsHi ?? [])]),
         ...note.keyPoints,
         ...note.formulas.map((f) => `${f.label} ${f.expr}`),
       ]
@@ -259,6 +260,7 @@ export function NotesPage() {
                 const summary = lang === 'hi' && note.summaryHi ? note.summaryHi : note.summary
                 const points =
                   lang === 'hi' && note.keyPointsHi.length ? note.keyPointsHi : note.keyPoints
+                const topicSections = note.sections ?? []
                 const qCount = ch ? questionsForChapter(ch.id).length : 0
 
                 return (
@@ -301,6 +303,28 @@ export function NotesPage() {
                       <div className="space-y-4 border-t border-line bg-surface-2/25 px-4 py-4 sm:px-5">
                         {summary ? (
                           <p className="text-[14px] leading-relaxed text-ink-soft">{summary}</p>
+                        ) : null}
+
+                        {topicSections.length > 0 ? (
+                          <div className="space-y-3">
+                            {topicSections.map((section, index) => {
+                              const heading = lang === 'hi' ? section.headingHi || section.headingEn : section.headingEn
+                              const content = lang === 'hi' ? section.contentHi || section.contentEn : section.contentEn
+                              const bullets = lang === 'hi' && section.bulletsHi?.length ? section.bulletsHi : section.bulletsEn ?? []
+                              return (
+                                <section key={`${note.id}-topic-${index}`} className="rounded-xl border border-line bg-surface px-4 py-3.5">
+                                  <div className="flex items-start gap-3">
+                                    <span className="num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-bold text-brand-ink">{index + 1}</span>
+                                    <div className="min-w-0 flex-1">
+                                      {heading ? <h3 className="text-[14px] font-semibold text-ink">{heading}</h3> : null}
+                                      {content ? <p className="mt-1.5 whitespace-pre-line text-[13.5px] leading-relaxed text-ink-soft">{content}</p> : null}
+                                      {bullets.length ? <ul className="mt-2 space-y-1.5">{bullets.map((bullet, bulletIndex) => <li key={bulletIndex} className="flex gap-2 text-[13px] leading-relaxed text-ink-soft"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" /><span>{bullet}</span></li>)}</ul> : null}
+                                    </div>
+                                  </div>
+                                </section>
+                              )
+                            })}
+                          </div>
                         ) : null}
 
                         {points.length > 0 ? (

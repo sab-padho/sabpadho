@@ -403,6 +403,23 @@ async function rest(path, { method = 'GET', body, prefer } = {}) {
   return text ? JSON.parse(text) : null
 }
 
+export async function recordAdminAiUploadUsage(event) {
+  if (!isRemoteStore) return null
+  const rows = await rest('admin_ai_upload_usage', {
+    method: 'POST',
+    body: event,
+    prefer: 'return=representation',
+  })
+  return Array.isArray(rows) ? rows[0] ?? null : rows
+}
+
+export async function listAdminAiUploadUsage(limit = 250) {
+  if (!isRemoteStore) return []
+  const safeLimit = Math.max(1, Math.min(500, Math.floor(Number(limit) || 250)))
+  const rows = await rest(`admin_ai_upload_usage?select=*&order=created_at.desc&limit=${safeLimit}`)
+  return Array.isArray(rows) ? rows : []
+}
+
 const eqFilter = (column, value) => `${column}=eq.${encodeURIComponent(value)}`
 
 /**

@@ -58,6 +58,13 @@ export type ChapterNoteSection = {
   bulletsHi: string[]
 }
 
+export type ChapterNoteShortcut = {
+  titleEn: string
+  titleHi: string
+  tipEn: string
+  tipHi: string
+}
+
 export type ChapterNote = {
   id: string
   subjectId: SubjectId
@@ -70,6 +77,7 @@ export type ChapterNote = {
   sections: ChapterNoteSection[]
   keyPoints: string[]
   keyPointsHi: string[]
+  shortcuts: ChapterNoteShortcut[]
   formulas: Array<{ label: string; expr: string }>
   isFree?: boolean
   sourceFile?: string
@@ -396,6 +404,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
               sections: Array.isArray(n.sections) ? (n.sections as ChapterNoteSection[]) : [],
               keyPoints: Array.isArray(n.keyPointsEn) ? (n.keyPointsEn as string[]) : [],
               keyPointsHi: Array.isArray(n.keyPointsHi) ? (n.keyPointsHi as string[]) : [],
+              shortcuts: Array.isArray(n.shortcuts) ? (n.shortcuts as ChapterNoteShortcut[]) : [],
               formulas: Array.isArray(n.formulas)
                 ? (n.formulas as Array<{ label: string; expr: string }>)
                 : [],
@@ -614,6 +623,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
           sections: Array.isArray(n.sections) ? (n.sections as ChapterNoteSection[]) : [],
           keyPoints: Array.isArray(n.key_points_en) ? (n.key_points_en as string[]) : Array.isArray(n.key_points) ? (n.key_points as string[]) : [],
           keyPointsHi: Array.isArray(n.key_points_hi) ? (n.key_points_hi as string[]) : [],
+          shortcuts: Array.isArray(n.shortcuts) ? (n.shortcuts as ChapterNoteShortcut[]) : [],
           formulas: Array.isArray(n.formulas)
             ? (n.formulas as Array<{ label: string; expr: string }>)
             : [],

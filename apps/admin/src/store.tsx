@@ -288,6 +288,7 @@ export type NewNoteInput = {
   sections: NoteSection[]
   keyPointsEn: string[]
   keyPointsHi: string[]
+  shortcuts: Array<{ titleEn: string; titleHi: string; tipEn: string; tipHi: string }>
   formulas: Array<{ label: string; expr: string }>
   isFree: boolean
   exams: string[]
@@ -466,6 +467,7 @@ function mirrorBrowserSharedKeys(data: AdminData) {
         sections: n.sections ?? [],
         keyPoints: n.keyPointsEn,
         keyPointsHi: n.keyPointsHi,
+        shortcuts: n.shortcuts ?? [],
         formulas: n.formulas,
         isFree: n.isFree,
         sourceFile: n.sourceFilename,
@@ -737,6 +739,7 @@ export function AdminProvider({
             sections: Array.isArray(n.sections) ? n.sections as NoteSection[] : [],
             keyPointsEn: Array.isArray(n.key_points_en) ? n.key_points_en.map(String) : Array.isArray(n.key_points) ? n.key_points.map(String) : [],
             keyPointsHi: Array.isArray(n.key_points_hi) ? n.key_points_hi.map(String) : [],
+            shortcuts: Array.isArray(n.shortcuts) ? n.shortcuts as ChapterNoteRecord['shortcuts'] : [],
             formulas: Array.isArray(n.formulas)
               ? (n.formulas as Array<{ label: string; expr: string }>)
               : [],
@@ -1253,6 +1256,7 @@ export function AdminProvider({
         sections: note.sections ?? [],
         keyPointsEn: note.keyPointsEn,
         keyPointsHi: note.keyPointsHi.length ? note.keyPointsHi : note.keyPointsEn,
+        shortcuts: note.shortcuts ?? [],
         formulas: note.formulas,
         isFree: note.isFree,
         exams: note.exams,
@@ -1292,6 +1296,7 @@ export function AdminProvider({
           key_points_en: record.keyPointsEn,
           key_points_hi: record.keyPointsHi,
           sections: record.sections,
+          shortcuts: record.shortcuts,
           formulas: record.formulas,
           is_free: record.isFree,
           source_file: record.sourceFilename ?? null,

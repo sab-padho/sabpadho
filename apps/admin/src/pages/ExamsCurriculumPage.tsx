@@ -19,6 +19,7 @@ import { AiUploadDrawer } from '../AiUploadDrawer'
 import type {
   Chapter,
   ChapterNoteRecord,
+  ChapterNoteShortcut,
   Difficulty,
   ExamRecord,
   MockTest,
@@ -2047,6 +2048,7 @@ export function NoteEditorModal({
     sections: NoteSection[]
     keyPointsEn: string[]
     keyPointsHi: string[]
+    shortcuts: ChapterNoteShortcut[]
     formulas: Array<{ label: string; expr: string }>
     isFree: boolean
     exams: string[]
@@ -2066,6 +2068,7 @@ export function NoteEditorModal({
   const [noteSections, setNoteSections] = useState<NoteSection[]>(initial?.sections ?? [])
   const [pointsEn, setPointsEn] = useState((initial?.keyPointsEn ?? []).join('\n'))
   const [pointsHi, setPointsHi] = useState((initial?.keyPointsHi ?? []).join('\n'))
+  const [noteShortcuts, setNoteShortcuts] = useState<ChapterNoteShortcut[]>(initial?.shortcuts ?? [])
   const [formulasText, setFormulasText] = useState(
     (initial?.formulas ?? []).map((f) => `${f.label}: ${f.expr}`).join('\n'),
   )
@@ -2104,6 +2107,7 @@ export function NoteEditorModal({
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean),
+      shortcuts: noteShortcuts,
       formulas,
       isFree,
       exams: exams.length ? exams : [defaultExamId],
@@ -2249,6 +2253,11 @@ export function NoteEditorModal({
             />
           </div>
         </div>
+
+        <section className="space-y-2 rounded-xl border border-amber-300/60 bg-amber-50/50 p-3">
+          <div className="flex items-center justify-between gap-2"><div><h3 className="text-[13px] font-semibold">Memory shortcuts (optional)</h3><p className="text-[11px] text-muted">Add only accurate, useful mnemonics or fast methods.</p></div><button type="button" className="btn btn-secondary btn-sm" onClick={() => setNoteShortcuts((current) => [...current, { titleEn: '', titleHi: '', tipEn: '', tipHi: '' }])}>Add shortcut</button></div>
+          {noteShortcuts.map((shortcut, index) => <div key={index} className="grid gap-2 rounded-lg border border-amber-300/50 bg-white/80 p-2 sm:grid-cols-2"><div className="flex items-center justify-between sm:col-span-2"><strong className="text-[12px]">Shortcut {index + 1}</strong><button type="button" className="text-negative" onClick={() => setNoteShortcuts((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</button></div><input className="field" aria-label={`Shortcut ${index + 1} title English`} placeholder="Name (EN)" value={shortcut.titleEn} onChange={(event) => setNoteShortcuts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, titleEn: event.target.value } : item))} /><input className="field" aria-label={`Shortcut ${index + 1} title Hindi`} placeholder="नाम (हिंदी)" value={shortcut.titleHi} onChange={(event) => setNoteShortcuts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, titleHi: event.target.value } : item))} /><textarea rows={2} className="field" aria-label={`Shortcut ${index + 1} tip English`} placeholder="How it helps (EN)" value={shortcut.tipEn} onChange={(event) => setNoteShortcuts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, tipEn: event.target.value } : item))} /><textarea rows={2} className="field" aria-label={`Shortcut ${index + 1} tip Hindi`} placeholder="कैसे याद रखें / हल करें" value={shortcut.tipHi} onChange={(event) => setNoteShortcuts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, tipHi: event.target.value } : item))} /></div>)}
+        </section>
 
         <div>
           <label className="mb-1 block text-[13px] font-semibold">

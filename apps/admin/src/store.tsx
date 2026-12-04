@@ -1004,7 +1004,7 @@ export function AdminProvider({
         `${subject.name} (${subject.code})`,
       )
       if (isSupabaseConfigured && supabase) {
-        void supabase.from('subjects').upsert({
+        const { error } = await supabase.from('subjects').upsert({
           id: subject.id,
           slug: subject.slug,
           name_en: subject.name,
@@ -1021,6 +1021,7 @@ export function AdminProvider({
           accuracy: subject.accuracy,
           updated_at: new Date().toISOString(),
         })
+        if (error) throw error
       }
     },
     [pushSectionToBackend],

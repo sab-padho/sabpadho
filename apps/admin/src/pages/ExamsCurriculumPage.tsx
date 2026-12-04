@@ -186,14 +186,15 @@ export function ExamsCurriculumPage() {
           <ExamEditorModal
             initial={examModal === 'new' ? undefined : examModal}
             subjects={data.subjects}
+            onCreateSubject={upsertSubject}
             onClose={() => setExamModal(null)}
             onSave={async (record) => {
               try {
                 await upsertExam(record)
                 setSelectedExamId(record.id)
                 setExamModal(null)
-                setSubjectModal('new')
-                notify(`Created ${record.label}. Now add its subjects.`)
+                if (!record.subjects.length) setSubjectModal('new')
+                notify(record.subjects.length ? `Created ${record.label} with its included subjects.` : `Created ${record.label}. Now add its subjects.`)
               } catch (error) {
                 notify(`Exam was not saved: ${error instanceof Error ? error.message : 'database sync failed'}`)
               }
@@ -1154,6 +1155,7 @@ export function ExamsCurriculumPage() {
         <ExamEditorModal
           initial={examModal === 'new' ? undefined : examModal}
           subjects={data.subjects}
+          onCreateSubject={upsertSubject}
           onClose={() => setExamModal(null)}
           onSave={async (record) => {
             try {
@@ -1274,11 +1276,13 @@ export function ExamsCurriculumPage() {
 function ExamEditorModal({
   initial,
   subjects,
+  onCreateSubject,
   onClose,
   onSave,
 }: {
   initial?: ExamRecord
   subjects: Subject[]
+  onCreateSubject: (subject: Subject) => Promise<void>
   onClose: () => void
   onSave: (exam: ExamRecord) => Promise<void>
 }) {
@@ -1298,6 +1302,71 @@ function ExamEditorModal({
   const [selectedSubs, setSelectedSubs] = useState<string[]>(
     initial?.subjects ?? subjects.slice(0, 4).map((s) => s.id),
   )
+  const [showNewSubjectForm, setShowNewSubjectForm] = useState(false)
+  const [newSubjectName, setNewSubjectName] = useState('')
+  const [newSubjectNameHi, setNewSubjectNameHi] = useState('')
+  const [newSubjectShort, setNewSubjectShort] = useState('')
+  const [newSubjectCode, setNewSubjectCode] = useState('')
+  const [newSubjectSection, setNewSubjectSection] = useState('')
+  const [newSubjectTint, setNewSubjectTint] = useState<Subject['tint']>('violet')
+  const [newSubjectTagline, setNewSubjectTagline] = useState('')
+  const [newSubjectDescription, setNewSubjectDescription] = useState('')
+  const [newSubjectStatus, setNewSubjectStatus] = useState<PublishStatus>('Published')
+  const [subjectError, setSubjectError] = useState('')
+  const [savingSubject, setSavingSubject] = useState(false)
+
+  async function createSubjectForExam() {
+    const name = newSubjectName.trim()
+    const examId = (initial?.id || id.trim() || shortLabel.trim() || label.trim()).slice(0, 36)
+    if (!name || !examId) {
+      setSubjectError('Enter an exam ID or title and a subject name first.')
+      return
+    }
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    if (!slug) {
+      setSubjectError('Use a subject name containing letters or numbers.')
+      return
+    }
+    if (subjects.some((subject) => subject.slug === slug || subject.id === slug)) {
+      setSubjectError('A subject with this name already exists. Select it from Included Subjects instead.')
+      return
+    }
+    const subject: Subject = {
+      id: slug,
+      slug,
+      name,
+      nameHi: newSubjectNameHi.trim() || name,
+      short: newSubjectShort.trim() || name.split(' ')[0],
+      code: (newSubjectCode.trim() || name.slice(0, 2)).toUpperCase(),
+      tint: newSubjectTint,
+      tagline: newSubjectTagline.trim() || `${name} concepts & practice`,
+      description: newSubjectDescription.trim() || `Structured bilingual chapters and practice for ${name}.`,
+      section: newSubjectSection.trim(),
+      learners: 0,
+      accuracy: 72,
+      status: newSubjectStatus,
+      exams: [examId],
+      chapters: [],
+    }
+    setSavingSubject(true)
+    setSubjectError('')
+    try {
+      await onCreateSubject(subject)
+      setSelectedSubs((current) => current.includes(subject.id) ? current : [...current, subject.id])
+      setNewSubjectName('')
+      setNewSubjectNameHi('')
+      setNewSubjectShort('')
+      setNewSubjectCode('')
+      setNewSubjectSection('')
+      setNewSubjectTagline('')
+      setNewSubjectDescription('')
+      setShowNewSubjectForm(false)
+    } catch (error) {
+      setSubjectError(error instanceof Error ? error.message : 'Could not save this subject.')
+    } finally {
+      setSavingSubject(false)
+    }
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -1490,7 +1559,53 @@ function ExamEditorModal({
                 </button>
               )
             })}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setShowNewSubjectForm((show) => !show); setSubjectError('') }}>
+              <Plus size={14} /> Add new subject
+            </button>
           </div>
+          {showNewSubjectForm ? (
+            <div className="mt-3 space-y-3 rounded-lg border border-line bg-surface-2/50 p-3">
+              <p className="text-[12px] text-muted">Create and save a subject, then it will automatically be included in this exam. Fields marked * are required.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-[12.5px] font-semibold">Subject Name (EN) *
+                  <input required className="field mt-1" value={newSubjectName} onChange={(event) => setNewSubjectName(event.target.value)} placeholder="e.g. Computer Awareness" />
+                </label>
+                <label className="text-[12.5px] font-semibold">Subject Name (हिंदी)
+                  <input className="field mt-1" value={newSubjectNameHi} onChange={(event) => setNewSubjectNameHi(event.target.value)} placeholder="कंप्यूटर जागरूकता" />
+                </label>
+                <label className="text-[12.5px] font-semibold">Short Label
+                  <input className="field mt-1" value={newSubjectShort} onChange={(event) => setNewSubjectShort(event.target.value)} placeholder="Computer" />
+                </label>
+                <label className="text-[12.5px] font-semibold">Subject Code
+                  <input maxLength={3} className="field mt-1" value={newSubjectCode} onChange={(event) => setNewSubjectCode(event.target.value)} placeholder="CA" />
+                </label>
+                <label className="text-[12.5px] font-semibold">Paper Section
+                  <input className="field mt-1" value={newSubjectSection} onChange={(event) => setNewSubjectSection(event.target.value)} placeholder="Tier I · Section II" />
+                </label>
+                <label className="text-[12.5px] font-semibold">Accent Tint
+                  <select className="field mt-1" value={newSubjectTint} onChange={(event) => setNewSubjectTint(event.target.value as Subject['tint'])}>
+                    <option value="violet">Violet</option><option value="plum">Plum</option><option value="teal">Teal</option><option value="amber">Amber</option><option value="rose">Rose</option>
+                  </select>
+                </label>
+                <label className="text-[12.5px] font-semibold">Tagline
+                  <input className="field mt-1" value={newSubjectTagline} onChange={(event) => setNewSubjectTagline(event.target.value)} placeholder="Topics and practice" />
+                </label>
+                <label className="text-[12.5px] font-semibold">Publish Status
+                  <select className="field mt-1" value={newSubjectStatus} onChange={(event) => setNewSubjectStatus(event.target.value as PublishStatus)}>
+                    <option value="Published">Published</option><option value="Draft">Draft</option><option value="Archived">Archived</option>
+                  </select>
+                </label>
+              </div>
+              <label className="block text-[12.5px] font-semibold">Subject Description
+                <textarea rows={2} className="field mt-1" value={newSubjectDescription} onChange={(event) => setNewSubjectDescription(event.target.value)} placeholder="Structured bilingual chapters and practice for this subject." />
+              </label>
+              {subjectError ? <p role="alert" className="text-[12px] text-negative">{subjectError}</p> : null}
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowNewSubjectForm(false)}>Cancel</button>
+                <button type="button" className="btn btn-primary btn-sm" disabled={savingSubject || !newSubjectName.trim()} onClick={() => void createSubjectForExam()}>{savingSubject ? 'Saving…' : 'Save & include subject'}</button>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <div className="flex items-center justify-between border-t border-line pt-4">
@@ -2452,10 +2567,10 @@ export function MockEditorModal({
     initial?.learnerStatus ?? 'available',
   )
   const [opensOn, setOpensOn] = useState(initial?.opensOn ?? '')
-  const [sections, setSections] = useState(initial?.sections ?? 4)
-  const [questions, setQuestions] = useState(initial?.questions ?? 100)
-  const [totalMarks, setTotalMarks] = useState(initial?.totalMarks ?? 200)
-  const [minutes, setMinutes] = useState(initial?.minutes ?? 60)
+  const [sectionsInput, setSectionsInput] = useState(String(initial?.sections ?? 4))
+  const [questionsInput, setQuestionsInput] = useState(String(initial?.questions ?? 100))
+  const [totalMarksInput, setTotalMarksInput] = useState(String(initial?.totalMarks ?? 200))
+  const [minutesInput, setMinutesInput] = useState(String(initial?.minutes ?? 60))
   const [descriptionEn, setDescriptionEn] = useState(initial?.descriptionEn ?? '')
   const [descriptionHi, setDescriptionHi] = useState(initial?.descriptionHi ?? '')
   const [formError, setFormError] = useState('')
@@ -2476,6 +2591,11 @@ export function MockEditorModal({
       }
     })
   })
+  // Keep the editable text independent from numeric values so an empty field stays
+  // empty while the user is typing instead of coercing it to 0 (which rendered as 04).
+  const sections = Math.max(1, Number(sectionsInput) || sectionDetails.length || 1)
+  const questions = Number(questionsInput) || 0
+  const minutes = Number(minutesInput) || 0
 
   function updateSection(index: number, patch: Partial<MockSection>) {
     setSectionDetails((current) => current.map((section, i) => i === index ? { ...section, ...patch } : section))
@@ -2558,9 +2678,9 @@ export function MockEditorModal({
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!title.trim()) return
-    const incomplete = sectionDetails.find((section) => section.questionIds.length !== requestedQuestionCount(section))
+    const incomplete = sectionDetails.find((section) => requestedQuestionCount(section) < 1 || section.questionIds.length !== requestedQuestionCount(section))
     if (incomplete) {
-      setFormError(`Section “${incomplete.name}” needs ${requestedQuestionCount(incomplete)} questions, but only ${incomplete.questionIds.length} are selected. Check the question bank or chapter quotas.`)
+      setFormError(`Section “${incomplete.name}” needs ${requestedQuestionCount(incomplete)} questions, but only ${incomplete.questionIds.length} are selected. Check the question count, question bank or chapter quotas.`)
       return
     }
     setFormError('')
@@ -2672,8 +2792,8 @@ export function MockEditorModal({
             <input
               type="number"
               min={1}
-              value={sections}
-              onChange={(e) => setSections(Number(e.target.value))}
+              value={sectionsInput}
+              onChange={(e) => setSectionsInput(e.target.value)}
               className="field"
             />
           </div>
@@ -2682,8 +2802,8 @@ export function MockEditorModal({
             <input
               type="number"
               min={5}
-              value={questions}
-              onChange={(e) => setQuestions(Number(e.target.value))}
+              value={questionsInput}
+              onChange={(e) => setQuestionsInput(e.target.value)}
               className="field"
             />
           </div>
@@ -2692,8 +2812,8 @@ export function MockEditorModal({
             <input
               type="number"
               min={5}
-              value={totalMarks}
-              onChange={(e) => setTotalMarks(Number(e.target.value))}
+              value={totalMarksInput}
+              onChange={(e) => setTotalMarksInput(e.target.value)}
               className="field"
             />
           </div>
@@ -2702,8 +2822,8 @@ export function MockEditorModal({
             <input
               type="number"
               min={10}
-              value={minutes}
-              onChange={(e) => setMinutes(Number(e.target.value))}
+              value={minutesInput}
+              onChange={(e) => setMinutesInput(e.target.value)}
               className="field"
             />
           </div>
@@ -2716,7 +2836,7 @@ export function MockEditorModal({
               <h3 className="text-[14px] font-semibold">Section setup</h3>
               <p className="text-[12px] text-muted">Choose subjects, section time and marks, then build each section from the question bank.</p>
             </div>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSections((n) => n + 1)}>Add section</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSectionsInput(String(sectionDetails.length + 1))}>Add section</button>
           </div>
           {sectionDetails.map((section, index) => {
             const candidates = questionBank.filter((question) => question.status === 'Published' && question.exams.includes(exam) && section.subjectIds.includes(question.subjectId))
@@ -2735,20 +2855,20 @@ export function MockEditorModal({
                     <input className="field mt-1" value={section.name} onChange={(event) => updateSection(index, { name: event.target.value })} />
                   </label>
                   <label className="text-[12.5px] font-semibold">Questions
-                    <input type="number" min={1} className="field mt-1" value={requestedCount} disabled={Object.values(section.chapterQuestionCounts ?? {}).some((amount) => amount > 0)} onChange={(event) => {
-                      const count = Math.max(1, Number(event.target.value) || 1)
+                    <input type="number" min={1} className="field mt-1" value={requestedCount || ''} disabled={Object.values(section.chapterQuestionCounts ?? {}).some((amount) => amount > 0)} onChange={(event) => {
+                      const count = event.target.value === '' ? 0 : Math.max(1, Number(event.target.value) || 1)
                       const next = { ...section, patternQuestions: count }
                       updateSection(index, { patternQuestions: count, questionIds: section.selectionMode === 'random' ? randomQuestionIds(next, count) : section.questionIds.slice(0, count) })
                     }} />
                   </label>
                   <label className="text-[12.5px] font-semibold">Time (minutes)
-                    <input type="number" min={1} className="field mt-1" value={section.minutes ?? 15} onChange={(event) => updateSection(index, { minutes: Math.max(1, Number(event.target.value) || 1) })} />
+                    <input type="number" min={1} className="field mt-1" value={(section.minutes ?? 15) || ''} onChange={(event) => updateSection(index, { minutes: event.target.value === '' ? 0 : Math.max(1, Number(event.target.value) || 1) })} />
                   </label>
                   <label className="text-[12.5px] font-semibold">Marks per question
-                    <input type="number" min={0} step="0.25" className="field mt-1" value={section.marksPerQuestion ?? 2} onChange={(event) => updateSection(index, { marksPerQuestion: Number(event.target.value) || 0 })} />
+                    <input type="number" min={0} step="0.25" className="field mt-1" value={(section.marksPerQuestion ?? 2) || ''} onChange={(event) => updateSection(index, { marksPerQuestion: Number(event.target.value) || 0 })} />
                   </label>
                   <label className="text-[12.5px] font-semibold">Negative marks
-                    <input type="number" min={0} step="0.25" className="field mt-1" value={section.negativeMarksPerQuestion ?? 0.5} onChange={(event) => updateSection(index, { negativeMarksPerQuestion: Number(event.target.value) || 0 })} />
+                    <input type="number" min={0} step="0.25" className="field mt-1" value={(section.negativeMarksPerQuestion ?? 0.5) || ''} onChange={(event) => updateSection(index, { negativeMarksPerQuestion: Number(event.target.value) || 0 })} />
                   </label>
                 </div>
                 <div>
@@ -2773,7 +2893,7 @@ export function MockEditorModal({
                         const totalQuestions = questionBank.filter((question) => question.chapterId === chapterId && section.subjectIds.includes(question.subjectId)).length
                         const quota = section.chapterQuestionCounts?.[chapterId] ?? 0
                         const available = matchingQuestions
-                        return <label key={chapterId} className="flex min-w-0 items-center justify-between gap-3 rounded-md bg-surface-2 px-2.5 py-2 text-[12px]"><span className="min-w-0 flex-1 whitespace-normal break-words leading-snug" title={chapterName}><span className="block">{chapterName}</span><span className="mt-0.5 block text-muted">{matchingQuestions} eligible / {totalQuestions} total</span></span><input aria-label={`Questions from ${chapterName}`} type="number" min={0} max={available} value={quota} className="field w-20 shrink-0" onChange={(event) => {
+                        return <label key={chapterId} className="flex min-w-0 items-center justify-between gap-3 rounded-md bg-surface-2 px-2.5 py-2 text-[12px]"><span className="min-w-0 flex-1 whitespace-normal break-words leading-snug" title={chapterName}><span className="block">{chapterName}</span><span className="mt-0.5 block text-muted">{matchingQuestions} eligible / {totalQuestions} total</span></span><input aria-label={`Questions from ${chapterName}`} type="number" min={0} max={available} value={quota || ''} className="field w-20 shrink-0" onChange={(event) => {
                           const amount = Math.max(0, Math.min(available, Number(event.target.value) || 0))
                           const chapterQuestionCounts = { ...section.chapterQuestionCounts, [chapterId]: amount }
                           const next = { ...section, chapterQuestionCounts }
@@ -2805,7 +2925,7 @@ export function MockEditorModal({
                     })}
                   </div>
                 ) : <p className="text-[12px] text-negative">Select at least one subject with published questions to generate random picks.</p>}
-                <div className="flex items-center justify-between border-t border-line pt-2 text-[12px] text-muted"><span>{section.questionIds.length} selected · {section.minutes ?? 0} min · {requestedCount * (section.marksPerQuestion ?? 2)} marks</span>{sectionDetails.length > 1 ? <button type="button" className="text-negative" onClick={() => { setSectionDetails((current) => current.filter((_, i) => i !== index)); setSections((n) => Math.max(1, n - 1)) }}>Remove section</button> : null}</div>
+                <div className="flex items-center justify-between border-t border-line pt-2 text-[12px] text-muted"><span>{section.questionIds.length} selected · {section.minutes ?? 0} min · {requestedCount * (section.marksPerQuestion ?? 2)} marks</span>{sectionDetails.length > 1 ? <button type="button" className="text-negative" onClick={() => { setSectionDetails((current) => current.filter((_, i) => i !== index)); setSectionsInput(String(Math.max(1, sectionDetails.length - 1))) }}>Remove section</button> : null}</div>
               </article>
             )
           })}

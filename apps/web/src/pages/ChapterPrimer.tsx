@@ -243,7 +243,7 @@ export function ChapterPrimer() {
                           const content = lang === 'hi' ? section.contentHi || section.contentEn : section.contentEn
                           const bullets = lang === 'hi' && section.bulletsHi?.length ? section.bulletsHi : section.bulletsEn ?? []
                           return (
-                            <section key={`${note.id}-section-${index}`} className={cn('rounded-xl border p-3.5', ['border-sky-200 bg-sky-50/70', 'border-violet-200 bg-violet-50/70', 'border-emerald-200 bg-emerald-50/70', 'border-rose-200 bg-rose-50/70'][index % 4])}>
+                            <section key={`${note.id}-section-${index}`} className={cn('rounded-xl border p-3.5', ['border-sky-200 bg-sky-50/70 dark:border-sky-400/35 dark:bg-sky-950/35', 'border-violet-200 bg-violet-50/70 dark:border-violet-400/35 dark:bg-violet-950/35', 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-400/35 dark:bg-emerald-950/35', 'border-rose-200 bg-rose-50/70 dark:border-rose-400/35 dark:bg-rose-950/35'][index % 4])}>
                               <div className="flex items-start gap-3">
                                 <span className="num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-bold text-brand-ink">{index + 1}</span>
                                 <div className="min-w-0 flex-1">

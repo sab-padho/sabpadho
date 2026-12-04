@@ -12,16 +12,16 @@ export function NoteShortcut({
   index?: number
 }) {
   const colors = [
-    'border-amber-300/70 from-amber-50 to-orange-50 text-amber-950',
-    'border-violet-300/70 from-violet-50 to-fuchsia-50 text-violet-950',
-    'border-teal-300/70 from-teal-50 to-cyan-50 text-teal-950',
+    'border-amber-300/70 from-amber-50 to-orange-50 text-amber-950 dark:border-amber-400/40 dark:from-amber-950/70 dark:to-orange-950/50 dark:text-amber-100',
+    'border-violet-300/70 from-violet-50 to-fuchsia-50 text-violet-950 dark:border-violet-400/40 dark:from-violet-950/70 dark:to-fuchsia-950/50 dark:text-violet-100',
+    'border-teal-300/70 from-teal-50 to-cyan-50 text-teal-950 dark:border-teal-400/40 dark:from-teal-950/70 dark:to-cyan-950/50 dark:text-teal-100',
   ]
   const tone = colors[index % colors.length]
 
   return (
     <details className={`group rounded-2xl border bg-gradient-to-br p-3.5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm ${tone}`}>
       <summary className="flex cursor-pointer list-none items-center gap-2.5 [&::-webkit-details-marker]:hidden">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/80 shadow-xs">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/80 shadow-xs dark:bg-surface/80">
           <Lightbulb size={16} />
         </span>
         <span className="min-w-0 flex-1">

@@ -23,6 +23,7 @@ import type {
   ExamRecord,
   MockTest,
   MockSection,
+  NoteSection,
   PublishStatus,
   Question,
   Subject,
@@ -2043,12 +2044,14 @@ export function NoteEditorModal({
     titleHi: string
     contentEn: string
     contentHi: string
+    sections: NoteSection[]
     keyPointsEn: string[]
     keyPointsHi: string[]
     formulas: Array<{ label: string; expr: string }>
     isFree: boolean
     exams: string[]
     status: PublishStatus
+    sourceFilename?: string
   }) => Promise<void>
 }) {
   const [subjectId, setSubjectId] = useState(initial?.subjectId ?? subjects[0]?.id ?? '')
@@ -2060,6 +2063,7 @@ export function NoteEditorModal({
   const [titleHi, setTitleHi] = useState(initial?.titleHi ?? '')
   const [contentEn, setContentEn] = useState(initial?.contentEn ?? '')
   const [contentHi, setContentHi] = useState(initial?.contentHi ?? '')
+  const [noteSections, setNoteSections] = useState<NoteSection[]>(initial?.sections ?? [])
   const [pointsEn, setPointsEn] = useState((initial?.keyPointsEn ?? []).join('\n'))
   const [pointsHi, setPointsHi] = useState((initial?.keyPointsHi ?? []).join('\n'))
   const [formulasText, setFormulasText] = useState(
@@ -2067,6 +2071,10 @@ export function NoteEditorModal({
   )
   const [isFree, setIsFree] = useState(initial?.isFree ?? true)
   const [exams, setExams] = useState<string[]>(initial?.exams ?? [defaultExamId])
+
+  function updateNoteSection(index: number, patch: Partial<NoteSection>) {
+    setNoteSections((current) => current.map((section, itemIndex) => itemIndex === index ? { ...section, ...patch } : section))
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -2087,6 +2095,7 @@ export function NoteEditorModal({
       titleHi: titleHi.trim() || titleEn.trim(),
       contentEn: contentEn.trim(),
       contentHi: contentHi.trim() || contentEn.trim(),
+      sections: noteSections,
       keyPointsEn: pointsEn
         .split('\n')
         .map((s) => s.trim())
@@ -2099,6 +2108,7 @@ export function NoteEditorModal({
       isFree,
       exams: exams.length ? exams : [defaultExamId],
       status: initial?.status ?? 'Published',
+      sourceFilename: initial?.sourceFilename,
     })
   }
 
@@ -2187,6 +2197,33 @@ export function NoteEditorModal({
             />
           </div>
         </div>
+
+        <section className="space-y-3 rounded-xl border border-line p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[13px] font-semibold">Learner-facing topic sections</h3>
+              <p className="text-[11.5px] text-muted">Use short headings, clear explanations and section-level takeaways.</p>
+            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setNoteSections((current) => [...current, { headingEn: '', headingHi: '', contentEn: '', contentHi: '', bulletsEn: [], bulletsHi: [] }])}>Add section</button>
+          </div>
+          {noteSections.map((section, index) => (
+            <article key={index} className="space-y-2 rounded-lg border border-line bg-surface-2/40 p-3">
+              <div className="flex items-center justify-between">
+                <strong className="text-[12.5px]">Section {index + 1}</strong>
+                <button type="button" className="text-[12px] text-negative" onClick={() => setNoteSections((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input className="field" aria-label={`Section ${index + 1} heading in English`} placeholder="Heading (EN)" value={section.headingEn} onChange={(event) => updateNoteSection(index, { headingEn: event.target.value })} />
+                <input className="field" aria-label={`Section ${index + 1} heading in Hindi`} placeholder="शीर्षक (हिंदी)" value={section.headingHi} onChange={(event) => updateNoteSection(index, { headingHi: event.target.value })} />
+                <textarea rows={3} className="field" aria-label={`Section ${index + 1} content in English`} placeholder="Explanation (EN)" value={section.contentEn} onChange={(event) => updateNoteSection(index, { contentEn: event.target.value })} />
+                <textarea rows={3} className="field" aria-label={`Section ${index + 1} content in Hindi`} placeholder="व्याख्या (हिंदी)" value={section.contentHi} onChange={(event) => updateNoteSection(index, { contentHi: event.target.value })} />
+                <textarea rows={2} className="field" aria-label={`Section ${index + 1} takeaways in English`} placeholder="Takeaways, one per line (EN)" value={section.bulletsEn.join('\n')} onChange={(event) => updateNoteSection(index, { bulletsEn: event.target.value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
+                <textarea rows={2} className="field" aria-label={`Section ${index + 1} takeaways in Hindi`} placeholder="मुख्य बातें, प्रति पंक्ति एक (हिंदी)" value={section.bulletsHi.join('\n')} onChange={(event) => updateNoteSection(index, { bulletsHi: event.target.value.split('\n').map((line) => line.trim()).filter(Boolean) })} />
+              </div>
+            </article>
+          ))}
+          {!noteSections.length ? <p className="text-[12px] text-muted">No topic sections yet. Add sections to make the note easier to read.</p> : null}
+        </section>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>

@@ -125,6 +125,15 @@ export type Question = {
   updated: string
 }
 
+export type NoteSection = {
+  headingEn: string
+  headingHi: string
+  contentEn: string
+  contentHi: string
+  bulletsEn: string[]
+  bulletsHi: string[]
+}
+
 export type ChapterNoteRecord = {
   id: string
   subjectId: string
@@ -133,6 +142,7 @@ export type ChapterNoteRecord = {
   titleHi: string
   contentEn: string
   contentHi: string
+  sections: NoteSection[]
   keyPointsEn: string[]
   keyPointsHi: string[]
   formulas: Array<{ label: string; expr: string }>
@@ -228,7 +238,24 @@ export type RazorpayAdminConfig = {
   updatedAt: string | null
 }
 
+export type AdminAiUploadUsage = {
+  id: string
+  adminUsername: string
+  adminName: string
+  adminRole: string
+  sourceFilename: string
+  model: string
+  extractionMode: 'questions' | 'notes' | 'both'
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  pageCount: number
+  pagesProcessed: number
+  createdAt: string
+}
+
 export type AdminData = {
+  aiUsage: AdminAiUploadUsage[]
   exams: ExamRecord[]
   learners: Learner[]
   subjects: Subject[]
@@ -246,6 +273,7 @@ export type AdminData = {
 
 export function emptyAdminData(): AdminData {
   return {
+    aiUsage: [],
     exams: [],
     learners: [],
     subjects: [],

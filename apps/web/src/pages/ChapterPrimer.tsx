@@ -223,6 +223,7 @@ export function ChapterPrimer() {
                   lang === 'hi' && note.keyPointsHi && note.keyPointsHi.length > 0
                     ? note.keyPointsHi
                     : note.keyPoints
+                const topicSections = note.sections ?? []
                 return (
                   <div key={note.id} className="card p-4 sm:p-5">
                     <div className="flex items-center gap-2">
@@ -233,6 +234,27 @@ export function ChapterPrimer() {
                       <p className="mt-2 whitespace-pre-line text-[14.5px] leading-relaxed text-muted">
                         {noteSummary}
                       </p>
+                    ) : null}
+                    {topicSections.length > 0 ? (
+                      <div className="mt-4 space-y-3">
+                        {topicSections.map((section, index) => {
+                          const heading = lang === 'hi' ? section.headingHi || section.headingEn : section.headingEn
+                          const content = lang === 'hi' ? section.contentHi || section.contentEn : section.contentEn
+                          const bullets = lang === 'hi' && section.bulletsHi?.length ? section.bulletsHi : section.bulletsEn ?? []
+                          return (
+                            <section key={`${note.id}-section-${index}`} className="rounded-xl border border-line bg-surface-2/40 p-3.5">
+                              <div className="flex items-start gap-3">
+                                <span className="num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-bold text-brand-ink">{index + 1}</span>
+                                <div className="min-w-0 flex-1">
+                                  {heading ? <h4 className="text-[14px] font-semibold text-ink">{heading}</h4> : null}
+                                  {content ? <p className="mt-1.5 whitespace-pre-line text-[14px] leading-relaxed text-ink-soft">{content}</p> : null}
+                                  {bullets.length ? <ul className="mt-2 space-y-1.5">{bullets.map((bullet, bulletIndex) => <li key={bulletIndex} className="flex gap-2 text-[13.5px] leading-relaxed text-ink-soft"><Check size={13} className="mt-1 shrink-0 text-positive" /><span>{bullet}</span></li>)}</ul> : null}
+                                </div>
+                              </div>
+                            </section>
+                          )
+                        })}
+                      </div>
                     ) : null}
                     {notePoints.length > 0 ? (
                       <ul className="mt-3 space-y-1.5">

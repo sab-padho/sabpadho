@@ -25,6 +25,31 @@ export function DashboardPage({ onNavigate }: { onNavigate: (page: AdminPage) =>
   const publishedQuestions = data.publishedQuestions
   const publishedNotes = data.notes.filter((n) => n.status === 'Published').length
   const publishedMocks = data.mocks.filter((m) => m.status === 'Published').length
+  const aiUsageEvents = data.aiUsage ?? []
+  const aiUsageTotals = aiUsageEvents.reduce((totals, event) => ({
+    uploads: totals.uploads + 1,
+    promptTokens: totals.promptTokens + event.promptTokens,
+    completionTokens: totals.completionTokens + event.completionTokens,
+    totalTokens: totals.totalTokens + event.totalTokens,
+  }), { uploads: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0 })
+  const aiUsageByUser = Array.from(aiUsageEvents.reduce((users, event) => {
+    const existing = users.get(event.adminUsername) ?? {
+      username: event.adminUsername,
+      name: event.adminName || event.adminUsername,
+      uploads: 0,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+    }
+    existing.uploads += 1
+    existing.promptTokens += event.promptTokens
+    existing.completionTokens += event.completionTokens
+    existing.totalTokens += event.totalTokens
+    users.set(event.adminUsername, existing)
+    return users
+  }, new Map<string, { username: string; name: string; uploads: number; promptTokens: number; completionTokens: number; totalTokens: number }>()).values())
+    .sort((a, b) => b.totalTokens - a.totalTokens)
+  const canSeeAiUsage = hasAdminPermission(admin, 'analytics.view') || hasAdminPermission(admin, 'curriculum.manage') || hasAdminPermission(admin, 'questions.manage')
 
   const paidPlans = data.plans.filter((p) => p.price > 0)
   const paidSubscribers = paidPlans.reduce((sum, p) => sum + p.learners, 0)
@@ -213,6 +238,53 @@ export function DashboardPage({ onNavigate }: { onNavigate: (page: AdminPage) =>
           </p>
         </div>
       </div>
+
+      {canSeeAiUsage ? (
+        <section className="card overflow-hidden">
+          <header className="border-b border-line px-5 py-4">
+            <h2 className="text-[16px] font-semibold text-ink">AI upload token usage</h2>
+            <p className="mt-0.5 text-[13px] text-muted">Latest {number(aiUsageEvents.length)} upload events (up to 250), with per-admin totals.</p>
+          </header>
+          <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-3">
+            <div className="rounded-lg bg-surface-2/50 p-3">
+              <p className="label">Uploads shown</p>
+              <p className="num mt-1 text-[21px] font-semibold text-ink">{number(aiUsageTotals.uploads)}</p>
+            </div>
+            <div className="rounded-lg bg-surface-2/50 p-3">
+              <p className="label">Input tokens</p>
+              <p className="num mt-1 text-[21px] font-semibold text-ink">{number(aiUsageTotals.promptTokens)}</p>
+            </div>
+            <div className="rounded-lg bg-surface-2/50 p-3">
+              <p className="label">Output · total tokens</p>
+              <p className="num mt-1 text-[21px] font-semibold text-ink">{number(aiUsageTotals.completionTokens)} <span className="text-[12px] font-normal text-muted">· {number(aiUsageTotals.totalTokens)} total</span></p>
+            </div>
+          </div>
+          <div className="grid gap-5 p-4 lg:grid-cols-[0.8fr_1.2fr]">
+            <div>
+              <h3 className="mb-2 text-[13px] font-semibold text-ink">Usage by admin</h3>
+              {aiUsageByUser.length ? (
+                <div className="overflow-x-auto">
+                  <table className="admin-table min-w-[440px]">
+                    <thead><tr><th>Admin</th><th>Uploads</th><th>Input</th><th>Output</th><th>Total</th></tr></thead>
+                    <tbody>{aiUsageByUser.map((user) => <tr key={user.username}><td><span className="block font-medium text-ink">{user.name}</span><span className="text-[11px] text-muted">{user.username}</span></td><td>{number(user.uploads)}</td><td>{number(user.promptTokens)}</td><td>{number(user.completionTokens)}</td><td className="font-semibold">{number(user.totalTokens)}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              ) : <p className="rounded-lg bg-surface-2/50 p-3 text-[12.5px] text-muted">No AI uploads have been tracked yet.</p>}
+            </div>
+            <div>
+              <h3 className="mb-2 text-[13px] font-semibold text-ink">Recent uploads</h3>
+              {aiUsageEvents.length ? (
+                <div className="overflow-x-auto">
+                  <table className="admin-table min-w-[650px]">
+                    <thead><tr><th>Uploaded by</th><th>File · model</th><th>Mode</th><th>Input</th><th>Output</th><th>Total</th><th>When</th></tr></thead>
+                    <tbody>{aiUsageEvents.slice(0, 15).map((event) => <tr key={event.id}><td><span className="block font-medium text-ink">{event.adminName}</span><span className="text-[11px] text-muted">{event.adminUsername}</span></td><td><span className="block max-w-[180px] truncate" title={event.sourceFilename}>{event.sourceFilename}</span><span className="text-[11px] text-muted">{event.model}</span></td><td className="capitalize">{event.extractionMode}</td><td>{number(event.promptTokens)}</td><td>{number(event.completionTokens)}</td><td className="font-semibold">{number(event.totalTokens)}</td><td className="whitespace-nowrap">{formatDate(event.createdAt)}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              ) : <p className="rounded-lg bg-surface-2/50 p-3 text-[12.5px] text-muted">Upload a PDF or image from the notes/question importer to start tracking usage.</p>}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {/* Curriculum coverage + review queue */}
       <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">

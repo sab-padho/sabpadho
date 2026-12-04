@@ -18,6 +18,7 @@ import { SHARED_EXAMS_KEY } from '../../web/src/data/exams'
 import {
   emptyAdminData,
   type AdminData,
+  type AdminAiUploadUsage,
   type Announcement,
   type Chapter,
   type ChapterNoteRecord,
@@ -28,6 +29,7 @@ import {
   type Learner,
   type LearnerStatus,
   type MockTest,
+  type NoteSection,
   type Plan,
   type PublishStatus,
   type Question,
@@ -283,6 +285,7 @@ export type NewNoteInput = {
   titleHi: string
   contentEn: string
   contentHi: string
+  sections: NoteSection[]
   keyPointsEn: string[]
   keyPointsHi: string[]
   formulas: Array<{ label: string; expr: string }>
@@ -369,6 +372,7 @@ type AdminStore = {
   syncing: boolean
   lastSyncedAt: string | null
   refreshState: () => Promise<void>
+  recordAiUploadUsage: (input: Omit<AdminAiUploadUsage, 'id' | 'adminUsername' | 'adminName' | 'adminRole' | 'createdAt'>) => Promise<AdminAiUploadUsage>
   // Exams
   upsertExam: (exam: ExamRecord) => Promise<void>
   setExamStatus: (examId: string, status: PublishStatus) => Promise<void>
@@ -459,6 +463,7 @@ function mirrorBrowserSharedKeys(data: AdminData) {
         titleHi: n.titleHi || n.titleEn,
         summary: n.contentEn,
         summaryHi: n.contentHi || n.contentEn,
+        sections: n.sections ?? [],
         keyPoints: n.keyPointsEn,
         keyPointsHi: n.keyPointsHi,
         formulas: n.formulas,
@@ -599,6 +604,7 @@ export function AdminProvider({
         if (payload.catalog) {
           const catalogQuestions = Array.isArray(payload.catalog.questions) ? payload.catalog.questions : []
           nextData = {
+            aiUsage: [],
             exams: Array.isArray(payload.catalog.exams) ? payload.catalog.exams : [],
             subjects: Array.isArray(payload.catalog.subjects) ? payload.catalog.subjects : [],
             questions: catalogQuestions,
@@ -724,11 +730,12 @@ export function AdminProvider({
             id: String(n.id),
             subjectId: String(n.subject_id),
             chapterId: String(n.chapter_id),
-            titleEn: String(n.title || ''),
-            titleHi: String(n.title_hi || n.title || ''),
-            contentEn: String(n.summary || ''),
-            contentHi: String(n.summary_hi || n.summary || ''),
-            keyPointsEn: Array.isArray(n.key_points) ? n.key_points.map(String) : [],
+            titleEn: String(n.title_en || n.title || ''),
+            titleHi: String(n.title_hi || n.title_en || n.title || ''),
+            contentEn: String(n.content_en || n.summary || ''),
+            contentHi: String(n.content_hi || n.summary_hi || n.content_en || n.summary || ''),
+            sections: Array.isArray(n.sections) ? n.sections as NoteSection[] : [],
+            keyPointsEn: Array.isArray(n.key_points_en) ? n.key_points_en.map(String) : Array.isArray(n.key_points) ? n.key_points.map(String) : [],
             keyPointsHi: Array.isArray(n.key_points_hi) ? n.key_points_hi.map(String) : [],
             formulas: Array.isArray(n.formulas)
               ? (n.formulas as Array<{ label: string; expr: string }>)
@@ -736,7 +743,7 @@ export function AdminProvider({
             isFree: typeof n.is_free === 'boolean' ? n.is_free : true,
             exams: Array.isArray(n.exams) ? n.exams.map(String) : [],
             status: (n.status as PublishStatus) || 'Published',
-            sourceFilename: n.source_file ? String(n.source_file) : undefined,
+            sourceFilename: n.source_filename || n.source_file ? String(n.source_filename || n.source_file) : undefined,
             updated: String(n.updated_at || new Date().toISOString()),
           }))
         }
@@ -891,6 +898,19 @@ export function AdminProvider({
         }
       }
 
+      try {
+        const usageRes = await fetch('/api/admin/ai-usage', {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        })
+        if (usageRes.ok) {
+          const usagePayload = await usageRes.json()
+          nextData.aiUsage = Array.isArray(usagePayload.events) ? usagePayload.events as AdminAiUploadUsage[] : []
+        }
+      } catch {
+        // Usage analytics should never prevent the rest of the admin state from loading.
+      }
+
       setData(nextData)
       setLastSyncedAt(new Date().toISOString())
       setSource(isSupabaseConfigured ? 'supabase' : 'api')
@@ -904,6 +924,27 @@ export function AdminProvider({
   useEffect(() => {
     void refreshState()
   }, [refreshState])
+
+  const recordAiUploadUsage = useCallback(
+    async (input: Omit<AdminAiUploadUsage, 'id' | 'adminUsername' | 'adminName' | 'adminRole' | 'createdAt'>) => {
+      const response = await fetch('/api/admin/ai-usage', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(input),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok || !payload.event) {
+        throw new Error(String(payload.error || 'AI usage could not be recorded.'))
+      }
+      const event = payload.event as AdminAiUploadUsage
+      setData((prev) => ({ ...prev, aiUsage: [event, ...prev.aiUsage].slice(0, 250) }))
+      return event
+    },
+    [token],
+  )
 
   // ==========================================================================
   // EXAMS CRUD
@@ -1209,6 +1250,7 @@ export function AdminProvider({
         titleHi: note.titleHi || note.titleEn,
         contentEn: note.contentEn,
         contentHi: note.contentHi || note.contentEn,
+        sections: note.sections ?? [],
         keyPointsEn: note.keyPointsEn,
         keyPointsHi: note.keyPointsHi.length ? note.keyPointsHi : note.keyPointsEn,
         formulas: note.formulas,
@@ -1232,6 +1274,33 @@ export function AdminProvider({
         note.id ? 'Updated study notes' : 'Published study notes',
         record.titleEn,
       )
+      if (isSupabaseConfigured && supabase) {
+        const legacySummary = record.contentEn
+        const { error } = await supabase.from('chapter_notes').upsert({
+          id: record.id,
+          subject_id: record.subjectId,
+          chapter_id: record.chapterId,
+          exams: record.exams,
+          title: record.titleEn,
+          title_en: record.titleEn,
+          title_hi: record.titleHi,
+          summary: legacySummary,
+          summary_hi: record.contentHi,
+          content_en: record.contentEn,
+          content_hi: record.contentHi,
+          key_points: record.keyPointsEn,
+          key_points_en: record.keyPointsEn,
+          key_points_hi: record.keyPointsHi,
+          sections: record.sections,
+          formulas: record.formulas,
+          is_free: record.isFree,
+          source_file: record.sourceFilename ?? null,
+          source_filename: record.sourceFilename ?? null,
+          status: record.status,
+          updated_at: now,
+        })
+        if (error) throw error
+      }
     },
     [pushSectionToBackend],
   )
@@ -1253,6 +1322,10 @@ export function AdminProvider({
         return { ...prev, notes: nextNotes }
       })
       await pushSectionToBackend('notes', nextNotes, `Set note ${status.toLowerCase()}`, noteId)
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.from('chapter_notes').update({ status, updated_at: new Date().toISOString() }).eq('id', noteId)
+        if (error) throw error
+      }
     },
     [pushSectionToBackend],
   )
@@ -1265,6 +1338,10 @@ export function AdminProvider({
         return { ...prev, notes: nextNotes }
       })
       await pushSectionToBackend('notes', nextNotes, 'Deleted study note', noteId)
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.from('chapter_notes').delete().eq('id', noteId)
+        if (error) throw error
+      }
     },
     [pushSectionToBackend],
   )
@@ -1821,6 +1898,7 @@ export function AdminProvider({
       syncing,
       lastSyncedAt,
       refreshState,
+      recordAiUploadUsage,
       upsertExam,
       setExamStatus,
       deleteExam,
@@ -1868,6 +1946,7 @@ export function AdminProvider({
       syncing,
       lastSyncedAt,
       refreshState,
+      recordAiUploadUsage,
       upsertExam,
       setExamStatus,
       deleteExam,

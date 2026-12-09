@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { zipSync, strToU8 } from 'fflate'
-import { parseQuestionRows, QUESTION_COLUMNS, OPTIONAL_QUESTION_COLUMNS, QUESTION_EXCEL_PROMPT, readQuestionWorkbook, questionValidationError } from '../src/questionImport.ts'
+import { parseQuestionRows, LEGACY_QUESTION_COLUMNS, QUESTION_COLUMNS, OPTIONAL_QUESTION_COLUMNS, QUESTION_EXCEL_PROMPT, readQuestionWorkbook, questionValidationError } from '../src/questionImport.ts'
 
-const headers = [...QUESTION_COLUMNS]
+const headers = [...LEGACY_QUESTION_COLUMNS]
 const row = ['What is 2 + 2?', '3', '4', '5', '6', 'B']
 const parse = (values = row) => parseQuestionRows([headers, values])
 
@@ -54,7 +54,7 @@ test('rejects incomplete questions/options and ambiguous answers without partial
 })
 
 test('allows optional explanation, Unicode and complete Hindi translations', () => {
-  const optionalHeaders = [...headers, ...OPTIONAL_QUESTION_COLUMNS]
+  const optionalHeaders = [...headers, 'explanation', 'difficulty', 'question_hi', 'option_a_hi', 'option_b_hi', 'option_c_hi', 'option_d_hi', 'explanation_hi']
   const [q] = parseQuestionRows([optionalHeaders, [...row, 'Because 2+2=4', 'Easy', 'दो और दो?', 'तीन', 'चार', 'पाँच', 'छह', 'योग चार है।']])
   assert.equal(q.explanationEn, 'Because 2+2=4')
   assert.equal(q.optionsHi[1], 'चार')
@@ -71,9 +71,9 @@ test('revalidates edited previews and never accepts a missing or fractional answ
 })
 
 test('AI prompt uses the exact accepted columns and limits', () => {
-  for (const column of [...headers, ...OPTIONAL_QUESTION_COLUMNS]) assert.ok(QUESTION_EXCEL_PROMPT.includes(column))
+  for (const column of [...QUESTION_COLUMNS, ...OPTIONAL_QUESTION_COLUMNS]) assert.ok(QUESTION_EXCEL_PROMPT.includes(column))
   assert.match(QUESTION_EXCEL_PROMPT, /500/)
-  assert.match(QUESTION_EXCEL_PROMPT, /A, B, C, or D/)
+  assert.match(QUESTION_EXCEL_PROMPT, /0, 1, 2, or 3/)
 })
 
 test('reads a real .xlsx workbook into the editable preview model', async () => {
@@ -92,4 +92,63 @@ test('rejects wrong extensions, corrupt Excel files and oversized workbooks', as
   await assert.rejects(readQuestionWorkbook(new File(['data'], 'questions.csv')), /xlsx/)
   await assert.rejects(readQuestionWorkbook(new File(['broken zip'], 'questions.xlsx')), /valid, unencrypted/)
   await assert.rejects(readQuestionWorkbook(new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'questions.xlsx')), /20 MB/)
+})
+
+test('schema-format JSON options preserve commas, quotes, backslashes and Unicode', () => {
+  const options = ['wrack, rack', 'rack, rack', 'rack, "wrack"', 'पथ \\ wrack, wrack']
+  const [q] = parseQuestionRows([[...QUESTION_COLUMNS], ['Choose the correct pair.', JSON.stringify(options), '0']])
+  assert.deepEqual(q.optionsEn, options)
+  assert.equal(q.correct, 0)
+  assert.equal(q.explanationEn, '')
+  assert.equal(questionValidationError(q), null)
+})
+
+test('schema-format validates JSON arrays and zero-based answer indices strictly', () => {
+  const schemaHeaders = [...QUESTION_COLUMNS]
+  const options = JSON.stringify(['a', 'b', 'c', 'd'])
+  for (const value of ['a,b,c,d', '{"a":"a"}', '["a","b","c"]', '["a","b","c",4]', '["a","b","c",""]', JSON.stringify(options)]) {
+    assert.throws(() => parseQuestionRows([schemaHeaders, ['Question?', value, '0']]), /Row 2: options_en/)
+  }
+  for (const value of ['A', '4', '-1', '1.5', '', '1e0']) {
+    assert.throws(() => parseQuestionRows([schemaHeaders, ['Question?', options, value]]), /Row 2:.*correct answer/)
+  }
+  for (let index = 0; index <= 3; index++) {
+    assert.equal(parseQuestionRows([schemaHeaders, ['Question?', options, String(index)]])[0].correct, index)
+  }
+})
+
+test('schema-format supports optional Hindi JSON arrays and explanations', () => {
+  const schemaHeaders = [...QUESTION_COLUMNS, ...OPTIONAL_QUESTION_COLUMNS]
+  const options = JSON.stringify(['a', 'b', 'c', 'd'])
+  const hindiOptions = ['एक, दो', 'तीन', 'चार', 'पाँच']
+  const [q] = parseQuestionRows([schemaHeaders, ['Question?', options, '2', '', '', 'प्रश्न?', JSON.stringify(hindiOptions), 'हल']])
+  assert.deepEqual(q.optionsHi, hindiOptions)
+  assert.equal(q.explanationHi, 'हल')
+  assert.equal(q.correct, 2)
+  assert.equal(parseQuestionRows([schemaHeaders, ['Question?', options, '0', '', '', '', '[]']])[0].promptHi, '')
+  assert.throws(() => parseQuestionRows([schemaHeaders, ['Question?', options, '0', '', '', 'प्रश्न?', '[]']]), /Hindi/)
+})
+
+test('real schema-format XLSX maps directly to JSONB arrays in the database payload', async () => {
+  const { validateQuestionImport } = await import('../../../packages/shared/server/questionImport.mjs')
+  const options = ['wrack, rack', 'rack, rack', 'rack, wrack', 'wrack, wrack']
+  const [q] = await readQuestionWorkbook(workbookFile([[...QUESTION_COLUMNS], ['Choose the pair.', JSON.stringify(options), '3']]))
+  const [payload] = validateQuestionImport([{
+    id: 'Q-SCHEMA-1', subjectId: 'english', chapterId: 'vocabulary',
+    prompt: q.promptEn, promptHi: q.promptHi, optionsEn: q.optionsEn, optionsHi: q.optionsHi,
+    correct: q.correct, explanationEn: q.explanationEn, explanationHi: q.explanationHi,
+    exams: ['SSC CGL'], difficulty: q.difficulty, status: 'Published',
+  }])
+  assert.deepEqual(payload.options_en, options)
+  assert.equal(typeof payload.options_en, 'object')
+  assert.equal(payload.correct_index, 3)
+  assert.equal(payload.question_type, 'MCQ')
+})
+
+test('schema-format enforces required columns and the same 500-row limit', () => {
+  const schemaRow = ['Question?', '["a","b","c","d"]', '0']
+  assert.equal(parseQuestionRows([[...QUESTION_COLUMNS], ...Array.from({ length: 500 }, () => schemaRow)]).length, 500)
+  assert.throws(() => parseQuestionRows([[...QUESTION_COLUMNS], ...Array.from({ length: 501 }, () => schemaRow)]), /at most 500/)
+  assert.throws(() => parseQuestionRows([['prompt_en', 'options_en'], schemaRow]), /Missing required columns: correct_index/)
+  assert.throws(() => parseQuestionRows([[...QUESTION_COLUMNS, ...LEGACY_QUESTION_COLUMNS], schemaRow]), /Do not mix/)
 })

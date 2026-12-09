@@ -299,7 +299,9 @@ export function AiUploadDrawer({
 
         {isExcel ? <section className="space-y-3 rounded-xl border border-line p-4">
           <h3 className="text-[14px] font-semibold">Required Excel format</h3>
-          <p className="text-[12px] text-muted">One non-empty worksheet; row 1 is the header. Required: <code>{QUESTION_COLUMNS.join(', ')}</code>. Correct answer: A, B, C or D. Exactly four options per question.</p>
+          <p className="text-[12px] text-muted">One non-empty worksheet; row 1 is the header. Required: <code>{QUESTION_COLUMNS.join(', ')}</code>. Store options_en as a JSON array of four strings in one cell. correct_index is zero-based: 0, 1, 2 or 3.</p>
+          <p className="text-[12px] text-muted">Example options_en cell: <code>{JSON.stringify(['wrack, rack', 'rack, rack', 'rack, wrack', 'wrack, wrack'])}</code>. Commas within an option are preserved. The first option has correct_index 0.</p>
+          <p className="text-[12px] text-muted">Earlier spreadsheets with question, option_a–option_d and correct_answer (A–D) are also supported. Do not mix the two formats.</p>
           <p className="text-[12px] text-muted">Optional: <code>{OPTIONAL_QUESTION_COLUMNS.join(', ')}</code>. Explanation may be blank; difficulty defaults to Medium. Hindi question and options must be supplied together.</p>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPromptOpen(!promptOpen)}>{promptOpen ? 'Hide AI Prompt' : 'Show AI Prompt'}</button>
           {promptOpen ? <div className="space-y-2">

@@ -69,12 +69,16 @@ review Hindi content, or remove questions before **Save & Publish**.
   than publishing an incomplete JSON response. Missing answers require manual correction.
 - **Excel:** `.xlsx`, at most **500 non-empty question rows excluding the header**
   (20 MiB safety cap), exactly one non-empty worksheet. Blank rows do not count.
-  Required headers: `question`, `option_a`, `option_b`, `option_c`, `option_d`,
-  `correct_answer`. Answer values are **A–D**, converted to the schema's zero-based
-  `correct_index`. All four options are required. `explanation` is optional;
-  `difficulty` is optional and defaults to `Medium` (also accepts `Easy` / `Hard`).
-  Optional Hindi columns: `question_hi`, `option_a_hi`, `option_b_hi`, `option_c_hi`,
-  `option_d_hi`, `explanation_hi`; provide the question and all four Hindi options together.
+  Required database-aligned headers: `prompt_en`, `options_en`, `correct_index`.
+  `options_en` is one cell containing a JSON array of exactly four strings, e.g.
+  `["wrack, rack", "rack, rack", "rack, wrack", "wrack, wrack"]`. Commas inside
+  an option are preserved, not split. `correct_index` is **0–3** (0 = first option).
+  Optional headers: `explanation_en`, `difficulty`, `prompt_hi`, `options_hi`,
+  `explanation_hi`. Explanations may be blank; difficulty defaults to `Medium`
+  (also accepts `Easy` / `Hard`). Supply Hindi question/options together; `options_hi`
+  uses the same JSON-array format and order, or may be blank / `[]` when omitted.
+  The earlier `question`, `option_a`–`option_d`, `correct_answer` (A–D) format remains
+  supported for existing files; do not mix formats in one workbook.
   Use plain cell values, not formulas, images, merged cells or date/boolean cells.
   Invalid rows reject the entire workbook with row-specific errors; there is no silent
   500-row truncation. Exam/subject/chapter are form fields, not Excel columns.

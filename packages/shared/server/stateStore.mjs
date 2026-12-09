@@ -310,6 +310,18 @@ export async function syncExamsToTable(exams) {
   return { synced: true, count: rows.length }
 }
 
+/** Insert only the reviewed import batch, never replace unrelated question-bank rows. */
+export async function insertImportedQuestions(rows) {
+  if (!isRemoteStore) return { synced: false, count: rows.length }
+  // A single PostgREST insert is transactional: an invalid FK rejects the whole batch.
+  await rest('questions', {
+    method: 'POST',
+    body: rows,
+    prefer: 'return=minimal',
+  })
+  return { synced: true, count: rows.length }
+}
+
 /**
  * Mirrors the complete admin mock catalog into public.mock_tests. Question IDs
  * stay with their section in the JSONB `sections` column, for example

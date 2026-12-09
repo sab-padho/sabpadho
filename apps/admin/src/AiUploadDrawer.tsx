@@ -11,11 +11,14 @@ import {
 import {
   convertFileWithOpenAI,
   MAX_UPLOAD_BYTES,
+  MAX_PDF_UPLOAD_BYTES,
   type ExtractedNotes,
   type ExtractedQuestion,
   type ImportProgress,
 } from './aiImport'
-import { type Difficulty, type ExamTarget } from './data'
+import { type ExamTarget } from './data'
+import { QuestionImportReview } from './QuestionImportReview'
+import { QUESTION_COLUMNS, OPTIONAL_QUESTION_COLUMNS, QUESTION_EXCEL_PROMPT, readQuestionWorkbook, questionValidationError } from './questionImport'
 import { useAdmin } from './store'
 import { Badge, Drawer, useToast } from './ui'
 
@@ -24,17 +27,23 @@ export function AiUploadDrawer({
   defaultSubjectId,
   defaultChapterId,
   defaultExamId,
+  importType = 'ai',
+  showPrompt = false,
   onClose,
 }: {
   defaultMode?: 'questions' | 'notes' | 'both'
   defaultSubjectId?: string
   defaultChapterId?: string
   defaultExamId?: string
+  importType?: 'ai' | 'excel'
+  showPrompt?: boolean
   onClose: () => void
 }) {
   const { data, token, importQuestions, importChapterNote, recordAiUploadUsage, source } = useAdmin()
   const notify = useToast()
 
+  const isExcel = importType === 'excel'
+  const [promptOpen, setPromptOpen] = useState(showPrompt)
   const examIds = data.exams.map((e) => e.id)
   const initialSubject =
     data.subjects.find((s) => s.id === defaultSubjectId) ?? data.subjects[0]
@@ -45,7 +54,7 @@ export function AiUploadDrawer({
   )
   const [mode, setMode] = useState<'questions' | 'notes' | 'both'>(defaultMode)
   const [selectedExams, setSelectedExams] = useState<ExamTarget[]>(
-    defaultExamId ? [defaultExamId] : examIds.slice(0, 2),
+    defaultExamId ? [defaultExamId] : [],
   )
   const [markNoteFree, setMarkNoteFree] = useState(true)
   const [serverKeyConfigured, setServerKeyConfigured] = useState<boolean | null>(null)
@@ -68,6 +77,7 @@ export function AiUploadDrawer({
     activeSubject?.chapters.find((c) => c.id === chapterId) ?? activeSubject?.chapters[0]
 
   useEffect(() => {
+    if (isExcel) return
     let cancelled = false
     void fetch('/api/admin/ai-import/config', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
       .then(async (response) => {
@@ -80,36 +90,42 @@ export function AiUploadDrawer({
       })
       .catch(() => { if (!cancelled) setServerKeyConfigured(false) })
     return () => { cancelled = true }
-  }, [token])
+  }, [token, isExcel])
+
+  function clearPreview() {
+    setQuestions([])
+    setNotes(null)
+    setDocumentInfo(null)
+    setTokenUsage(null)
+    setError(null)
+  }
 
   function onSubjectChange(nextSubjectId: string) {
+    clearPreview()
     setSubjectId(nextSubjectId)
     const subj = data.subjects.find((s) => s.id === nextSubjectId)
-    if (subj?.chapters[0]) {
-      setChapterId(subj.chapters[0].id)
-    }
+    setChapterId(subj?.chapters[0]?.id ?? '')
   }
 
   function toggleExam(exam: ExamTarget) {
+    clearPreview()
     setSelectedExams((prev) =>
-      prev.includes(exam)
-        ? prev.length > 1
-          ? prev.filter((item) => item !== exam)
-          : prev
-        : [...prev, exam],
+      prev.includes(exam) ? prev.filter((item) => item !== exam) : [...prev, exam],
     )
   }
 
   function handleFilePick(e: ChangeEvent<HTMLInputElement>) {
     const picked = e.target.files?.[0] ?? null
-    const acceptedType = picked && (
+    const acceptedType = picked && (isExcel ? /\.xlsx$/i.test(picked.name) : (
       picked.type === 'application/pdf' ||
       picked.type === 'image/png' ||
       picked.type === 'image/jpeg' ||
       picked.type === 'image/webp' ||
       /\.(pdf|png|jpe?g|webp)$/i.test(picked.name)
-    )
-    const sizeError = picked && picked.size > MAX_UPLOAD_BYTES
+    ))
+    const isPdf = !isExcel && picked && (picked.type === 'application/pdf' || /\.pdf$/i.test(picked.name))
+    const uploadLimit = isPdf ? MAX_PDF_UPLOAD_BYTES : MAX_UPLOAD_BYTES
+    const sizeError = picked && picked.size > uploadLimit
     setFile(sizeError || !acceptedType ? null : picked)
     setDocumentInfo(null)
     setPageProgress({ stage: 'reading', currentPage: 0, totalPages: 0 })
@@ -120,30 +136,40 @@ export function AiUploadDrawer({
     setNotesReviewMode('edit')
     setError(
       sizeError
-        ? 'File is larger than the 50 MB upload limit. Choose a smaller PDF or image.'
+        ? `File is larger than the ${uploadLimit / (1024 * 1024)} MB upload limit. Choose a smaller file.`
         : picked && !acceptedType
-          ? 'Unsupported file format. Upload a PDF, PNG, JPG, or WEBP image.'
+          ? isExcel ? 'Upload an Excel .xlsx file.' : 'Unsupported file format. Upload a PDF, PNG, JPG, or WEBP image.'
           : null,
     )
   }
 
   async function runExtraction() {
     if (!file) {
-      setError('Select a PDF or image file first.')
+      setError(isExcel ? 'Select an Excel workbook first.' : 'Select a PDF or image file first.')
       return
     }
     if (!activeSubject || !activeChapter) {
       setError('Select a target subject and chapter.')
       return
     }
-    if (!serverKeyConfigured) {
+    if (!selectedExams.length || selectedExams.some((exam) => !examIds.includes(exam))) {
+      setError('Select at least one exam related to this document.')
+      return
+    }
+    if (!isExcel && !serverKeyConfigured) {
       setError('Server OpenAI key is not configured. Set OPENAI_API_KEY in your Vercel project environment variables and redeploy.')
       return
     }
-    setError(null)
+    clearPreview()
     setExtracting(true)
     setPageProgress({ stage: 'reading', currentPage: 0, totalPages: 0 })
     try {
+      if (isExcel) {
+        const imported = await readQuestionWorkbook(file)
+        setQuestions(imported)
+        notify(`Preview ready: ${imported.length} questions. Review before publishing.`)
+        return
+      }
       const result = await convertFileWithOpenAI({
         file,
         mode,
@@ -186,18 +212,19 @@ export function AiUploadDrawer({
     }
   }
 
-  function updateQuestion(index: number, patch: Partial<ExtractedQuestion>) {
-    setQuestions((prev) => prev.map((q, idx) => (idx === index ? { ...q, ...patch } : q)))
-  }
-
-  function removeQuestion(index: number) {
-    setQuestions((prev) => prev.filter((_, idx) => idx !== index))
-  }
-
   async function saveAllToCatalog() {
     if (!activeSubject || !activeChapter) return
     if (!questions.length && !notes) return
 
+    if (!selectedExams.length || selectedExams.some((exam) => !examIds.includes(exam))) {
+      setError('Select at least one exam related to this document.')
+      return
+    }
+    const invalidIndex = questions.findIndex((q) => questionValidationError(q))
+    if (invalidIndex !== -1) {
+      setError(`Question ${invalidIndex + 1}: ${questionValidationError(questions[invalidIndex])}`)
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -222,6 +249,7 @@ export function AiUploadDrawer({
             sourceFilename: file?.name,
           })),
         )
+        setQuestions([])
       }
 
       if (notes) {
@@ -257,20 +285,33 @@ export function AiUploadDrawer({
 
   return (
     <Drawer
-      title="AI PDF & Image Curriculum Importer"
-      subtitle="Convert question papers, textbook scans, or coaching sheets into bilingual MCQs & structured chapter notes."
-      onClose={onClose}
+      title={isExcel ? 'Excel Question Importer' : 'AI PDF & Image Curriculum Importer'}
+      subtitle={isExcel ? 'Upload up to 500 question rows, review, then insert into the question bank.' : 'Extract questions or notes from your document, review, then publish.'}
+      onClose={() => { if (!extracting && !saving) onClose() }}
     >
-      <div className="space-y-5">
+      <fieldset disabled={extracting || saving} className="space-y-5">
         <div className="flex flex-wrap gap-2">
-          <Badge tone="brand">OpenAI GPT-4o mini · bilingual structured notes</Badge>
+          <Badge tone="brand">{isExcel ? 'Excel .xlsx · maximum 500 questions' : `${serverModel} · PDF up to 10 MB / image up to 20 MB`}</Badge>
           <Badge tone="positive">
-            {source === 'supabase' ? 'Supabase' : 'Local server'}
+            {source === 'supabase' ? 'Supabase' : source === 'api' ? 'Local server' : 'Not connected'}
           </Badge>
         </div>
 
+        {isExcel ? <section className="space-y-3 rounded-xl border border-line p-4">
+          <h3 className="text-[14px] font-semibold">Required Excel format</h3>
+          <p className="text-[12px] text-muted">One non-empty worksheet; row 1 is the header. Required: <code>{QUESTION_COLUMNS.join(', ')}</code>. Correct answer: A, B, C or D. Exactly four options per question.</p>
+          <p className="text-[12px] text-muted">Optional: <code>{OPTIONAL_QUESTION_COLUMNS.join(', ')}</code>. Explanation may be blank; difficulty defaults to Medium. Hindi question and options must be supplied together.</p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPromptOpen(!promptOpen)}>{promptOpen ? 'Hide AI Prompt' : 'Show AI Prompt'}</button>
+          {promptOpen ? <div className="space-y-2">
+            <p className="text-[12px] text-muted">Attach your PDF/images in any AI tool and use this prompt. Review its output before upload.</p>
+            <textarea aria-label="AI prompt for question Excel" readOnly rows={12} className="field text-[12px]" value={QUESTION_EXCEL_PROMPT} />
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => { void navigator.clipboard.writeText(QUESTION_EXCEL_PROMPT).then(() => notify('AI prompt copied')).catch(() => setError('Could not copy automatically. Select and copy the prompt text above.')) }}>Copy AI Prompt</button>
+          </div> : null}
+        </section> : null}
+
         <section className="space-y-3 rounded-xl border border-line bg-surface-2/40 p-4">
           <h3 className="text-[14.5px] font-semibold text-ink">1. Target Chapter &amp; Exams</h3>
+          {!data.subjects.length || !activeSubject?.chapters.length || !examIds.length ? <p role="alert" className="text-[12px] text-negative">Create at least one exam, subject and chapter before importing.</p> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-[12.5px] font-semibold">Subject</label>
@@ -290,7 +331,7 @@ export function AiUploadDrawer({
               <label className="mb-1 block text-[12.5px] font-semibold">Chapter</label>
               <select
                 value={activeChapter?.id ?? ''}
-                onChange={(e) => setChapterId(e.target.value)}
+                onChange={(e) => { clearPreview(); setChapterId(e.target.value) }}
                 className="field"
               >
                 {(activeSubject?.chapters ?? []).map((c) => (
@@ -302,7 +343,7 @@ export function AiUploadDrawer({
             </div>
           </div>
 
-          <div>
+          {!isExcel && <div>
             <label className="mb-1 block text-[12.5px] font-semibold">Extraction Mode</label>
             <div className="flex flex-wrap gap-1.5">
               {(
@@ -315,17 +356,18 @@ export function AiUploadDrawer({
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setMode(opt.id)}
+                  onClick={() => { clearPreview(); setMode(opt.id) }}
                   className={`btn btn-sm ${mode === opt.id ? 'btn-primary' : 'btn-secondary'}`}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
           <div>
-            <label className="mb-1 block text-[12.5px] font-semibold">Tag Target Exams</label>
+            <label className="mb-1 block text-[12.5px] font-semibold">Which exam(s) is this document for? (required)</label>
+            <p className="mb-2 text-[12px] text-muted">Select at least one related exam. All imported questions will use these exams and the selected subject/chapter.</p>
             <div className="flex flex-wrap gap-1.5">
               {examIds.map((exam) => {
                 const active = selectedExams.includes(exam)
@@ -333,11 +375,12 @@ export function AiUploadDrawer({
                   <button
                     key={exam}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => toggleExam(exam)}
                     className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
                   >
                     {active ? <Check size={13} /> : null}
-                    {exam}
+                    {data.exams.find((item) => item.id === exam)?.label || exam}
                   </button>
                 )
               })}
@@ -358,12 +401,13 @@ export function AiUploadDrawer({
 
         <section className="space-y-3 rounded-xl border border-line bg-surface-2/40 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[14.5px] font-semibold text-ink">2. Upload PDF or Image</h3>
-            <Badge tone={serverKeyConfigured ? 'positive' : serverKeyConfigured === false ? 'warning' : 'neutral'}>
+            <h3 className="text-[14.5px] font-semibold text-ink">2. Upload {isExcel ? 'Excel workbook' : 'PDF or Image'}</h3>
+            {!isExcel && <Badge tone={serverKeyConfigured ? 'positive' : serverKeyConfigured === false ? 'warning' : 'neutral'}>
               {serverKeyConfigured === null ? 'Checking server key…' : serverKeyConfigured ? `${serverModel} server key ready` : 'Set OPENAI_API_KEY in Vercel'}
-            </Badge>
+            </Badge>}
           </div>
-          <p className="text-[11.5px] text-muted">Your secret stays on the server and is never sent to this browser. Configure <code>OPENAI_API_KEY</code> in Vercel → Project Settings → Environment Variables, then redeploy.</p>
+          {!isExcel ? <p className="text-[12px] text-muted">Analysis per request: up to 50 PDF pages / 45,000 text characters, 2 scanned page images and 50 MCQs. Split larger documents; check the preview for partial-coverage warnings.</p> : null}
+          {!isExcel && <p className="text-[11.5px] text-muted">Your secret stays on the server and is never sent to this browser. Configure <code>OPENAI_API_KEY</code> in Vercel → Project Settings → Environment Variables, then redeploy.</p>}
 
           <label
             htmlFor="ai-file-upload"
@@ -385,23 +429,23 @@ export function AiUploadDrawer({
               <>
                 <Upload size={22} className="text-muted" />
                 <strong className="text-[13.5px] text-ink">
-                  Choose a PDF or Image (PNG, JPG, WEBP)
+                  {isExcel ? 'Choose an Excel .xlsx workbook' : 'Choose a PDF or Image (PNG, JPG, WEBP)'}
                 </strong>
                 <span className="text-[12px] text-muted">
-                  PDF or PNG, JPG, WEBP · Maximum file size 50 MB · Images are optimized before processing
+                  {isExcel ? 'Maximum 500 question rows excluding headers · .xlsx only · up to 20 MB' : 'PDF up to 10 MB · PNG, JPG, WEBP up to 20 MB · Images are optimized before processing'}
                 </span>
               </>
             )}
             <input
               id="ai-file-upload"
               type="file"
-              accept=".pdf,image/png,image/jpeg,image/webp"
+              accept={isExcel ? '.xlsx' : '.pdf,image/png,image/jpeg,image/webp'}
               onChange={handleFilePick}
               className="hidden"
             />
           </label>
 
-          {extracting ? (
+          {extracting && !isExcel ? (
             <div className="space-y-1.5 rounded-lg border border-line bg-surface p-3" aria-live="polite">
               <div className="flex items-center justify-between gap-3 text-[12px]">
                 <span className="font-medium text-ink">{pageProgress.stage === 'reading' ? pageProgress.totalPages ? `Reading PDF page ${pageProgress.currentPage} of ${pageProgress.totalPages}` : 'Opening PDF…' : `All pages read · waiting for ${serverModel}`}</span>
@@ -415,24 +459,24 @@ export function AiUploadDrawer({
           ) : null}
 
           {error ? (
-            <div className="rounded-xl border border-negative/30 bg-negative-soft px-3.5 py-2.5 text-[13px] text-negative">
+            <div role="alert" className="rounded-xl border border-negative/30 bg-negative-soft whitespace-pre-line px-3.5 py-2.5 text-[13px] text-negative">
               {error}
             </div>
           ) : null}
 
           <button
             type="button"
-            disabled={!file || extracting || !serverKeyConfigured}
+            disabled={!file || extracting || saving || (!isExcel && !serverKeyConfigured) || !selectedExams.length || !activeChapter}
             onClick={() => void runExtraction()}
             className="btn btn-primary w-full"
           >
             {extracting ? (
               <>
-                <Loader2 size={15} className="animate-spin" /> Converting with OpenAI…
+                <Loader2 size={15} className="animate-spin" /> {isExcel ? 'Reading workbook…' : 'Converting with OpenAI…'}
               </>
             ) : (
               <>
-                <Sparkles size={15} /> Convert with OpenAI
+                <Sparkles size={15} /> {isExcel ? 'Validate & Preview Excel' : 'Extract & Preview with AI'}
               </>
             )}
           </button>
@@ -443,6 +487,7 @@ export function AiUploadDrawer({
             <h3 className="text-[14.5px] font-semibold text-ink">
               3. Review &amp; Publish ({questions.length} MCQs{notes ? ' + 1 Note' : ''})
             </h3>
+            <p className="text-[12px] text-muted">Target: {selectedExams.join(', ')} · {activeSubject?.name} · {activeChapter?.title}</p>
             {documentInfo ? <p className={`text-[12px] ${documentInfo.truncated ? 'text-warning' : 'text-muted'}`}>
               PDF pages processed: {documentInfo.pagesProcessed} of {documentInfo.pageCount}.{documentInfo.truncated ? ' The upload exceeded the current analysis limit; review coverage and split the source into smaller files before publishing.' : ''}
             </p> : null}
@@ -525,46 +570,12 @@ export function AiUploadDrawer({
               </div>
             ) : null}
 
-            {questions.map((q, idx) => (
-              <div
-                key={idx}
-                className="space-y-2 rounded-xl border border-line bg-surface-2/40 p-3"
-              >
-                <div className="flex items-center justify-between">
-                  <strong className="text-[13px]">Question #{idx + 1}</strong>
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={q.difficulty}
-                      onChange={(e) =>
-                        updateQuestion(idx, { difficulty: e.target.value as Difficulty })
-                      }
-                      className="rounded-md border border-line bg-surface px-2 py-1 text-[12px]"
-                    >
-                      <option value="Easy">Easy</option>
-                      <option value="Medium">Medium</option>
-                      <option value="Hard">Hard</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => removeQuestion(idx)}
-                      className="text-negative"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-                <textarea
-                  rows={2}
-                  value={q.promptEn}
-                  onChange={(e) => updateQuestion(idx, { promptEn: e.target.value })}
-                  className="field text-[13px]"
-                />
-              </div>
-            ))}
+            <QuestionImportReview questions={questions} onChange={setQuestions} disabled={saving || extracting} />
 
+            {error ? <p role="alert" className="whitespace-pre-line text-[13px] text-negative">{error}</p> : null}
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || extracting || !selectedExams.length || questions.some((q) => Boolean(questionValidationError(q)))}
               onClick={() => void saveAllToCatalog()}
               className="btn btn-primary w-full"
             >
@@ -572,7 +583,7 @@ export function AiUploadDrawer({
             </button>
           </section>
         )}
-      </div>
+      </fieldset>
     </Drawer>
   )
 }

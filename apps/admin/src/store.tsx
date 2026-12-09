@@ -1402,13 +1402,13 @@ export function AdminProvider({
       if (!items.length) return 0
       const now = new Date().toISOString()
       const created: Question[] = items.map((input, idx) => ({
-        id: `Q-AI-${Date.now()}-${idx + 1}`,
+        id: `Q-IMPORT-${crypto.randomUUID()}-${idx + 1}`,
         subject: input.subjectName,
         subjectId: input.subjectId,
         chapter: input.chapterTitle,
         chapterId: input.chapterId,
         prompt: input.promptEn,
-        promptHi: input.promptHi || input.promptEn,
+        promptHi: input.promptHi,
         optionsEn: input.optionsEn,
         optionsHi: input.optionsHi,
         correct: input.correct,
@@ -1423,20 +1423,31 @@ export function AdminProvider({
         sourceFilename: input.sourceFilename,
         updated: now,
       }))
-      let nextQuestions: Question[] = []
-      setData((prev) => {
-        nextQuestions = [...created, ...prev.questions]
-        return { ...prev, questions: nextQuestions }
-      })
-      await pushSectionToBackend(
-        'questions',
-        nextQuestions,
-        `Imported ${created.length} bilingual questions`,
-        items[0].chapterTitle,
-      )
+      // Only send this batch. The server validates it and inserts public.questions
+      // before acknowledging success; existing catalog rows are never replaced.
+      setSyncing(true)
+      try {
+        const response = await fetch('/api/admin/questions/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ questions: created }),
+        })
+        const result = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(String(result.error || `Question import failed (${response.status}).`))
+        setLastSyncedAt(result.updatedAt || now)
+        setSource(isSupabaseConfigured ? 'supabase' : 'api')
+      } finally {
+        setSyncing(false)
+      }
+      setData((prev) => ({
+        ...prev,
+        questions: [...created, ...prev.questions],
+        questionsTotal: prev.questionsTotal + created.length,
+        publishedQuestions: prev.publishedQuestions + created.filter((q) => q.status === 'Published').length,
+      }))
       return created.length
     },
-    [pushSectionToBackend],
+    [token],
   )
 
   const setQuestionStatus = useCallback(

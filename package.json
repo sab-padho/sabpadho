@@ -23,7 +23,8 @@
     "preview:all": "npm run preview",
     "web:preview": "vite preview apps/web --config apps/web/vite.config.ts --host 0.0.0.0",
     "admin:preview": "vite preview apps/admin --config apps/admin/vite.config.ts --host 0.0.0.0",
-    "typecheck": "tsc -p apps/web/tsconfig.json --noEmit && tsc -p apps/admin/tsconfig.json --noEmit"
+    "typecheck": "tsc -p apps/web/tsconfig.json --noEmit && tsc -p apps/admin/tsconfig.json --noEmit",
+    "test:question-import": "node --experimental-strip-types --test apps/admin/tests/questionImport.test.mjs packages/shared/server/questionImport.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
@@ -35,6 +36,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.6",
+    "read-excel-file": "^9.3.25",
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
@@ -43,6 +45,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "fflate": "^0.8.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"

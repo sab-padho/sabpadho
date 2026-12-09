@@ -4,7 +4,8 @@ import type { ChapterNoteShortcut, Difficulty, ExamTarget, NoteSection } from '.
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
-export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+export const MAX_PDF_UPLOAD_BYTES = 10 * 1024 * 1024
 const MAX_IMAGE_DATA_URL_BYTES = 650 * 1024
 const MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024
 
@@ -149,11 +150,13 @@ async function preparePdf(file: File, onProgress?: (progress: ImportProgress) =>
 }
 
 export async function prepareUploadFile(file: File, onProgress?: (progress: ImportProgress) => void): Promise<PreparedDocument> {
-  if (file.size > MAX_UPLOAD_BYTES) {
-    throw new Error('File is larger than the 50 MB upload limit. Choose a smaller PDF or image.')
-  }
   const lower = file.name.toLowerCase()
-  if (file.type === 'application/pdf' || lower.endsWith('.pdf')) {
+  const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf')
+  const limit = isPdf ? MAX_PDF_UPLOAD_BYTES : MAX_UPLOAD_BYTES
+  if (file.size > limit) {
+    throw new Error(`File is larger than the ${limit / (1024 * 1024)} MB upload limit. Choose a smaller ${isPdf ? 'PDF' : 'image'}.`)
+  }
+  if (isPdf) {
     return preparePdf(file, onProgress)
   }
   if (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(lower)) {
@@ -173,10 +176,10 @@ export async function prepareUploadFile(file: File, onProgress?: (progress: Impo
   throw new Error('Unsupported file format. Upload a PDF, PNG, JPG, or WEBP file.')
 }
 
-function normalizeOptions(raw: unknown, fallbackPrefix = 'Option'): [string, string, string, string] {
-  const arr = Array.isArray(raw) ? raw.map((x) => String(x ?? '').trim()).filter(Boolean) : []
+function normalizeOptions(raw: unknown): [string, string, string, string] {
+  const arr = Array.isArray(raw) ? raw.map((x) => String(x ?? '').trim()) : []
   while (arr.length < 4) {
-    arr.push(`${fallbackPrefix} ${arr.length + 1}`)
+    arr.push('')
   }
   return [arr[0], arr[1], arr[2], arr[3]]
 }
@@ -216,7 +219,7 @@ export async function convertFileWithOpenAI(options: {
   })
   const responsePayload = await response.json().catch(() => ({})) as {
     error?: string
-    result?: { questions?: Array<Record<string, unknown>>; notes?: Record<string, unknown> }
+    result?: { questions?: Array<Record<string, unknown>>; notes?: Record<string, unknown>; questionsTruncated?: boolean }
     model?: string
     usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number }
   }
@@ -225,17 +228,17 @@ export async function convertFileWithOpenAI(options: {
   }
   const parsed = responsePayload.result ?? {}
 
-  const questions: ExtractedQuestion[] = Array.isArray(parsed.questions)
+  const questions: ExtractedQuestion[] = options.mode !== 'notes' && Array.isArray(parsed.questions)
     ? parsed.questions
         .map((q) => {
           const promptEn = String(q.promptEn ?? q.prompt ?? '').trim()
           if (!promptEn) return null
-          const promptHi = String(q.promptHi ?? promptEn).trim()
-          const optionsEn = normalizeOptions(q.optionsEn, 'Option')
-          const optionsHi = normalizeOptions(q.optionsHi ?? q.optionsEn, 'विकल्प')
-          const rawCorrect = Number(q.correct ?? 0)
+          const promptHi = String(q.promptHi ?? '').trim()
+          const optionsEn = normalizeOptions(q.optionsEn)
+          const optionsHi = normalizeOptions(q.optionsHi)
+          const rawCorrect = q.correct == null ? -1 : Number(q.correct)
           const correct = (
-            rawCorrect >= 0 && rawCorrect <= 3 ? Math.round(rawCorrect) : 0
+            Number.isInteger(rawCorrect) && rawCorrect >= 0 && rawCorrect <= 3 ? rawCorrect : -1
           ) as 0 | 1 | 2 | 3
           const rawDiff = String(q.difficulty ?? 'Medium')
           const difficulty: Difficulty =
@@ -248,10 +251,9 @@ export async function convertFileWithOpenAI(options: {
             optionsEn,
             optionsHi,
             correct,
-            explanationEn: String(q.explanationEn ?? '').trim() || 'Solution derived from chapter rule.',
+            explanationEn: String(q.explanationEn ?? '').trim(),
             explanationHi:
-              String(q.explanationHi ?? q.explanationEn ?? '').trim() ||
-              'अध्याय नियम पर आधारित हल।',
+              String(q.explanationHi ?? '').trim(),
             difficulty,
           }
         })
@@ -336,7 +338,7 @@ export async function convertFileWithOpenAI(options: {
     documentInfo: {
       pageCount: prepared.pageCount,
       pagesProcessed: prepared.pagesProcessed,
-      truncated: prepared.truncated,
+      truncated: prepared.truncated || parsed.questionsTruncated === true || questions.length >= 50,
     },
   }
 }

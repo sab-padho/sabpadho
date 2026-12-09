@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { zipSync, strToU8 } from 'fflate'
+import { parseQuestionRows, QUESTION_COLUMNS, OPTIONAL_QUESTION_COLUMNS, QUESTION_EXCEL_PROMPT, readQuestionWorkbook, questionValidationError } from '../src/questionImport.ts'
+
+const headers = [...QUESTION_COLUMNS]
+const row = ['What is 2 + 2?', '3', '4', '5', '6', 'B']
+const parse = (values = row) => parseQuestionRows([headers, values])
+
+// Real, minimal OOXML workbook, generated in memory to keep fixtures out of Git.
+function workbookFile(rows, sheetCount = 1) {
+  const escape = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  const sheet = `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.map((values, index) => `<row r="${index + 1}">${values.map((value, col) => `<c r="${String.fromCharCode(65 + col)}${index + 1}" t="inlineStr"><is><t>${escape(value)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`
+  const files = {
+    '[Content_Types].xml': '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>',
+    'xl/workbook.xml': `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${Array.from({ length: sheetCount }, (_, i) => `<sheet name="Questions${i + 1}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${Array.from({ length: sheetCount }, (_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`,
+  }
+  for (let i = 1; i <= sheetCount; i++) files[`xl/worksheets/sheet${i}.xml`] = sheet
+  return new File([zipSync(Object.fromEntries(Object.entries(files).map(([name, xml]) => [name, strToU8(xml)])))], 'questions.xlsx')
+}
+
+test('maps required columns, letter answer and optional defaults to database-compatible values', () => {
+  const [q] = parse()
+  assert.equal(q.correct, 1)
+  assert.deepEqual(q.optionsEn, ['3', '4', '5', '6'])
+  assert.equal(q.explanationEn, '')
+  assert.equal(q.difficulty, 'Medium')
+  assert.equal(q.promptHi, '')
+  assert.equal(questionValidationError(q), null)
+})
+
+test('all answer letters map to zero-based indices and tolerate case/whitespace', () => {
+  for (const [index, answer] of [' a ', 'b', 'C', 'D'].entries()) assert.equal(parse([...row.slice(0, 5), answer])[0].correct, index)
+})
+
+test('accepts 500 rows excluding the header and ignores truly empty rows', () => {
+  assert.equal(parseQuestionRows([headers, ...Array.from({ length: 500 }, () => row), ['', '']]).length, 500)
+  assert.throws(() => parseQuestionRows([headers, ...Array.from({ length: 501 }, () => row)]), /at most 500/)
+})
+
+test('rejects missing and duplicate headers and header-only worksheets', () => {
+  assert.throws(() => parseQuestionRows([headers.slice(1), row]), /Missing required columns: question/)
+  assert.throws(() => parseQuestionRows([[...headers, 'question'], row]), /Duplicate/)
+  assert.throws(() => parseQuestionRows([headers]), /no questions/)
+})
+
+test('rejects incomplete questions/options and ambiguous answers without partial acceptance', () => {
+  for (const column of [0, 1, 2, 3, 4, 5]) {
+    const bad = [...row]; bad[column] = ''
+    assert.throws(() => parseQuestionRows([headers, row, bad]), /Row 3:/)
+  }
+  for (const answer of ['0', '1', '4', 'E', 'Option B', '4.0']) assert.throws(() => parse([...row.slice(0, 5), answer]), /correct answer/)
+})
+
+test('allows optional explanation, Unicode and complete Hindi translations', () => {
+  const optionalHeaders = [...headers, ...OPTIONAL_QUESTION_COLUMNS]
+  const [q] = parseQuestionRows([optionalHeaders, [...row, 'Because 2+2=4', 'Easy', 'दो और दो?', 'तीन', 'चार', 'पाँच', 'छह', 'योग चार है।']])
+  assert.equal(q.explanationEn, 'Because 2+2=4')
+  assert.equal(q.optionsHi[1], 'चार')
+  assert.equal(q.difficulty, 'Easy')
+  assert.throws(() => parseQuestionRows([optionalHeaders, [...row, '', '', 'दो और दो?']]), /Hindi/)
+  assert.throws(() => parseQuestionRows([[...headers, 'difficulty'], [...row, 'Impossible']]), /Difficulty/)
+})
+
+test('revalidates edited previews and never accepts a missing or fractional answer', () => {
+  const [q] = parse()
+  assert.match(questionValidationError({ ...q, correct: -1 }), /correct answer/)
+  assert.match(questionValidationError({ ...q, correct: 1.5 }), /correct answer/)
+  assert.match(questionValidationError({ ...q, optionsEn: ['', '4', '5', '6'] }), /four options/)
+})
+
+test('AI prompt uses the exact accepted columns and limits', () => {
+  for (const column of [...headers, ...OPTIONAL_QUESTION_COLUMNS]) assert.ok(QUESTION_EXCEL_PROMPT.includes(column))
+  assert.match(QUESTION_EXCEL_PROMPT, /500/)
+  assert.match(QUESTION_EXCEL_PROMPT, /A, B, C, or D/)
+})
+
+test('reads a real .xlsx workbook into the editable preview model', async () => {
+  const [q] = await readQuestionWorkbook(workbookFile([headers, row]))
+  assert.equal(q.promptEn, row[0])
+  assert.equal(q.correct, 1)
+})
+
+test('real Excel workbook enforces 500-row boundary and rejects multiple populated sheets', async () => {
+  assert.equal((await readQuestionWorkbook(workbookFile([headers, ...Array.from({ length: 500 }, () => row)]))).length, 500)
+  await assert.rejects(readQuestionWorkbook(workbookFile([headers, ...Array.from({ length: 501 }, () => row)])), /at most 500/)
+  await assert.rejects(readQuestionWorkbook(workbookFile([headers, row], 2)), /one non-empty worksheet/)
+})
+
+test('rejects wrong extensions, corrupt Excel files and oversized workbooks', async () => {
+  await assert.rejects(readQuestionWorkbook(new File(['data'], 'questions.csv')), /xlsx/)
+  await assert.rejects(readQuestionWorkbook(new File(['broken zip'], 'questions.xlsx')), /valid, unencrypted/)
+  await assert.rejects(readQuestionWorkbook(new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'questions.xlsx')), /20 MB/)
+})

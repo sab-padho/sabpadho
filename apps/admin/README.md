@@ -52,3 +52,41 @@ against the same store (both revoke active sessions).
 
 Hosting the console beside a long-running Node process works too: serve `apps/admin/dist` and
 mount the two middlewares from `packages/shared/server` at `/api`, or run `npm run admin:dev`.
+
+## Question-bank imports
+
+In **Question Bank**, use **AI PDF / Image Import**, **Upload Excel**, or **Show AI Prompt**.
+Both imports require selecting at least one related exam and a target subject/chapter.
+Nothing is inserted during extraction or Excel validation. The paginated preview lets staff
+edit question text, all four options, correct answer, difficulty and optional explanations,
+review Hindi content, or remove questions before **Save & Publish**.
+
+- **AI:** PDF up to **10 MiB**; PNG, JPG or WEBP up to **20 MiB** per file. Uses the same server-side
+  `OPENAI_API_KEY` / optional `OPENAI_MODEL` configuration as notes; credentials never reach
+  the browser. Existing processing budgets still apply: up to 50 PDF pages, 45,000 text
+  characters, two scanned page images, and 50 extracted MCQs per request. Partial coverage
+  is flagged in the preview; split larger documents. Model-output truncation fails rather
+  than publishing an incomplete JSON response. Missing answers require manual correction.
+- **Excel:** `.xlsx`, at most **500 non-empty question rows excluding the header**
+  (20 MiB safety cap), exactly one non-empty worksheet. Blank rows do not count.
+  Required headers: `question`, `option_a`, `option_b`, `option_c`, `option_d`,
+  `correct_answer`. Answer values are **A–D**, converted to the schema's zero-based
+  `correct_index`. All four options are required. `explanation` is optional;
+  `difficulty` is optional and defaults to `Medium` (also accepts `Easy` / `Hard`).
+  Optional Hindi columns: `question_hi`, `option_a_hi`, `option_b_hi`, `option_c_hi`,
+  `option_d_hi`, `explanation_hi`; provide the question and all four Hindi options together.
+  Use plain cell values, not formulas, images, merged cells or date/boolean cells.
+  Invalid rows reject the entire workbook with row-specific errors; there is no silent
+  500-row truncation. Exam/subject/chapter are form fields, not Excel columns.
+- **Show AI Prompt:** displays a copyable prompt with the exact headers and validation
+  rules, for creating a compatible Excel workbook from PDFs/images with another AI tool.
+
+Confirmed batches go to authenticated `POST /api/admin/questions/import`, require
+`questions.manage`, and are independently validated on the server (including the 500-item
+cap). With server Supabase credentials, a single transactional insert writes the existing
+`public.questions` schema, including foreign keys and source filename, then updates the
+admin catalog and audit log. No new database migration is needed. Subject and chapter IDs
+must already exist in the database. Local development without Supabase retains the local
+catalog store; serverless deployments reject imports when database credentials are absent.
+
+Run `npm run test:question-import` for schema, row-limit, real-XLSX and database-write tests.

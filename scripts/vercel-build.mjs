@@ -38,6 +38,7 @@ const API_MODULES = [
   'platformApiPlugin.mjs',
   'authDirectoryPlugin.mjs',
   'stateStore.mjs',
+  'questionImport.mjs',
 ]
 
 console.log(`[vercel] building apps/${target}`)

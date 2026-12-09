@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Download, Edit3, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Download, Edit3, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
 import { AiUploadDrawer } from '../AiUploadDrawer'
 import type { Question } from '../data'
 import { useAdmin } from '../store'
@@ -24,7 +24,7 @@ export function Questions() {
   const [subjectFilter, setSubjectFilter] = useState('All Subjects')
   const [statusFilter, setStatusFilter] = useState('All Status')
   const [editing, setEditing] = useState<Question | 'new' | null>(null)
-  const [aiOpen, setAiOpen] = useState(false)
+  const [importDialog, setImportDialog] = useState<'ai' | 'excel' | 'prompt' | null>(null)
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase()
@@ -76,10 +76,16 @@ export function Questions() {
           <>
             <button
               type="button"
-              onClick={() => setAiOpen(true)}
+              onClick={() => setImportDialog('ai')}
               className="btn btn-secondary btn-sm"
             >
               <Sparkles size={14} className="text-brand" /> AI PDF / Image Import
+            </button>
+            <button type="button" onClick={() => setImportDialog('excel')} className="btn btn-secondary btn-sm">
+              <Upload size={14} /> Upload Excel
+            </button>
+            <button type="button" onClick={() => setImportDialog('prompt')} className="btn btn-secondary btn-sm">
+              <Sparkles size={14} /> Show AI Prompt
             </button>
             <button type="button" onClick={exportCsv} className="btn btn-secondary btn-sm">
               <Download size={14} /> Export CSV
@@ -165,7 +171,7 @@ export function Questions() {
                       </p>
                       <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-muted">
                         {data.questionsTotal === 0
-                          ? 'Questions appear here only when they exist in your database. Add one manually or import a PDF/image with AI.'
+                          ? 'Questions appear here only when they exist in your database. Add one manually or import a PDF/image with AI, or upload an Excel workbook.'
                           : 'Clear the search or reset the exam, subject and status filters to see the rest of the bank.'}
                       </p>
                       {data.questionsTotal === 0 ? (
@@ -273,8 +279,8 @@ export function Questions() {
         />
       ) : null}
 
-      {aiOpen ? (
-        <AiUploadDrawer defaultMode="questions" onClose={() => setAiOpen(false)} />
+      {importDialog ? (
+        <AiUploadDrawer defaultMode="questions" importType={importDialog === 'ai' ? 'ai' : 'excel'} showPrompt={importDialog === 'prompt'} onClose={() => setImportDialog(null)} />
       ) : null}
     </div>
   )

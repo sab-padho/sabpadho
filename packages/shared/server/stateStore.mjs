@@ -310,6 +310,16 @@ export async function syncExamsToTable(exams) {
   return { synced: true, count: rows.length }
 }
 
+/** Server-authoritative taxonomy for exam-level AI classification and save validation. */
+export async function readQuestionImportCurriculum() {
+  if (!isRemoteStore) return null
+  const [subjects, chapters] = await Promise.all([
+    rest('subjects?select=id,name_en,exams,status&limit=10000'),
+    rest('chapters?select=id,subject_id,title_en,exams,status&limit=10000'),
+  ])
+  return { subjects: subjects || [], chapters: chapters || [] }
+}
+
 /** Insert only the reviewed import batch, never replace unrelated question-bank rows. */
 export async function insertImportedQuestions(rows) {
   if (!isRemoteStore) return { synced: false, count: rows.length }

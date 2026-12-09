@@ -19,6 +19,10 @@ if (typeof window !== 'undefined') {
 }
 
 export type ExtractedQuestion = {
+  subjectId?: string
+  chapterId?: string
+  subjectName?: string
+  chapterTitle?: string
   promptEn: string
   promptHi: string
   optionsEn: [string, string, string, string]

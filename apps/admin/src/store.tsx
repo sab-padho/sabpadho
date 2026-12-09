@@ -393,7 +393,7 @@ type AdminStore = {
   deleteNote: (noteId: string) => Promise<void>
   // Questions
   upsertQuestion: (question: NewQuestionInput) => Promise<void>
-  importQuestions: (items: NewQuestionInput[]) => Promise<number>
+  importQuestions: (items: NewQuestionInput[], examId?: string) => Promise<number>
   setQuestionStatus: (ids: string[], status: PublishStatus) => void
   deleteQuestions: (ids: string[]) => Promise<void>
   // Mocks
@@ -1398,7 +1398,7 @@ export function AdminProvider({
   )
 
   const importQuestions = useCallback(
-    async (items: NewQuestionInput[]) => {
+    async (items: NewQuestionInput[], examId?: string) => {
       if (!items.length) return 0
       const now = new Date().toISOString()
       const created: Question[] = items.map((input, idx) => ({
@@ -1430,7 +1430,7 @@ export function AdminProvider({
         const response = await fetch('/api/admin/questions/import', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ questions: created }),
+          body: JSON.stringify({ questions: created, examId }),
         })
         const result = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(String(result.error || `Question import failed (${response.status}).`))

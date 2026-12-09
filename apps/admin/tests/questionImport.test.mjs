@@ -152,3 +152,188 @@ test('schema-format enforces required columns and the same 500-row limit', () =>
   assert.throws(() => parseQuestionRows([['prompt_en', 'options_en'], schemaRow]), /Missing required columns: correct_index/)
   assert.throws(() => parseQuestionRows([[...QUESTION_COLUMNS, ...LEGACY_QUESTION_COLUMNS], schemaRow]), /Do not mix/)
 })
+
+test('exam-level AI prompt permits mixed curriculum with optional supplied categories', async () => {
+  const { EXAM_QUESTION_EXCEL_PROMPT } = await import('../src/questionImport.ts')
+  assert.match(EXAM_QUESTION_EXCEL_PROMPT, /multiple subjects and chapters from that ONE exam/)
+  assert.match(EXAM_QUESTION_EXCEL_PROMPT, /optional subject_id and chapter_id columns/)
+  assert.ok(!EXAM_QUESTION_EXCEL_PROMPT.includes('limited to a single subject and chapter'))
+})
+
+test('exam curriculum and review validation exclude other exams, archived entries and mismatched chapters', async () => {
+  const { curriculumForExam, questionAssignmentError } = await import('../src/questionClassification.ts')
+  const subjects = [
+    { id: 'math', status: 'Published', exams: ['SSC CGL'], chapters: [
+      { id: 'arithmetic', status: 'Published', exams: ['SSC CGL'] },
+      { id: 'archived', status: 'Archived', exams: ['SSC CGL'] },
+      { id: 'banking', status: 'Published', exams: ['Banking'] },
+    ] },
+    { id: 'english', status: 'Published', exams: ['SSC CGL'], chapters: [{ id: 'grammar', status: 'Published', exams: ['SSC CGL'] }] },
+    { id: 'other', status: 'Published', exams: ['Banking'], chapters: [{ id: 'other-c', exams: ['Banking'] }] },
+    { id: 'old', status: 'Archived', exams: ['SSC CGL'], chapters: [{ id: 'old-c', exams: ['SSC CGL'] }] },
+  ]
+  assert.deepEqual(curriculumForExam(subjects, ''), [])
+  const curriculum = curriculumForExam(subjects, 'SSC CGL')
+  assert.deepEqual(curriculum.map((s) => s.id), ['math', 'english'])
+  assert.deepEqual(curriculum[0].chapters.map((c) => c.id), ['arithmetic'])
+  assert.equal(questionAssignmentError({ subjectId: 'math', chapterId: 'arithmetic' }, curriculum), null)
+  assert.match(questionAssignmentError({}, curriculum), /Select a subject/)
+  assert.match(questionAssignmentError({ subjectId: 'math', chapterId: 'grammar' }, curriculum), /belonging/)
+})
+
+test('exam classification batches all 500 questions without modifying content or calling the import endpoint', async () => {
+  const { classifyQuestionsForExam } = await import('../src/questionClassification.ts')
+  const input = Array.from({ length: 500 }, (_, index) => ({ ...parse()[0], promptEn: `Question ${index}?` }))
+  const original = structuredClone(input)
+  const originalFetch = globalThis.fetch
+  const calls = []
+  const progress = []
+  let usageCount = 0
+  globalThis.fetch = async (url, options) => {
+    const body = JSON.parse(options.body)
+    calls.push({ url, body })
+    return Response.json({ assignments: body.questions.map((_, index) => ({ index, subjectId: 'math', chapterId: 'arithmetic' })), usage: { totalTokens: 50 }, model: 'test-model' })
+  }
+  try {
+    const result = await classifyQuestionsForExam({ questions: input, subjects: [{ id: 'math', chapters: [{ id: 'arithmetic' }] }], examId: 'SSC CGL', token: 'test-token', onProgress: (done) => progress.push(done), onUsage: async () => { usageCount++ } })
+    assert.equal(calls.length, 10)
+    assert.ok(calls.every((call) => call.url === '/api/admin/questions/classify' && call.body.questions.length === 50 && call.body.examId === 'SSC CGL'))
+    assert.equal(progress.at(-1), 500)
+    assert.equal(usageCount, 10)
+    assert.equal(result.questions.length, 500)
+    assert.equal(result.warning, '')
+    result.questions.forEach(({ subjectId, chapterId, ...content }, index) => {
+      assert.equal(subjectId, 'math')
+      assert.equal(chapterId, 'arithmetic')
+      assert.deepEqual(content, original[index])
+    })
+    assert.deepEqual(input, original)
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('classification failure retains every question for manual assignment and does not retry paid requests', async () => {
+  const { classifyQuestionsForExam } = await import('../src/questionClassification.ts')
+  const originalFetch = globalThis.fetch
+  let calls = 0
+  globalThis.fetch = async () => { calls++; return Response.json({ error: 'AI unavailable' }, { status: 503 }) }
+  try {
+    const questions = Array.from({ length: 100 }, () => parse()[0])
+    const result = await classifyQuestionsForExam({ questions, subjects: [{ id: 'math', chapters: [{ id: 'arithmetic' }] }], examId: 'SSC CGL', token: 'test' })
+    assert.equal(calls, 1)
+    assert.equal(result.questions.length, 100)
+    assert.ok(result.questions.every((q) => q.subjectId === '' && q.chapterId === ''))
+    assert.match(result.warning, /AI unavailable/)
+    assert.match(result.warning, /manually/)
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('Excel reads optional subject/chapter IDs and names in both supported formats', async () => {
+  const options = '["a","b","c","d"]'
+  const [q] = await readQuestionWorkbook(workbookFile([[...QUESTION_COLUMNS, 'subject_id', 'chapter_id'], ['Q?', options, '0', 'math', 'arithmetic']]))
+  assert.equal(q.subjectId, 'math')
+  assert.equal(q.chapterId, 'arithmetic')
+  const [legacy] = parseQuestionRows([[...headers, 'subject', 'chapter'], [...row, 'Math', 'Arithmetic']])
+  assert.equal(legacy.subjectName, 'Math')
+  assert.equal(legacy.chapterTitle, 'Arithmetic')
+  const [aliases] = parseQuestionRows([[...QUESTION_COLUMNS, 'subject_name', 'chapter_name'], ['Q?', options, '0', 'Math', 'Arithmetic']])
+  assert.equal(aliases.subjectName, 'Math')
+  assert.equal(aliases.chapterTitle, 'Arithmetic')
+})
+
+const assignmentSubjects = [
+  { id: 'math', name: 'Mathematics', chapters: [{ id: 'arithmetic', title: 'Arithmetic' }, { id: 'shared-math', title: 'Common' }] },
+  { id: 'english', name: 'English', chapters: [{ id: 'grammar', title: 'Grammar' }, { id: 'shared-english', title: 'Common' }] },
+]
+
+test('resolves known categories without AI, infers chapter parent, and leaves only missing categories pending', async () => {
+  const { resolveQuestionAssignments } = await import('../src/questionClassification.ts')
+  const questions = [
+    { ...parse()[0], subjectId: 'math', chapterId: 'arithmetic' },
+    { ...parse()[0], chapterId: 'grammar' },
+    { ...parse()[0], subjectName: ' mathematics ', chapterTitle: ' arithmetic ' },
+    { ...parse()[0], chapterTitle: 'Grammar' },
+    { ...parse()[0], subjectId: 'math' },
+    parse()[0],
+  ]
+  const original = structuredClone(questions)
+  const resolved = resolveQuestionAssignments(questions, assignmentSubjects)
+  assert.equal(resolved.warning, '')
+  assert.deepEqual(resolved.pendingIndices, [4, 5])
+  assert.equal(resolved.questions[1].subjectId, 'english')
+  assert.equal(resolved.questions[2].chapterId, 'arithmetic')
+  assert.equal(resolved.questions[3].chapterId, 'grammar')
+  assert.deepEqual(questions, original)
+})
+
+test('does not overwrite invalid, mismatched, cross-exam or ambiguous supplied categories with AI', async () => {
+  const { resolveQuestionAssignments } = await import('../src/questionClassification.ts')
+  const resolved = resolveQuestionAssignments([
+    { ...parse()[0], subjectId: 'other-exam' },
+    { ...parse()[0], chapterTitle: 'Common' },
+    { ...parse()[0], subjectId: 'math', chapterId: 'grammar' },
+    { ...parse()[0], chapterId: 'unknown-chapter' },
+  ], assignmentSubjects)
+  assert.deepEqual(resolved.pendingIndices, [])
+  assert.equal(resolved.questions[0].subjectId, 'other-exam')
+  assert.equal(resolved.questions[2].chapterId, 'grammar')
+  assert.match(resolved.warning, /ambiguous/)
+  assert.match(resolved.warning, /Review it manually/)
+})
+
+test('fully categorized Excel requires no AI calls or key and records no AI usage', async () => {
+  const { classifyQuestionsForExam } = await import('../src/questionClassification.ts')
+  const originalFetch = globalThis.fetch
+  let calls = 0
+  globalThis.fetch = async () => { calls++; throw new Error('No network should be used') }
+  try {
+    const result = await classifyQuestionsForExam({
+      questions: [{ ...parse()[0], subjectId: 'math', chapterId: 'arithmetic' }, { ...parse()[0], chapterTitle: 'Grammar' }],
+      subjects: assignmentSubjects, examId: 'SSC CGL', token: 'test', allowAI: false,
+      onUsage: async () => { throw new Error('No AI usage should be recorded') },
+    })
+    assert.equal(calls, 0)
+    assert.equal(result.warning, '')
+    assert.equal(result.questions[1].subjectId, 'english')
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('only missing rows reach AI, existing subjects are locked, and mixed output order is preserved', async () => {
+  const { classifyQuestionsForExam } = await import('../src/questionClassification.ts')
+  const originalFetch = globalThis.fetch
+  let sent
+  const progress = []
+  globalThis.fetch = async (_, options) => {
+    sent = JSON.parse(options.body).questions
+    return Response.json({ assignments: [
+      { index: 0, subjectId: 'english', chapterId: 'grammar' }, // cannot replace supplied math subject
+      { index: 1, subjectId: 'english', chapterId: 'grammar' },
+    ] })
+  }
+  try {
+    const result = await classifyQuestionsForExam({
+      questions: [
+        { ...parse()[0], promptEn: 'Already mapped', subjectId: 'math', chapterId: 'arithmetic' },
+        { ...parse()[0], promptEn: 'Missing chapter', subjectId: 'math' },
+        { ...parse()[0], promptEn: 'Recognized chapter', chapterId: 'grammar' },
+        { ...parse()[0], promptEn: 'Missing both' },
+      ], subjects: assignmentSubjects, examId: 'SSC CGL', token: 'test', onProgress: (done, total) => progress.push([done, total]),
+    })
+    assert.deepEqual(sent.map((q) => q.prompt), ['Missing chapter', 'Missing both'])
+    assert.equal(sent[0].subjectId, 'math')
+    assert.equal(result.questions[0].chapterId, 'arithmetic')
+    assert.equal(result.questions[1].subjectId, 'math')
+    assert.equal(result.questions[1].chapterId, '')
+    assert.equal(result.questions[2].subjectId, 'english')
+    assert.equal(result.questions[3].chapterId, 'grammar')
+    assert.deepEqual(progress, [[2, 2]])
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('missing AI key preserves supplied categories and permits manual completion of missing fields', async () => {
+  const { classifyQuestionsForExam } = await import('../src/questionClassification.ts')
+  const result = await classifyQuestionsForExam({
+    questions: [{ ...parse()[0], subjectId: 'math' }], subjects: assignmentSubjects, examId: 'SSC CGL', token: 'test', allowAI: false,
+  })
+  assert.equal(result.questions[0].subjectId, 'math')
+  assert.match(result.warning, /1 questions have missing assignments/)
+})

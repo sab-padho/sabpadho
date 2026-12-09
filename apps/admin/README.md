@@ -56,7 +56,19 @@ mount the two middlewares from `packages/shared/server` at `/api`, or run `npm r
 ## Question-bank imports
 
 In **Question Bank**, use **AI PDF / Image Import**, **Upload Excel**, or **Show AI Prompt**.
-Both imports require selecting at least one related exam and a target subject/chapter.
+Question imports offer two scopes:
+
+- **Entire exam · AI auto-classify** (default from Question Bank): select exactly one exam,
+  then upload without choosing a subject or chapter. Mixed-subject Excel workbooks and
+  PDF/image papers are supported. Supplied Excel categories are resolved
+  against the exam's existing, non-archived subject/chapter curriculum; AI fills only
+  missing assignments and never creates categories. The preview includes
+  editable subject/chapter selectors per question. Missing or invalid assignments block saving.
+  `OPENAI_API_KEY` is needed only for AI work: fully categorized Excel files make no AI
+  requests and need no AI key. Missing categories can also be completed manually in preview.
+- **Single subject / chapter**: retains the existing target subject/chapter and multi-exam
+  selection flow, including study-note imports.
+
 Nothing is inserted during extraction or Excel validation. The paginated preview lets staff
 edit question text, all four options, correct answer, difficulty and optional explanations,
 review Hindi content, or remove questions before **Save & Publish**.
@@ -81,9 +93,19 @@ review Hindi content, or remove questions before **Save & Publish**.
   supported for existing files; do not mix formats in one workbook.
   Use plain cell values, not formulas, images, merged cells or date/boolean cells.
   Invalid rows reject the entire workbook with row-specific errors; there is no silent
-  500-row truncation. Exam/subject/chapter are form fields, not Excel columns.
+  500-row truncation. The exam is a form field, not an Excel column. Subject/chapter are
+  either selected once in chapter scope or read from optional `subject_id`, `chapter_id`,
+  `subject`, `chapter` columns in exam scope (`subject_name` / `chapter_name` aliases are
+  also accepted). IDs take precedence over names. Names must uniquely match the selected
+  exam's curriculum (ignoring case and extra whitespace). A known chapter resolves its
+  parent subject without AI; a supplied subject is locked while AI fills its missing
+  chapter. Complete assignments skip AI entirely. Unknown, conflicting or ambiguous
+  supplied categories are flagged for manual review, not silently replaced. All
+  assignments remain editable in preview.
 - **Show AI Prompt:** displays a copyable prompt with the exact headers and validation
   rules, for creating a compatible Excel workbook from PDFs/images with another AI tool.
+  In entire-exam scope, the prompt permits mixed subjects/chapters and optional known
+  category IDs or names, with AI used only for missing assignments.
 
 Confirmed batches go to authenticated `POST /api/admin/questions/import`, require
 `questions.manage`, and are independently validated on the server (including the 500-item
@@ -93,4 +115,16 @@ admin catalog and audit log. No new database migration is needed. Subject and ch
 must already exist in the database. Local development without Supabase retains the local
 catalog store; serverless deployments reject imports when database credentials are absent.
 
-Run `npm run test:question-import` for schema, row-limit, real-XLSX and database-write tests.
+Exam-level classification uses authenticated `POST /api/admin/questions/classify` and requires
+`questions.manage`. Only Excel questions with missing assignments are sent to AI, in batches of 50 (within
+the 500-row upload limit), with progress
+and token-usage logging. Model results are matched by input index; invented IDs, duplicate
+indices, cross-subject chapter pairs and missing assignments are left unassigned for review.
+Classification never inserts questions, changes their content/options/answers, or
+overwrites a supplied subject. The server independently enforces the subject constraint. A failed batch
+stops further AI requests and retains the full preview for manual assignment. The final import
+passes `examId`; the server rechecks each assignment against the current database curriculum
+and checks that every question belongs to that one exam before writing. No schema migration
+or relaxing of question foreign keys is needed.
+
+Run `npm run test:question-import` for schema, row-limit, real-XLSX, classification and database-write tests.

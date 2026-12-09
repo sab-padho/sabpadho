@@ -18,7 +18,8 @@ import {
 } from './aiImport'
 import { type ExamTarget } from './data'
 import { QuestionImportReview } from './QuestionImportReview'
-import { QUESTION_COLUMNS, OPTIONAL_QUESTION_COLUMNS, QUESTION_EXCEL_PROMPT, readQuestionWorkbook, questionValidationError } from './questionImport'
+import { QUESTION_COLUMNS, OPTIONAL_QUESTION_COLUMNS, QUESTION_ASSIGNMENT_COLUMNS, QUESTION_EXCEL_PROMPT, EXAM_QUESTION_EXCEL_PROMPT, readQuestionWorkbook, questionValidationError } from './questionImport'
+import { classifyQuestionsForExam, curriculumForExam, questionAssignmentError } from './questionClassification'
 import { useAdmin } from './store'
 import { Badge, Drawer, useToast } from './ui'
 
@@ -52,10 +53,16 @@ export function AiUploadDrawer({
   const [chapterId, setChapterId] = useState(
     defaultChapterId ?? activeSubject?.chapters[0]?.id ?? '',
   )
+  const [scope, setScope] = useState<'chapter' | 'exam'>(defaultMode === 'questions' && !defaultSubjectId ? 'exam' : 'chapter')
   const [mode, setMode] = useState<'questions' | 'notes' | 'both'>(defaultMode)
   const [selectedExams, setSelectedExams] = useState<ExamTarget[]>(
     defaultExamId ? [defaultExamId] : [],
   )
+  const examScope = scope === 'exam' && mode === 'questions'
+  const eligibleSubjects = curriculumForExam(data.subjects, selectedExams[0] ?? '')
+  const excelPrompt = examScope ? EXAM_QUESTION_EXCEL_PROMPT : QUESTION_EXCEL_PROMPT
+  const [classificationWarning, setClassificationWarning] = useState('')
+  const [classificationProgress, setClassificationProgress] = useState<string | null>(null)
   const [markNoteFree, setMarkNoteFree] = useState(true)
   const [serverKeyConfigured, setServerKeyConfigured] = useState<boolean | null>(null)
   const [serverModel, setServerModel] = useState('gpt-4o-mini')
@@ -77,7 +84,7 @@ export function AiUploadDrawer({
     activeSubject?.chapters.find((c) => c.id === chapterId) ?? activeSubject?.chapters[0]
 
   useEffect(() => {
-    if (isExcel) return
+    if (isExcel && !examScope) return
     let cancelled = false
     void fetch('/api/admin/ai-import/config', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
       .then(async (response) => {
@@ -90,9 +97,11 @@ export function AiUploadDrawer({
       })
       .catch(() => { if (!cancelled) setServerKeyConfigured(false) })
     return () => { cancelled = true }
-  }, [token, isExcel])
+  }, [token, isExcel, examScope])
 
   function clearPreview() {
+    setClassificationWarning('')
+    setClassificationProgress(null)
     setQuestions([])
     setNotes(null)
     setDocumentInfo(null)
@@ -109,12 +118,11 @@ export function AiUploadDrawer({
 
   function toggleExam(exam: ExamTarget) {
     clearPreview()
-    setSelectedExams((prev) =>
-      prev.includes(exam) ? prev.filter((item) => item !== exam) : [...prev, exam],
-    )
+    setSelectedExams((prev) => examScope ? [exam] : prev.includes(exam) ? prev.filter((item) => item !== exam) : [...prev, exam])
   }
 
   function handleFilePick(e: ChangeEvent<HTMLInputElement>) {
+    clearPreview()
     const picked = e.target.files?.[0] ?? null
     const acceptedType = picked && (isExcel ? /\.xlsx$/i.test(picked.name) : (
       picked.type === 'application/pdf' ||
@@ -143,17 +151,39 @@ export function AiUploadDrawer({
     )
   }
 
+  async function assignToExam(items: ExtractedQuestion[]): Promise<ExtractedQuestion[]> {
+    if (!examScope || !items.length) return items
+    setClassificationProgress('Checking supplied categories; classifying missing assignments…')
+    try {
+      const result = await classifyQuestionsForExam({
+        questions: items, subjects: eligibleSubjects, examId: selectedExams[0], token, allowAI: serverKeyConfigured === true,
+        onProgress: (completed, total) => setClassificationProgress(`Classifying missing assignments: ${completed} of ${total} questions…`),
+        onUsage: async (usage) => {
+          await recordAiUploadUsage({ sourceFilename: file?.name || 'exam-upload', model: usage.model, extractionMode: 'questions', promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, totalTokens: usage.totalTokens, pageCount: 0, pagesProcessed: 0 })
+        },
+      })
+      setClassificationWarning(result.warning)
+      return result.questions
+    } finally {
+      setClassificationProgress(null)
+    }
+  }
+
   async function runExtraction() {
     if (!file) {
       setError(isExcel ? 'Select an Excel workbook first.' : 'Select a PDF or image file first.')
       return
     }
-    if (!activeSubject || !activeChapter) {
+    if (!examScope && (!activeSubject || !activeChapter)) {
       setError('Select a target subject and chapter.')
       return
     }
     if (!selectedExams.length || selectedExams.some((exam) => !examIds.includes(exam))) {
       setError('Select at least one exam related to this document.')
+      return
+    }
+    if (examScope && (selectedExams.length !== 1 || !eligibleSubjects.length)) {
+      setError('Select one exam with an existing subject/chapter curriculum for AI classification.')
       return
     }
     if (!isExcel && !serverKeyConfigured) {
@@ -166,20 +196,20 @@ export function AiUploadDrawer({
     try {
       if (isExcel) {
         const imported = await readQuestionWorkbook(file)
-        setQuestions(imported)
+        setQuestions(await assignToExam(imported))
         notify(`Preview ready: ${imported.length} questions. Review before publishing.`)
         return
       }
       const result = await convertFileWithOpenAI({
         file,
         mode,
-        subjectName: activeSubject.name,
-        chapterTitle: activeChapter.title,
+        subjectName: examScope ? 'Mixed subjects from this exam' : activeSubject!.name,
+        chapterTitle: examScope ? 'Mixed chapters; extract all source MCQs for classification' : activeChapter!.title,
         exams: selectedExams,
         token,
         onProgress: setPageProgress,
       })
-      setQuestions(result.questions)
+      setQuestions(await assignToExam(result.questions))
       setNotes(result.notes ?? null)
       setDocumentInfo(result.documentInfo ?? null)
       setTokenUsage(result.usage)
@@ -213,16 +243,16 @@ export function AiUploadDrawer({
   }
 
   async function saveAllToCatalog() {
-    if (!activeSubject || !activeChapter) return
+    if (!examScope && (!activeSubject || !activeChapter)) return
     if (!questions.length && !notes) return
 
     if (!selectedExams.length || selectedExams.some((exam) => !examIds.includes(exam))) {
       setError('Select at least one exam related to this document.')
       return
     }
-    const invalidIndex = questions.findIndex((q) => questionValidationError(q))
+    const invalidIndex = questions.findIndex((q) => questionValidationError(q) || (examScope && questionAssignmentError(q, eligibleSubjects)))
     if (invalidIndex !== -1) {
-      setError(`Question ${invalidIndex + 1}: ${questionValidationError(questions[invalidIndex])}`)
+      setError(`Question ${invalidIndex + 1}: ${questionValidationError(questions[invalidIndex]) || questionAssignmentError(questions[invalidIndex], eligibleSubjects)}`)
       return
     }
     setSaving(true)
@@ -231,28 +261,33 @@ export function AiUploadDrawer({
       let savedCount = 0
       if (questions.length > 0) {
         savedCount = await importQuestions(
-          questions.map((q) => ({
-            subjectId: activeSubject.id,
-            subjectName: activeSubject.name,
-            chapterId: activeChapter.id,
-            chapterTitle: activeChapter.title,
-            promptEn: q.promptEn,
-            promptHi: q.promptHi,
-            optionsEn: q.optionsEn,
-            optionsHi: q.optionsHi,
-            correct: q.correct,
-            explanationEn: q.explanationEn,
-            explanationHi: q.explanationHi,
-            difficulty: q.difficulty,
-            exams: selectedExams,
-            status: 'Published',
-            sourceFilename: file?.name,
-          })),
+          questions.map((q) => {
+            const subject = examScope ? eligibleSubjects.find((item) => item.id === q.subjectId)! : activeSubject!
+            const chapter = examScope ? subject.chapters.find((item) => item.id === q.chapterId)! : activeChapter!
+            return {
+              subjectId: subject.id,
+              subjectName: subject.name,
+              chapterId: chapter.id,
+              chapterTitle: chapter.title,
+              promptEn: q.promptEn,
+              promptHi: q.promptHi,
+              optionsEn: q.optionsEn,
+              optionsHi: q.optionsHi,
+              correct: q.correct,
+              explanationEn: q.explanationEn,
+              explanationHi: q.explanationHi,
+              difficulty: q.difficulty,
+              exams: selectedExams,
+              status: 'Published',
+              sourceFilename: file?.name,
+            }
+          }),
+          examScope ? selectedExams[0] : undefined,
         )
         setQuestions([])
       }
 
-      if (notes) {
+      if (notes && activeSubject && activeChapter) {
         await importChapterNote({
           subjectId: activeSubject.id,
           chapterId: activeChapter.id,
@@ -303,18 +338,25 @@ export function AiUploadDrawer({
           <p className="text-[12px] text-muted">Example options_en cell: <code>{JSON.stringify(['wrack, rack', 'rack, rack', 'rack, wrack', 'wrack, wrack'])}</code>. Commas within an option are preserved. The first option has correct_index 0.</p>
           <p className="text-[12px] text-muted">Earlier spreadsheets with question, option_a–option_d and correct_answer (A–D) are also supported. Do not mix the two formats.</p>
           <p className="text-[12px] text-muted">Optional: <code>{OPTIONAL_QUESTION_COLUMNS.join(', ')}</code>. Explanation may be blank; difficulty defaults to Medium. Hindi question and options must be supplied together.</p>
+          {examScope ? <p className="text-[12px] text-muted">Optional category columns: <code>{QUESTION_ASSIGNMENT_COLUMNS.join(', ')}</code>. Use existing IDs or unambiguous names. Known chapters determine their subject without AI. Supplied subjects are kept; AI only fills missing chapters. Invalid or ambiguous values are flagged for manual review.</p> : null}
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPromptOpen(!promptOpen)}>{promptOpen ? 'Hide AI Prompt' : 'Show AI Prompt'}</button>
           {promptOpen ? <div className="space-y-2">
             <p className="text-[12px] text-muted">Attach your PDF/images in any AI tool and use this prompt. Review its output before upload.</p>
-            <textarea aria-label="AI prompt for question Excel" readOnly rows={12} className="field text-[12px]" value={QUESTION_EXCEL_PROMPT} />
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => { void navigator.clipboard.writeText(QUESTION_EXCEL_PROMPT).then(() => notify('AI prompt copied')).catch(() => setError('Could not copy automatically. Select and copy the prompt text above.')) }}>Copy AI Prompt</button>
+            <textarea aria-label="AI prompt for question Excel" readOnly rows={12} className="field text-[12px]" value={excelPrompt} />
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => { void navigator.clipboard.writeText(excelPrompt).then(() => notify('AI prompt copied')).catch(() => setError('Could not copy automatically. Select and copy the prompt text above.')) }}>Copy AI Prompt</button>
           </div> : null}
         </section> : null}
 
         <section className="space-y-3 rounded-xl border border-line bg-surface-2/40 p-4">
-          <h3 className="text-[14.5px] font-semibold text-ink">1. Target Chapter &amp; Exams</h3>
-          {!data.subjects.length || !activeSubject?.chapters.length || !examIds.length ? <p role="alert" className="text-[12px] text-negative">Create at least one exam, subject and chapter before importing.</p> : null}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <h3 className="text-[14.5px] font-semibold text-ink">1. Target {examScope ? 'Exam' : 'Chapter & Exams'}</h3>
+          <div className="flex flex-wrap gap-2" aria-label="Import scope">
+            <button type="button" aria-pressed={examScope} className={`btn btn-sm ${examScope ? 'btn-primary' : 'btn-secondary'}`} onClick={() => { clearPreview(); setScope('exam'); setMode('questions'); setSelectedExams((exams) => exams.slice(0, 1)) }}>Entire exam · AI auto-classify</button>
+            <button type="button" aria-pressed={!examScope} className={`btn btn-sm ${!examScope ? 'btn-primary' : 'btn-secondary'}`} onClick={() => { clearPreview(); setScope('chapter') }}>Single subject / chapter</button>
+          </div>
+          {examScope ? <p className="text-[12px] text-muted">Select one exam and upload a full question paper or workbook with mixed subjects. Supplied Excel subjects/chapters are preserved; AI fills only missing assignments using this exam’s existing curriculum. Review and correct assignments before saving. AI is not needed when every row already has valid categories.</p> : null}
+          {examScope && selectedExams.length > 0 && !eligibleSubjects.length ? <p role="alert" className="text-[12px] text-negative">This exam needs subjects with chapters before auto-classification is available. Configure its curriculum first.</p> : null}
+          {!examScope && (!data.subjects.length || !activeSubject?.chapters.length || !examIds.length) ? <p role="alert" className="text-[12px] text-negative">Create at least one exam, subject and chapter before importing.</p> : null}
+          {!examScope && <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-[12.5px] font-semibold">Subject</label>
               <select
@@ -343,9 +385,9 @@ export function AiUploadDrawer({
                 ))}
               </select>
             </div>
-          </div>
+          </div>}
 
-          {!isExcel && <div>
+          {!isExcel && !examScope && <div>
             <label className="mb-1 block text-[12.5px] font-semibold">Extraction Mode</label>
             <div className="flex flex-wrap gap-1.5">
               {(
@@ -358,7 +400,7 @@ export function AiUploadDrawer({
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => { clearPreview(); setMode(opt.id) }}
+                  onClick={() => { clearPreview(); setMode(opt.id); setScope('chapter') }}
                   className={`btn btn-sm ${mode === opt.id ? 'btn-primary' : 'btn-secondary'}`}
                 >
                   {opt.label}
@@ -368,8 +410,8 @@ export function AiUploadDrawer({
           </div>}
 
           <div>
-            <label className="mb-1 block text-[12.5px] font-semibold">Which exam(s) is this document for? (required)</label>
-            <p className="mb-2 text-[12px] text-muted">Select at least one related exam. All imported questions will use these exams and the selected subject/chapter.</p>
+            <label className="mb-1 block text-[12.5px] font-semibold">Which {examScope ? 'exam is' : 'exam(s) is'} this document for? (required)</label>
+            <p className="mb-2 text-[12px] text-muted">{examScope ? 'Select exactly one exam. No subject or chapter selection is needed before uploading.' : 'Select at least one related exam. All imported questions will use these exams and the selected subject/chapter.'}</p>
             <div className="flex flex-wrap gap-1.5">
               {examIds.map((exam) => {
                 const active = selectedExams.includes(exam)
@@ -404,12 +446,12 @@ export function AiUploadDrawer({
         <section className="space-y-3 rounded-xl border border-line bg-surface-2/40 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-[14.5px] font-semibold text-ink">2. Upload {isExcel ? 'Excel workbook' : 'PDF or Image'}</h3>
-            {!isExcel && <Badge tone={serverKeyConfigured ? 'positive' : serverKeyConfigured === false ? 'warning' : 'neutral'}>
-              {serverKeyConfigured === null ? 'Checking server key…' : serverKeyConfigured ? `${serverModel} server key ready` : 'Set OPENAI_API_KEY in Vercel'}
+            {(!isExcel || examScope) && <Badge tone={serverKeyConfigured ? 'positive' : serverKeyConfigured === false ? 'warning' : 'neutral'}>
+              {serverKeyConfigured === null ? 'Checking server key…' : serverKeyConfigured ? `${serverModel} server key ready` : isExcel && examScope ? 'No AI key · categorized Excel still works' : 'Set OPENAI_API_KEY in Vercel'}
             </Badge>}
           </div>
           {!isExcel ? <p className="text-[12px] text-muted">Analysis per request: up to 50 PDF pages / 45,000 text characters, 2 scanned page images and 50 MCQs. Split larger documents; check the preview for partial-coverage warnings.</p> : null}
-          {!isExcel && <p className="text-[11.5px] text-muted">Your secret stays on the server and is never sent to this browser. Configure <code>OPENAI_API_KEY</code> in Vercel → Project Settings → Environment Variables, then redeploy.</p>}
+          {(!isExcel || examScope) && <p className="text-[11.5px] text-muted">Your secret stays on the server and is never sent to this browser. Configure <code>OPENAI_API_KEY</code> in Vercel → Project Settings → Environment Variables, then redeploy.</p>}
 
           <label
             htmlFor="ai-file-upload"
@@ -447,7 +489,8 @@ export function AiUploadDrawer({
             />
           </label>
 
-          {extracting && !isExcel ? (
+          {classificationProgress ? <p role="status" className="text-[13px] font-medium text-brand">{classificationProgress}</p> : null}
+          {extracting && !isExcel && !classificationProgress ? (
             <div className="space-y-1.5 rounded-lg border border-line bg-surface p-3" aria-live="polite">
               <div className="flex items-center justify-between gap-3 text-[12px]">
                 <span className="font-medium text-ink">{pageProgress.stage === 'reading' ? pageProgress.totalPages ? `Reading PDF page ${pageProgress.currentPage} of ${pageProgress.totalPages}` : 'Opening PDF…' : `All pages read · waiting for ${serverModel}`}</span>
@@ -468,17 +511,17 @@ export function AiUploadDrawer({
 
           <button
             type="button"
-            disabled={!file || extracting || saving || (!isExcel && !serverKeyConfigured) || !selectedExams.length || !activeChapter}
+            disabled={!file || extracting || saving || (!isExcel && !serverKeyConfigured) || !selectedExams.length || (examScope ? selectedExams.length !== 1 || !eligibleSubjects.length : !activeChapter)}
             onClick={() => void runExtraction()}
             className="btn btn-primary w-full"
           >
             {extracting ? (
               <>
-                <Loader2 size={15} className="animate-spin" /> {isExcel ? 'Reading workbook…' : 'Converting with OpenAI…'}
+                <Loader2 size={15} className="animate-spin" /> {classificationProgress || (isExcel ? 'Reading workbook…' : 'Converting with OpenAI…')}
               </>
             ) : (
               <>
-                <Sparkles size={15} /> {isExcel ? 'Validate & Preview Excel' : 'Extract & Preview with AI'}
+                <Sparkles size={15} /> {isExcel ? examScope ? 'Validate, AI Classify & Preview Excel' : 'Validate & Preview Excel' : 'Extract & Preview with AI'}
               </>
             )}
           </button>
@@ -489,7 +532,7 @@ export function AiUploadDrawer({
             <h3 className="text-[14.5px] font-semibold text-ink">
               3. Review &amp; Publish ({questions.length} MCQs{notes ? ' + 1 Note' : ''})
             </h3>
-            <p className="text-[12px] text-muted">Target: {selectedExams.join(', ')} · {activeSubject?.name} · {activeChapter?.title}</p>
+            <p className="text-[12px] text-muted">Target: {selectedExams.join(', ')} · {examScope ? 'Entire exam · per-question AI assignments' : `${activeSubject?.name} · ${activeChapter?.title}`}</p>
             {documentInfo ? <p className={`text-[12px] ${documentInfo.truncated ? 'text-warning' : 'text-muted'}`}>
               PDF pages processed: {documentInfo.pagesProcessed} of {documentInfo.pageCount}.{documentInfo.truncated ? ' The upload exceeded the current analysis limit; review coverage and split the source into smaller files before publishing.' : ''}
             </p> : null}
@@ -572,12 +615,14 @@ export function AiUploadDrawer({
               </div>
             ) : null}
 
-            <QuestionImportReview questions={questions} onChange={setQuestions} disabled={saving || extracting} />
+            {classificationWarning ? <p role="alert" className="whitespace-pre-line text-[12px] text-warning">{classificationWarning}</p> : null}
+            {examScope ? <p className="text-[12px] text-muted">Supplied and AI-assigned subjects/chapters are editable below. {questions.filter((q) => questionAssignmentError(q, eligibleSubjects)).length} questions need assignment review. Unassigned or invalid assignments cannot be saved.</p> : null}
+            <QuestionImportReview questions={questions} onChange={setQuestions} subjects={examScope ? eligibleSubjects : undefined} disabled={saving || extracting} />
 
             {error ? <p role="alert" className="whitespace-pre-line text-[13px] text-negative">{error}</p> : null}
             <button
               type="button"
-              disabled={saving || extracting || !selectedExams.length || questions.some((q) => Boolean(questionValidationError(q)))}
+              disabled={saving || extracting || !selectedExams.length || questions.some((q) => Boolean(questionValidationError(q) || (examScope && questionAssignmentError(q, eligibleSubjects))))}
               onClick={() => void saveAllToCatalog()}
               className="btn btn-primary w-full"
             >

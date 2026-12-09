@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { validateQuestionImport } from './questionImport.mjs'
+import { validateQuestionImport, examClassificationCurriculum, validateExamQuestionAssignments, classifyExamQuestions } from './questionImport.mjs'
 import {
   platformStore,
   learnerAuthStore,
@@ -9,6 +9,7 @@ import {
   syncExamsToTable,
   syncMocksToTable,
   insertImportedQuestions,
+  readQuestionImportCurriculum,
   listAdminAiUploadUsage,
   recordAdminAiUploadUsage,
 } from './stateStore.mjs'
@@ -822,6 +823,13 @@ function pruneRevokedSessions(state) {
     if (Number(expiresAt) > now) kept[sid] = expiresAt
   }
   state.revokedSessions = kept
+}
+
+async function classificationCurriculum(state, examId) {
+  const remote = await readQuestionImportCurriculum()
+  const subjects = remote?.subjects || state.catalog.subjects || []
+  const chapters = remote?.chapters || subjects.flatMap((subject) => (subject.chapters || []).map((chapter) => ({ ...chapter, subject_id: subject.id })))
+  return examClassificationCurriculum(subjects, chapters, examId)
 }
 
 export function createPlatformMiddleware() {
@@ -1961,6 +1969,22 @@ export function createPlatformMiddleware() {
         })
       }
 
+      if (req.method === 'POST' && url === '/api/admin/questions/classify') {
+        if (!hasPermission(actorAccount, 'questions.manage')) return sendJson(res, 403, { error: 'Your role cannot classify questions.' })
+        const apiKey = String(process.env.OPENAI_API_KEY || '').trim()
+        if (!apiKey) return sendJson(res, 503, { error: 'Configure OPENAI_API_KEY on the server to auto-classify questions.' })
+        const body = await readJsonBody(req, 1_000_000)
+        if (typeof body.examId !== 'string' || !body.examId.trim()) return sendJson(res, 400, { error: 'Select one exam for classification.' })
+        if (!Array.isArray(body.questions) || !body.questions.length || body.questions.length > 50) return sendJson(res, 400, { error: 'Classify 1–50 questions per request.' })
+        try {
+          const curriculum = await classificationCurriculum(state, body.examId)
+          const result = await classifyExamQuestions({ questions: body.questions, curriculum, examId: body.examId, apiKey, model: String(process.env.OPENAI_MODEL || 'gpt-4o-mini') })
+          return sendJson(res, 200, result)
+        } catch (err) {
+          return sendJson(res, 502, { error: String(err?.message || err) })
+        }
+      }
+
       if (req.method === 'POST' && url === '/api/admin/questions/import') {
         if (!hasPermission(actorAccount, 'questions.manage')) {
           return sendJson(res, 403, { error: 'Your role cannot import questions.' })
@@ -1969,6 +1993,10 @@ export function createPlatformMiddleware() {
         let rows
         try {
           rows = validateQuestionImport(body.questions)
+          if (body.examId !== undefined) {
+            const curriculum = await classificationCurriculum(state, body.examId)
+            validateExamQuestionAssignments(rows, curriculum, body.examId)
+          }
         } catch (err) {
           return sendJson(res, 400, { error: String(err?.message || err) })
         }

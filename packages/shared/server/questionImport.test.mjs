@@ -73,3 +73,81 @@ test('persists only the validated batch with one transactional question-table in
     }
   }
 })
+
+test('server taxonomy only includes existing subject/chapter pairs for the selected exam', async () => {
+  const { examClassificationCurriculum, validateExamQuestionAssignments } = await import('./questionImport.mjs')
+  const subjects = [
+    { id: 'math', name_en: 'Math', exams: ['SSC CGL'], status: 'Published' },
+    { id: 'english', name_en: 'English', exams: ['SSC CGL'], status: 'Draft' },
+    { id: 'other', exams: ['Banking'] },
+  ]
+  const chapters = [
+    { id: 'arithmetic', subject_id: 'math', exams: ['SSC CGL'], title_en: 'Arithmetic' },
+    { id: 'grammar', subject_id: 'english', exams: ['SSC CGL'], title_en: 'Grammar' },
+    { id: 'other-exam', subject_id: 'math', exams: ['Banking'] },
+    { id: 'old', subject_id: 'math', exams: ['SSC CGL'], status: 'Archived' },
+  ]
+  const curriculum = examClassificationCurriculum(subjects, chapters, 'SSC CGL')
+  assert.deepEqual(curriculum[0].chapters, [{ id: 'arithmetic', title: 'Arithmetic' }])
+  const rows = validateQuestionImport([question()])
+  assert.doesNotThrow(() => validateExamQuestionAssignments(rows, curriculum, 'SSC CGL'))
+  assert.throws(() => validateExamQuestionAssignments([{ ...rows[0], chapter_id: 'grammar' }], curriculum, 'SSC CGL'), /subject\/chapter/)
+  assert.throws(() => validateExamQuestionAssignments([{ ...rows[0], chapter_id: 'invented' }], curriculum, 'SSC CGL'), /subject\/chapter/)
+  assert.throws(() => validateExamQuestionAssignments([{ ...rows[0], exams: ['SSC CGL', 'Banking'] }], curriculum, 'SSC CGL'), /exam must match/)
+})
+
+test('AI classification rejects invented, mismatched, duplicate and missing assignments', async () => {
+  const { normalizeClassificationAssignments } = await import('./questionImport.mjs')
+  const curriculum = [{ id: 'math', chapters: [{ id: 'arithmetic' }] }, { id: 'english', chapters: [{ id: 'grammar' }] }]
+  const result = normalizeClassificationAssignments([
+    { index: 0, subjectId: 'math', chapterId: 'arithmetic' },
+    { index: 1, subjectId: 'math', chapterId: 'grammar' },
+    { index: 2, subjectId: 'invented', chapterId: 'arithmetic' },
+    { index: 3, subjectId: 'math', chapterId: 'arithmetic' },
+    { index: 3, subjectId: 'english', chapterId: 'grammar' },
+    { index: 99, subjectId: 'math', chapterId: 'arithmetic' },
+  ], 5, curriculum)
+  assert.deepEqual(result[0], { index: 0, subjectId: 'math', chapterId: 'arithmetic' })
+  assert.ok(result.slice(1).every((row) => row.subjectId === '' && row.chapterId === ''))
+})
+
+test('classification uses server-only AI credentials and structured reference data without writing questions', async () => {
+  const { classifyExamQuestions } = await import('./questionImport.mjs')
+  let captured
+  const config = {
+    questions: [{ prompt: '2+2?', options: ['1', '2', '3', '4'] }],
+    curriculum: [{ id: 'math', chapters: [{ id: 'arithmetic', title: 'Arithmetic' }] }],
+    examId: 'SSC CGL', apiKey: 'test-only-key', model: 'test-model',
+    request: async (url, options) => {
+      captured = { url, options }
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ assignments: [{ index: 0, subjectId: 'math', chapterId: 'arithmetic' }] }) } }], usage: { total_tokens: 42 } })
+    },
+  }
+  const result = await classifyExamQuestions(config)
+  assert.equal(captured.url, 'https://api.openai.com/v1/chat/completions')
+  assert.equal(captured.options.headers.Authorization, 'Bearer test-only-key')
+  const body = JSON.parse(captured.options.body)
+  assert.deepEqual(JSON.parse(body.messages[1].content).curriculum, config.curriculum)
+  assert.equal(result.assignments[0].chapterId, 'arithmetic')
+  assert.equal(result.usage.totalTokens, 42)
+  await assert.rejects(classifyExamQuestions({ ...config, questions: [] }), /1 and 50/)
+  await assert.rejects(classifyExamQuestions({ ...config, curriculum: [] }), /no subjects/)
+  await assert.rejects(classifyExamQuestions({ ...config, request: async () => Response.json({ choices: [{ finish_reason: 'length' }] }) }), /truncated/)
+})
+
+test('classification cannot change a supplied subject and only returns chapters within it', async () => {
+  const { classifyExamQuestions } = await import('./questionImport.mjs')
+  const curriculum = [{ id: 'math', chapters: [{ id: 'arithmetic' }] }, { id: 'english', chapters: [{ id: 'grammar' }] }]
+  let sent
+  const config = {
+    questions: [{ prompt: 'Question?', subjectId: 'math' }], curriculum, examId: 'SSC CGL', apiKey: 'test', model: 'test',
+    request: async (_, options) => {
+      sent = JSON.parse(options.body)
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ assignments: [{ index: 0, subjectId: 'english', chapterId: 'grammar' }] }) } }] })
+    },
+  }
+  const result = await classifyExamQuestions(config)
+  assert.equal(JSON.parse(sent.messages[1].content).questions[0].subjectId, 'math')
+  assert.deepEqual(result.assignments, [{ index: 0, subjectId: '', chapterId: '' }])
+  await assert.rejects(classifyExamQuestions({ ...config, questions: [{ prompt: 'Question?', subjectId: 'other-exam' }] }), /supplied subject/)
+})

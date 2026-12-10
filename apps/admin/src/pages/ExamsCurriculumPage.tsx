@@ -2914,7 +2914,7 @@ export function MockEditorModal({
                     <input type="number" min={0} step="0.25" className="field mt-1" value={(section.marksPerQuestion ?? 2) || ''} onChange={(event) => updateSection(index, { marksPerQuestion: Number(event.target.value) || 0 })} />
                   </label>
                   <label className="text-[12.5px] font-semibold">Negative marks
-                    <input type="number" min={0} step="0.25" className="field mt-1" value={(section.negativeMarksPerQuestion ?? 0.5) || ''} onChange={(event) => updateSection(index, { negativeMarksPerQuestion: Number(event.target.value) || 0 })} />
+                    <input type="number" min={0} step="0.01" className="field mt-1" value={(section.negativeMarksPerQuestion ?? 0.5) || ''} onChange={(event) => updateSection(index, { negativeMarksPerQuestion: Number(event.target.value) || 0 })} />
                   </label>
                 </div>
                 <div>
